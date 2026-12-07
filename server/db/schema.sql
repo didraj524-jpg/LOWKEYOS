@@ -125,8 +125,12 @@ CREATE TABLE IF NOT EXISTS support_threads (
   student_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
   status     TEXT NOT NULL DEFAULT 'open' CHECK (status IN ('open', 'resolved')),
   created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
-  updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  admin_read_at TIMESTAMPTZ,
+  student_read_at TIMESTAMPTZ
 );
+ALTER TABLE support_threads ADD COLUMN IF NOT EXISTS admin_read_at TIMESTAMPTZ;
+ALTER TABLE support_threads ADD COLUMN IF NOT EXISTS student_read_at TIMESTAMPTZ;
 CREATE INDEX IF NOT EXISTS support_threads_status_updated_idx ON support_threads (status, updated_at DESC);
 
 CREATE TABLE IF NOT EXISTS support_messages (

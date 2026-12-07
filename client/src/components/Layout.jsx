@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { NavLink, Outlet, useNavigate } from 'react-router-dom';
 import { useAuth } from '../auth.jsx';
+import { api } from '../api.js';
 import Icon from './Icon.jsx';
 
 const NAV = [
@@ -17,11 +18,35 @@ export default function Layout() {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
   const [theme, setTheme] = useState(() => document.documentElement.dataset.theme || 'light');
+  const [supportUnreadCount, setSupportUnreadCount] = useState(0);
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
     localStorage.setItem('lowkeyos_theme', theme);
   }, [theme]);
+
+  useEffect(() => {
+    if (!user?.id) return undefined;
+    let active = true;
+    const refreshSupportUnread = () => {
+      const endpoint = user.isAdmin ? '/admin/support/unread-count' : '/support/unread-count';
+      api.get(endpoint)
+        .then(({ unreadCount }) => {
+          if (active) setSupportUnreadCount(Number(unreadCount) || 0);
+        })
+        .catch(() => {});
+    };
+    refreshSupportUnread();
+    const timer = window.setInterval(refreshSupportUnread, 30_000);
+    window.addEventListener('focus', refreshSupportUnread);
+    window.addEventListener('campusos:support-read', refreshSupportUnread);
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+      window.removeEventListener('focus', refreshSupportUnread);
+      window.removeEventListener('campusos:support-read', refreshSupportUnread);
+    };
+  }, [user?.id, user?.isAdmin]);
 
   const signOut = () => {
     logout();
@@ -36,7 +61,12 @@ export default function Layout() {
           {NAV.filter((item) => (!item.adminOnly || user?.isAdmin) && (!item.studentOnly || !user?.isAdmin)).map((item) => (
             <NavLink key={item.to} to={item.to} end={item.end} className="nav">
               <Icon name={item.icon} />
-              {item.label}
+              <span>{item.label}</span>
+              {supportUnreadCount > 0 && (item.adminOnly || item.studentOnly) && (
+                <span className="notification-badge" aria-label={`${supportUnreadCount} unread support messages`}>
+                  {supportUnreadCount > 99 ? '99+' : supportUnreadCount}
+                </span>
+              )}
             </NavLink>
           ))}
         </nav>

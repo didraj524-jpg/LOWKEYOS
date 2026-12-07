@@ -44,7 +44,11 @@ export default function Admin() {
     }
     setSupportConversation(null);
     api.get(`/admin/support/threads/${selectedSupportStudent}`)
-      .then(setSupportConversation)
+      .then(async (conversation) => {
+        setSupportConversation(conversation);
+        window.dispatchEvent(new Event('campusos:support-read'));
+        await refreshSupport();
+      })
       .catch((err) => setError(err.message));
   }, [section, selectedSupportStudent]);
 
@@ -111,6 +115,8 @@ export default function Admin() {
     }
   };
 
+  const unreadSupportCount = supportThreads?.reduce((total, thread) => total + Number(thread.unread_count || 0), 0) || 0;
+
   return (
     <section className="page">
       <header className="page-header">
@@ -124,7 +130,7 @@ export default function Admin() {
       <div className="chips" role="tablist" aria-label="Admin tools">
         <button role="tab" aria-selected={section === 'students'} className={`chip${section === 'students' ? ' on' : ''}`} onClick={() => setSection('students')}>Students</button>
         <button role="tab" aria-selected={section === 'views'} className={`chip${section === 'views' ? ' on' : ''}`} onClick={() => setSection('views')}>File activity</button>
-        <button role="tab" aria-selected={section === 'support'} className={`chip${section === 'support' ? ' on' : ''}`} onClick={() => setSection('support')}>Support messages{supportThreads?.length ? ` (${supportThreads.filter((thread) => thread.status === 'open').length} open)` : ''}</button>
+        <button role="tab" aria-selected={section === 'support'} className={`chip${section === 'support' ? ' on' : ''}`} onClick={() => setSection('support')}>Support messages{unreadSupportCount ? ` (${unreadSupportCount} new)` : ''}</button>
       </div>
 
       {error && <div className="notice error">{error}</div>}
@@ -237,7 +243,10 @@ export default function Admin() {
                     onClick={() => setSelectedSupportStudent(thread.student_id)}>
                     <span style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}>
                       <strong>{thread.student_name}</strong>
-                      <span className="muted small">{thread.status}</span>
+                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+                        <span className="muted small">{thread.status}</span>
+                        {Number(thread.unread_count) > 0 && <span className="notification-badge">{thread.unread_count > 99 ? '99+' : thread.unread_count}</span>}
+                      </span>
                     </span>
                     <span className="muted small" style={{ display: 'block', marginTop: 4 }}>
                       {thread.latest_sender_role === 'admin' ? 'Admin' : 'Student'}: {thread.latest_message}

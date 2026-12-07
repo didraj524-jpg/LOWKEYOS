@@ -16,7 +16,9 @@ const messageLimiter = rateLimit({
 // Students can read only their own thread.
 router.get('/', asyncHandler(async (req, res) => {
   const [thread] = await query(
-    'SELECT student_id, status, created_at, updated_at FROM support_threads WHERE student_id = $1',
+    `UPDATE support_threads SET student_read_at = now()
+      WHERE student_id = $1
+      RETURNING student_id, status, created_at, updated_at`,
     [req.userId],
   );
   const messages = thread
@@ -30,6 +32,19 @@ router.get('/', asyncHandler(async (req, res) => {
     )
     : [];
   res.json({ thread: thread || null, messages });
+}));
+
+router.get('/unread-count', asyncHandler(async (req, res) => {
+  const [result] = await query(
+    `SELECT COUNT(*)::int AS unread_count
+       FROM support_threads t
+       JOIN support_messages m ON m.student_id = t.student_id
+      WHERE t.student_id = $1
+        AND m.sender_role = 'admin'
+        AND (t.student_read_at IS NULL OR m.created_at > t.student_read_at)`,
+    [req.userId],
+  );
+  res.json({ unreadCount: result.unread_count });
 }));
 
 router.post('/messages', messageLimiter, asyncHandler(async (req, res) => {

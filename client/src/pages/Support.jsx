@@ -12,6 +12,7 @@ export default function Support() {
   const refresh = async () => {
     setError('');
     setConversation(await api.get('/support'));
+    window.dispatchEvent(new Event('campusos:support-read'));
   };
 
   useEffect(() => {

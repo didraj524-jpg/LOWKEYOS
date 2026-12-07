@@ -53,13 +53,25 @@ router.delete('/students/:id', asyncHandler(async (req, res) => {
   res.status(204).end();
 }));
 
+// GET /api/admin/support/unread-count — new student messages not yet opened by an admin.
+router.get('/support/unread-count', asyncHandler(async (_req, res) => {
+  const [result] = await query(
+    `SELECT COUNT(*)::int AS unread_count
+       FROM support_threads t
+       JOIN support_messages m ON m.student_id = t.student_id
+      WHERE m.sender_role = 'student'
+        AND (t.admin_read_at IS NULL OR m.created_at > t.admin_read_at)`,
+  );
+  res.json({ unreadCount: result.unread_count });
+}));
+
 // GET /api/admin/support/threads — all student support conversations.
 router.get('/support/threads', asyncHandler(async (_req, res) => {
   const threads = await query(
     `SELECT t.student_id, u.name AS student_name, u.email AS student_email,
             t.status, t.updated_at,
             latest.body AS latest_message, latest.sender_role AS latest_sender_role,
-            latest.created_at AS latest_message_at
+            latest.created_at AS latest_message_at, unread.unread_count
        FROM support_threads t
        JOIN users u ON u.id = t.student_id
        LEFT JOIN LATERAL (
@@ -69,6 +81,13 @@ router.get('/support/threads', asyncHandler(async (_req, res) => {
           ORDER BY id DESC
           LIMIT 1
        ) latest ON true
+       LEFT JOIN LATERAL (
+         SELECT COUNT(*)::int AS unread_count
+           FROM support_messages
+          WHERE student_id = t.student_id
+            AND sender_role = 'student'
+            AND (t.admin_read_at IS NULL OR created_at > t.admin_read_at)
+       ) unread ON true
       ORDER BY (t.status = 'open') DESC, t.updated_at DESC`,
   );
   res.json({ threads });
@@ -85,6 +104,7 @@ router.get('/support/threads/:studentId', asyncHandler(async (req, res) => {
     [studentId],
   );
   if (!thread) throw notFound('Support conversation not found');
+  await query('UPDATE support_threads SET admin_read_at = now() WHERE student_id = $1', [studentId]);
   const messages = await query(
     `SELECT id, sender_role, body, created_at
        FROM support_messages
