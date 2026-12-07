@@ -33,6 +33,8 @@ campusos/
 
 You need **Node.js 22.9 or newer** and a **PostgreSQL** database.
 
+PDF uploads are optimized with Ghostscript when it is installed. On macOS, install it with `brew install ghostscript`. Scanned PDFs may be downsampled for smaller downloads; the original upload is kept if optimization fails or makes the file larger. Existing uploads are not changed.
+
 **1. Get a database.** Easiest is Docker (`docker compose up -d` in this folder). Without Docker, install PostgreSQL and create a database called `campusos`.
 
 **2. Install everything**

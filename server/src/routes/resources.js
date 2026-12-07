@@ -2,14 +2,17 @@ import { Router } from 'express';
 import multer from 'multer';
 import rateLimit from 'express-rate-limit';
 import crypto from 'node:crypto';
+import { execFile } from 'node:child_process';
 import fs from 'node:fs/promises';
 import path from 'node:path';
+import { promisify } from 'node:util';
 import { config } from '../config.js';
 import { query } from '../db.js';
 import { likePattern } from './notes.js';
 import { asyncHandler, HttpError, badRequest, notFound, parseId, requiredText } from '../utils.js';
 
 const router = Router();
+const execFileAsync = promisify(execFile);
 
 // Limit incorrect shared PIN attempts once the library is exposed to the internet.
 const pinAttemptLimiter = rateLimit({
@@ -79,6 +82,41 @@ const matchesSignature = async (filePath, ext) => {
 
 const removeFile = (filePath) => fs.unlink(filePath).catch(() => {});
 
+// Compress PDFs when possible. Ghostscript's ebook profile keeps text/vector
+// content sharp while reducing scanned-image resolution. Keep the upload if
+// compression fails or produces a larger file.
+const optimizePdf = async (file) => {
+  const optimizedPath = `${file.path}.optimized.pdf`;
+  try {
+    await execFileAsync('gs', [
+      '-sDEVICE=pdfwrite',
+      '-dCompatibilityLevel=1.4',
+      '-dPDFSETTINGS=/ebook',
+      '-dNOPAUSE',
+      '-dBATCH',
+      '-dSAFER',
+      '-dQUIET',
+      '-dDetectDuplicateImages=true',
+      `-sOutputFile=${optimizedPath}`,
+      file.path,
+    ], { timeout: 120_000, maxBuffer: 1024 * 1024 });
+
+    const [original, optimized] = await Promise.all([
+      fs.stat(file.path),
+      fs.stat(optimizedPath),
+    ]);
+    if (optimized.size > 0 && optimized.size < original.size) {
+      await fs.rename(optimizedPath, file.path);
+      return optimized.size;
+    }
+  } catch (err) {
+    console.warn('PDF compression skipped:', err.message);
+  } finally {
+    await removeFile(optimizedPath);
+  }
+  return file.size;
+};
+
 // ---- Routes -------------------------------------------------------------
 
 // GET /api/resources/folders — existing subjects and chapter names for upload suggestions.
@@ -146,12 +184,13 @@ router.post('/', pinAttemptLimiter, requireUploadPin, upload.single('file'), asy
 
     const ext = path.extname(file.originalname).toLowerCase();
     if (!(await matchesSignature(file.path, ext))) throw badRequest('That file does not look like a real ' + ext.slice(1).toUpperCase());
+    const storedSize = ext === '.pdf' ? await optimizePdf(file) : file.size;
 
     const [resource] = await query(
       `INSERT INTO resources (uploader_id, title, subject, chapter, kind, year, file_name, stored_name, mime_type, size_bytes)
        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
        RETURNING id, title, subject, chapter, kind, year, file_name, mime_type, size_bytes, created_at`,
-      [req.userId, title, subject, chapter, kind, year, file.originalname.slice(0, 200), file.filename, ALLOWED[ext], file.size],
+      [req.userId, title, subject, chapter, kind, year, file.originalname.slice(0, 200), file.filename, ALLOWED[ext], storedSize],
     );
     res.status(201).json({ resource: { ...resource, is_mine: true, bookmarked: false } });
   } catch (err) {
