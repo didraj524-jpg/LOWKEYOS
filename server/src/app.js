@@ -14,6 +14,7 @@ import timetableRoutes from './routes/timetable.js';
 import deadlineRoutes from './routes/deadlines.js';
 import noteRoutes from './routes/notes.js';
 import resourceRoutes from './routes/resources.js';
+import supportRoutes from './routes/support.js';
 import adminRoutes from './routes/admin.js';
 import { requireAdmin } from './middleware/requireAdmin.js';
 
@@ -46,6 +47,7 @@ app.use('/api/timetable', requireAuth, timetableRoutes);
 app.use('/api/deadlines', requireAuth, deadlineRoutes);
 app.use('/api/notes', requireAuth, noteRoutes);
 app.use('/api/resources', requireAuth, resourceRoutes);
+app.use('/api/support', requireAuth, supportRoutes);
 app.use('/api/admin', requireAuth, requireAdmin, adminRoutes);
 
 app.use('/api', (req, res, next) => next(new HttpError(404, 'Not found')));

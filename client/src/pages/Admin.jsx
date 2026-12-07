@@ -5,11 +5,25 @@ export default function Admin() {
   const [section, setSection] = useState('students');
   const [roster, setRoster] = useState(null);
   const [views, setViews] = useState(null);
+  const [supportThreads, setSupportThreads] = useState(null);
+  const [selectedSupportStudent, setSelectedSupportStudent] = useState(null);
+  const [supportConversation, setSupportConversation] = useState(null);
+  const [supportReply, setSupportReply] = useState('');
+  const [supportBusy, setSupportBusy] = useState(false);
   const [error, setError] = useState('');
   const [busyId, setBusyId] = useState(null);
 
   const refreshRoster = () => api.get('/admin/students').then(setRoster);
   const refreshViews = () => api.get('/admin/resource-views').then(setViews);
+  const refreshSupport = async () => {
+    const result = await api.get('/admin/support/threads');
+    setSupportThreads(result.threads);
+    setSelectedSupportStudent((current) => (
+      current && result.threads.some((thread) => thread.student_id === current)
+        ? current
+        : result.threads[0]?.student_id ?? null
+    ));
+  };
 
   useEffect(() => {
     refreshRoster().catch((err) => setError(err.message));
@@ -18,6 +32,55 @@ export default function Admin() {
   useEffect(() => {
     if (section === 'views') refreshViews().catch((err) => setError(err.message));
   }, [section]);
+
+  useEffect(() => {
+    if (section === 'support') refreshSupport().catch((err) => setError(err.message));
+  }, [section]);
+
+  useEffect(() => {
+    if (section !== 'support' || !selectedSupportStudent) {
+      setSupportConversation(null);
+      return;
+    }
+    setSupportConversation(null);
+    api.get(`/admin/support/threads/${selectedSupportStudent}`)
+      .then(setSupportConversation)
+      .catch((err) => setError(err.message));
+  }, [section, selectedSupportStudent]);
+
+  const sendSupportReply = async (event) => {
+    event.preventDefault();
+    const body = supportReply.trim();
+    if (!body || !selectedSupportStudent) return;
+    setSupportBusy(true);
+    setError('');
+    try {
+      await api.post(`/admin/support/threads/${selectedSupportStudent}/messages`, { body });
+      setSupportReply('');
+      const [conversation] = await Promise.all([
+        api.get(`/admin/support/threads/${selectedSupportStudent}`),
+        refreshSupport(),
+      ]);
+      setSupportConversation(conversation);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setSupportBusy(false);
+    }
+  };
+
+  const setSupportStatus = async () => {
+    if (!supportConversation?.thread) return;
+    const status = supportConversation.thread.status === 'resolved' ? 'open' : 'resolved';
+    setError('');
+    try {
+      const result = await api.patch(`/admin/support/threads/${selectedSupportStudent}`, { status });
+      setSupportConversation((current) => ({ ...current, thread: { ...current.thread, ...result.thread } }));
+      await refreshSupport();
+    } catch (err) {
+      setError(err.message);
+    }
+  };
 
   const toggleBan = async (student) => {
     const nextState = !student.banned_at;
@@ -61,6 +124,7 @@ export default function Admin() {
       <div className="chips" role="tablist" aria-label="Admin tools">
         <button role="tab" aria-selected={section === 'students'} className={`chip${section === 'students' ? ' on' : ''}`} onClick={() => setSection('students')}>Students</button>
         <button role="tab" aria-selected={section === 'views'} className={`chip${section === 'views' ? ' on' : ''}`} onClick={() => setSection('views')}>File activity</button>
+        <button role="tab" aria-selected={section === 'support'} className={`chip${section === 'support' ? ' on' : ''}`} onClick={() => setSection('support')}>Support messages{supportThreads?.length ? ` (${supportThreads.filter((thread) => thread.status === 'open').length} open)` : ''}</button>
       </div>
 
       {error && <div className="notice error">{error}</div>}
@@ -147,6 +211,79 @@ export default function Admin() {
                   ))}
                 </tbody>
               </table>
+            </div>
+          )}
+        </section>
+      )}
+
+      {section === 'support' && (
+        <section className="card">
+          <div className="page-head">
+            <div>
+              <h2>Student support</h2>
+              <p className="muted small">Private text conversations with students. Messages are limited to 4,000 characters.</p>
+            </div>
+            <button className="ghost" type="button" onClick={() => refreshSupport().catch((err) => setError(err.message))}>Refresh</button>
+          </div>
+
+          {!supportThreads && !error && <p className="muted">Loading support messages…</p>}
+          {supportThreads?.length === 0 && <p className="empty">No student messages yet.</p>}
+          {!!supportThreads?.length && (
+            <div className="support-admin-grid" style={{ marginTop: 18 }}>
+              <div className="support-thread-list" aria-label="Student conversations">
+                {supportThreads.map((thread) => (
+                  <button key={thread.student_id} type="button" className="support-thread-select"
+                    aria-pressed={selectedSupportStudent === thread.student_id}
+                    onClick={() => setSelectedSupportStudent(thread.student_id)}>
+                    <span style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}>
+                      <strong>{thread.student_name}</strong>
+                      <span className="muted small">{thread.status}</span>
+                    </span>
+                    <span className="muted small" style={{ display: 'block', marginTop: 4 }}>
+                      {thread.latest_sender_role === 'admin' ? 'Admin' : 'Student'}: {thread.latest_message}
+                    </span>
+                    <span className="muted small" style={{ display: 'block', marginTop: 4 }}>{thread.student_email}</span>
+                  </button>
+                ))}
+              </div>
+
+              <div>
+                {!selectedSupportStudent && <p className="muted">Select a student conversation to read and reply.</p>}
+                {selectedSupportStudent && !supportConversation && !error && <p className="muted">Loading conversation…</p>}
+                {supportConversation && (
+                  <>
+                    <div className="page-head" style={{ marginBottom: 12 }}>
+                      <div>
+                        <h3>{supportConversation.thread.student_name}</h3>
+                        <span className="muted small">{supportConversation.thread.student_email}</span>
+                      </div>
+                      <button className="ghost" type="button" onClick={setSupportStatus}>
+                        {supportConversation.thread.status === 'resolved' ? 'Reopen' : 'Mark resolved'}
+                      </button>
+                    </div>
+                    <div className="support-messages" role="log" aria-label="Student support conversation" aria-live="polite">
+                      {supportConversation.messages.map((item) => (
+                        <article key={item.id} className={`support-message${item.sender_role === 'admin' ? ' mine' : ''}`}>
+                          <div className="muted small" style={{ marginBottom: 4 }}>
+                            {item.sender_role === 'admin' ? 'Admin' : 'Student'} · {new Date(item.created_at).toLocaleString()}
+                          </div>
+                          <div style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{item.body}</div>
+                        </article>
+                      ))}
+                    </div>
+                    <form onSubmit={sendSupportReply} style={{ marginTop: 14 }}>
+                      <label className="field">Reply
+                        <textarea className="in" value={supportReply} onChange={(event) => setSupportReply(event.target.value)}
+                          rows={3} maxLength={4000} required placeholder="Write a reply…" />
+                      </label>
+                      <div className="page-head" style={{ marginTop: 8 }}>
+                        <span className="muted small">{supportReply.length}/4000</span>
+                        <button className="btn" disabled={supportBusy || !supportReply.trim()}>{supportBusy ? 'Sending…' : 'Send reply'}</button>
+                      </div>
+                    </form>
+                  </>
+                )}
+              </div>
             </div>
           )}
         </section>

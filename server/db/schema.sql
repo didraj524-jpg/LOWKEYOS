@@ -119,3 +119,22 @@ CREATE TABLE IF NOT EXISTS bookmarks (
   created_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
   PRIMARY KEY (user_id, resource_id)
 );
+
+-- Private text-only support conversations between each student and admins.
+CREATE TABLE IF NOT EXISTS support_threads (
+  student_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+  status     TEXT NOT NULL DEFAULT 'open' CHECK (status IN ('open', 'resolved')),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS support_threads_status_updated_idx ON support_threads (status, updated_at DESC);
+
+CREATE TABLE IF NOT EXISTS support_messages (
+  id          BIGSERIAL PRIMARY KEY,
+  student_id  INTEGER NOT NULL REFERENCES support_threads(student_id) ON DELETE CASCADE,
+  sender_id   INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  sender_role TEXT NOT NULL CHECK (sender_role IN ('student', 'admin')),
+  body        TEXT NOT NULL CHECK (char_length(btrim(body)) BETWEEN 1 AND 4000),
+  created_at  TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS support_messages_thread_idx ON support_messages (student_id, id);

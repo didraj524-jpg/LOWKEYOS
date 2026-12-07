@@ -7,6 +7,7 @@ import Timetable from './pages/Timetable.jsx';
 import Deadlines from './pages/Deadlines.jsx';
 import Notes from './pages/Notes.jsx';
 import Library from './pages/Library.jsx';
+import Support from './pages/Support.jsx';
 import Admin from './pages/Admin.jsx';
 
 // Pages that need a logged-in user are wrapped in this guard.
@@ -40,6 +41,7 @@ export default function App() {
         <Route path="deadlines" element={<Deadlines />} />
         <Route path="notes" element={<Notes />} />
         <Route path="library" element={<Library />} />
+        <Route path="support" element={<Support />} />
         <Route path="admin" element={<RequireAdmin><Admin /></RequireAdmin>} />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />

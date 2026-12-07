@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { query } from '../db.js';
-import { asyncHandler, HttpError } from '../utils.js';
+import { asyncHandler, HttpError, notFound, requiredText } from '../utils.js';
 import { config } from '../config.js';
 
 const router = Router();
@@ -51,6 +51,78 @@ router.delete('/students/:id', asyncHandler(async (req, res) => {
 
   await query('DELETE FROM users WHERE id = $1', [id]);
   res.status(204).end();
+}));
+
+// GET /api/admin/support/threads — all student support conversations.
+router.get('/support/threads', asyncHandler(async (_req, res) => {
+  const threads = await query(
+    `SELECT t.student_id, u.name AS student_name, u.email AS student_email,
+            t.status, t.updated_at,
+            latest.body AS latest_message, latest.sender_role AS latest_sender_role,
+            latest.created_at AS latest_message_at
+       FROM support_threads t
+       JOIN users u ON u.id = t.student_id
+       LEFT JOIN LATERAL (
+         SELECT body, sender_role, created_at
+           FROM support_messages
+          WHERE student_id = t.student_id
+          ORDER BY id DESC
+          LIMIT 1
+       ) latest ON true
+      ORDER BY (t.status = 'open') DESC, t.updated_at DESC`,
+  );
+  res.json({ threads });
+}));
+
+// GET /api/admin/support/threads/:studentId — one student's private thread.
+router.get('/support/threads/:studentId', asyncHandler(async (req, res) => {
+  const studentId = parseStudentId(req.params.studentId);
+  const [thread] = await query(
+    `SELECT t.student_id, u.name AS student_name, u.email AS student_email, t.status, t.updated_at
+       FROM support_threads t
+       JOIN users u ON u.id = t.student_id
+      WHERE t.student_id = $1`,
+    [studentId],
+  );
+  if (!thread) throw notFound('Support conversation not found');
+  const messages = await query(
+    `SELECT id, sender_role, body, created_at
+       FROM support_messages
+      WHERE student_id = $1
+      ORDER BY id ASC
+      LIMIT 500`,
+    [studentId],
+  );
+  res.json({ thread, messages });
+}));
+
+// POST /api/admin/support/threads/:studentId/messages — reply as an admin.
+router.post('/support/threads/:studentId/messages', asyncHandler(async (req, res) => {
+  const studentId = parseStudentId(req.params.studentId);
+  const body = requiredText(req.body?.body, 'Message', 4000);
+  const [thread] = await query('SELECT student_id FROM support_threads WHERE student_id = $1', [studentId]);
+  if (!thread) throw notFound('Support conversation not found');
+  const [message] = await query(
+    `INSERT INTO support_messages (student_id, sender_id, sender_role, body)
+     VALUES ($1, $2, 'admin', $3)
+     RETURNING id, sender_role, body, created_at`,
+    [studentId, req.userId, body],
+  );
+  await query("UPDATE support_threads SET status = 'open', updated_at = now() WHERE student_id = $1", [studentId]);
+  res.status(201).json({ message });
+}));
+
+// PATCH /api/admin/support/threads/:studentId — resolve or reopen a thread.
+router.patch('/support/threads/:studentId', asyncHandler(async (req, res) => {
+  const studentId = parseStudentId(req.params.studentId);
+  const status = req.body?.status;
+  if (status !== 'open' && status !== 'resolved') throw new HttpError(400, 'Status must be open or resolved');
+  const [thread] = await query(
+    'UPDATE support_threads SET status = $2, updated_at = now() WHERE student_id = $1 RETURNING student_id, status, updated_at',
+    [studentId, status],
+  );
+  if (!thread) throw notFound('Support conversation not found');
+  res.json({ thread });
 }));
 
 // GET /api/admin/resource-views — latest successful shared-file downloads.

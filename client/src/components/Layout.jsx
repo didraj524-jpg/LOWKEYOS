@@ -9,6 +9,7 @@ const NAV = [
   { to: '/deadlines', label: 'Deadlines', icon: 'deadlines' },
   { to: '/notes', label: 'My notes', icon: 'notes' },
   { to: '/library', label: 'Notes and PYQs', icon: 'library' },
+  { to: '/support', label: 'Message admin', icon: 'message', studentOnly: true },
   { to: '/admin', label: 'Students', icon: 'dashboard', adminOnly: true },
 ];
 
@@ -32,7 +33,7 @@ export default function Layout() {
       <aside className="sidebar">
         <div className="brand">CampusOS</div>
         <nav aria-label="Main" style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-          {NAV.filter((item) => !item.adminOnly || user?.isAdmin).map((item) => (
+          {NAV.filter((item) => (!item.adminOnly || user?.isAdmin) && (!item.studentOnly || !user?.isAdmin)).map((item) => (
             <NavLink key={item.to} to={item.to} end={item.end} className="nav">
               <Icon name={item.icon} />
               {item.label}

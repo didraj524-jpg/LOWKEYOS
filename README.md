@@ -2,7 +2,7 @@
 
 A student productivity and college management platform, built first for students at NIT Agartala.
 
-**Features:** accounts and login, dashboard, weekly timetable, assignment and deadline tracker, personal notes (autosave + search), shared notes and PYQs (file upload, search, filters), bookmarks.
+**Features:** accounts and login, dashboard, weekly timetable, assignment and deadline tracker, personal notes (autosave + search), shared notes and PYQs (file upload, search, filters), bookmarks, private text-only student support conversations with admins.
 
 **Stack:** React (Vite) · Node.js + Express · PostgreSQL · plain JavaScript.
 
@@ -112,6 +112,8 @@ The Express server also serves the built React app, so you deploy **one service 
    - Start command: `npm run migrate && npm start`
    - Environment variables: `DATABASE_URL`, `JWT_SECRET` (a new random value), `DATABASE_SSL=true`, `CLIENT_ORIGIN` (your site's URL)
 4. Open the URL your host gives you.
+
+Run `npm run migrate` after updating the app to create new support-message tables.
 
 **Important:** free hosts usually wipe the disk when the service restarts, so uploaded files would disappear (the database rows would stay). For real use, move file storage to a service such as Cloudflare R2 or AWS S3, or attach a persistent disk. This is the first thing to improve after the MVP.
 

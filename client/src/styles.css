@@ -202,3 +202,13 @@ body, .sidebar, .main, .card, .dropzone, .library-tools, .subject-folder, .auth-
 :root[data-theme="dark"] .auth-hero p { color: var(--subtle-violet); }
 :root[data-theme="dark"] input::placeholder, :root[data-theme="dark"] textarea::placeholder { color: #8991A0; }
 :root[data-theme="dark"] select option { background: var(--surface); color: var(--text); }
+
+/* ---------- Private admin support inbox ---------- */
+.support-messages { display: flex; flex-direction: column; gap: 10px; max-height: 52vh; overflow-y: auto; margin-top: 16px; padding: 2px; }
+.support-message { align-self: flex-start; max-width: min(88%, 680px); padding: 12px 14px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface-soft); }
+.support-message.mine { align-self: flex-end; background: var(--accent-soft); }
+.support-admin-grid { display: grid; grid-template-columns: minmax(220px, 0.8fr) minmax(0, 1.6fr); gap: 16px; }
+.support-thread-list { display: flex; flex-direction: column; gap: 8px; max-height: 68vh; overflow-y: auto; }
+.support-thread-select { width: 100%; padding: 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface-soft); color: var(--text); text-align: left; }
+.support-thread-select[aria-pressed="true"] { border-color: var(--accent); outline: 2px solid var(--accent-soft); }
+@media (max-width: 760px) { .support-admin-grid { grid-template-columns: 1fr; } .support-thread-list { max-height: 32vh; } }
