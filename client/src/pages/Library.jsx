@@ -1,0 +1,227 @@
+import { useEffect, useState } from 'react';
+import { api } from '../api.js';
+import Icon from '../components/Icon.jsx';
+import { fileSize } from '../format.js';
+
+const FILTERS = [['all', 'All'], ['Notes', 'Notes'], ['PYQ', 'PYQs'], ['saved', 'Saved']];
+const EMPTY_FORM = { title: '', subject: '', chapter: '', kind: 'PYQ', year: '' };
+
+function UploadForm({ onDone, onCancel, folders }) {
+  const [form, setForm] = useState(EMPTY_FORM);
+  const [file, setFile] = useState(null);
+  const [pin, setPin] = useState('');
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const update = (field) => (e) => setForm({ ...form, [field]: e.target.value });
+  const existingChapters = folders.find((folder) => folder.subject.trim().toLocaleLowerCase() === form.subject.trim().toLocaleLowerCase())?.chapters || [];
+  const normalizedChapters = [...new Set(existingChapters.filter(Boolean))];
+
+  const submit = async (e) => {
+    e.preventDefault();
+    if (!file) return setError('Choose a file to upload');
+    setError('');
+    setBusy(true);
+    try {
+      const data = new FormData();
+      Object.entries(form).forEach(([k, v]) => v && data.append(k, v));
+      data.append('file', file); // keep the file last so the server sees the text fields first
+      await api.upload('/resources', data, { 'X-Upload-PIN': pin });
+      onDone();
+    } catch (err) {
+      setError(err.message);
+      setBusy(false);
+    }
+  };
+
+  return (
+    <form className="dropzone" onSubmit={submit}>
+      <p className="muted small">Use the same subject name to keep files together in one subject folder. Add a chapter when the file belongs in a specific chapter folder.</p>
+      <div className="form-row">
+        <label className="field" style={{ flexBasis: 260 }}>Title
+          <input className="in" value={form.title} onChange={update('title')} required maxLength={150} placeholder="e.g. End-sem paper 2025" />
+        </label>
+        <label className="field">Subject folder
+          <input className="in" list="campusos-subject-folders" value={form.subject} onChange={update('subject')} required maxLength={100} placeholder="Choose existing or type new…" />
+          <datalist id="campusos-subject-folders">{folders.map((folder) => <option key={folder.subject} value={folder.subject} />)}</datalist>
+        </label>
+        <label className="field">Chapter folder (optional)
+          <input className="in" list="campusos-chapter-folders" value={form.chapter} onChange={update('chapter')} maxLength={100} placeholder="Choose existing or type new…" />
+          <datalist id="campusos-chapter-folders">{normalizedChapters.map((chapter) => <option key={chapter} value={chapter} />)}</datalist>
+        </label>
+      </div>
+      <div className="form-row">
+        <label className="field">Type
+          <select className="in" value={form.kind} onChange={update('kind')}>
+            <option value="PYQ">Previous year paper</option>
+            <option value="Notes">Notes</option>
+          </select>
+        </label>
+        <label className="field" style={{ flexBasis: 120 }}>Year (optional)
+          <input className="in" type="number" min="1990" max="2100" value={form.year} onChange={update('year')} />
+        </label>
+        <label className="field" style={{ flexBasis: 260 }}>File (PDF, PNG, JPG or WEBP, up to 50 MB)
+          <input className="in" type="file" accept=".pdf,.png,.jpg,.jpeg,.webp" onChange={(e) => setFile(e.target.files[0] || null)} style={{ padding: '8px 12px' }} />
+        </label>
+      </div>
+      <label className="field" style={{ flexBasis: 260 }}>Admin upload PIN
+        <input className="in" type="password" value={pin} onChange={(e) => setPin(e.target.value)} required autoComplete="current-password" placeholder="Ask an admin for the PIN" />
+      </label>
+      {error && <p className="error" role="alert">{error}</p>}
+      <div className="form-row">
+        <button className="btn" disabled={busy}>{busy ? 'Uploading…' : 'Share with everyone'}</button>
+        <button type="button" className="ghost" onClick={onCancel}>Cancel</button>
+      </div>
+    </form>
+  );
+}
+
+export default function Library() {
+  const [items, setItems] = useState(null);
+  const [folders, setFolders] = useState([]);
+  const [q, setQ] = useState('');
+  const [filter, setFilter] = useState('all');
+  const [showUpload, setShowUpload] = useState(false);
+  const [reload, setReload] = useState(0);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    api.get('/resources/folders').then((data) => setFolders(data.folders)).catch((err) => setError(err.message));
+  }, [reload]);
+
+  // Search and filters run on the server (so they stay fast with thousands of files).
+  useEffect(() => {
+    const params = new URLSearchParams();
+    if (q.trim()) params.set('q', q.trim());
+    if (filter === 'Notes' || filter === 'PYQ') params.set('kind', filter);
+    if (filter === 'saved') params.set('saved', 'true');
+    const t = setTimeout(() => {
+      api.get(`/resources?${params}`).then((d) => setItems(d.resources)).catch((e) => setError(e.message));
+    }, q ? 250 : 0);
+    return () => clearTimeout(t);
+  }, [q, filter, reload]);
+
+  const toggleBookmark = async (item) => {
+    setError('');
+    const next = !item.bookmarked;
+    // Optimistic update: change the screen first, undo if the server says no.
+    setItems((prev) => prev
+      .map((x) => (x.id === item.id ? { ...x, bookmarked: next } : x))
+      .filter((x) => !(filter === 'saved' && !x.bookmarked)));
+    try {
+      await (next ? api.put(`/resources/${item.id}/bookmark`) : api.del(`/resources/${item.id}/bookmark`));
+    } catch (err) {
+      setError(err.message);
+      setReload((n) => n + 1);
+    }
+  };
+
+  const download = (item) => api.download(`/resources/${item.id}/download`, item.file_name).catch((e) => setError(e.message));
+
+  const remove = async (item) => {
+    if (!window.confirm(`Delete "${item.title}" for everyone?`)) return;
+    let headers;
+    if (!item.is_mine) {
+      const pin = window.prompt('Enter the admin upload PIN to delete another student’s file:');
+      if (!pin) return;
+      headers = { 'X-Upload-PIN': pin };
+    }
+    try {
+      await api.del(`/resources/${item.id}`, headers);
+      setItems((prev) => prev.filter((x) => x.id !== item.id));
+    } catch (err) {
+      setError(err.message);
+    }
+  };
+
+  return (
+    <>
+      <div className="page-head">
+        <h1>Notes and PYQs</h1>
+        <button className="btn" onClick={() => setShowUpload(true)}>Share a file</button>
+      </div>
+
+      {showUpload && (
+        <UploadForm
+          onCancel={() => setShowUpload(false)}
+          folders={folders}
+          onDone={() => { setShowUpload(false); setFilter('all'); setQ(''); setReload((n) => n + 1); }}
+        />
+      )}
+
+      <section className="library-tools">
+        <label className="library-search">
+          <span className="visually-hidden">Search notes and papers</span>
+          <input className="in" type="search" placeholder="Search files, subjects, or chapters" value={q} onChange={(e) => setQ(e.target.value)} />
+        </label>
+        <div className="chips">
+        {FILTERS.map(([key, label]) => (
+          <button key={key} className={`chip${filter === key ? ' on' : ''}`} onClick={() => setFilter(key)}>{label}</button>
+        ))}
+        </div>
+      </section>
+
+      {error && <p className="error" role="alert">{error}</p>}
+
+      <p className="muted small">Downloads of shared notes and PYQs are recorded and visible to admins.</p>
+
+      <section className="card">
+        {!items && <p className="muted">Loading…</p>}
+        {items && items.length === 0 && (
+          <p className="empty">
+            {filter === 'saved' ? 'You have not saved anything yet. Tap the bookmark on a file.' : q ? 'Nothing matches that yet.' : 'No files yet. Be the first to share one.'}
+          </p>
+        )}
+        {(items || []).length > 0 && Object.values((items || []).reduce((groups, resource) => {
+          const key = resource.subject.trim().toLocaleLowerCase();
+          if (!groups[key]) groups[key] = { name: resource.subject.trim(), files: [] };
+          groups[key].files.push(resource);
+          return groups;
+        }, {})).sort((a, b) => a.name.localeCompare(b.name)).map((subject) => {
+          const chapters = Object.values(subject.files.reduce((groups, resource) => {
+            const name = resource.chapter?.trim() || 'General';
+            const key = name.toLocaleLowerCase();
+            if (!groups[key]) groups[key] = { name, files: [] };
+            groups[key].files.push(resource);
+            return groups;
+          }, {})).sort((a, b) => a.name.localeCompare(b.name));
+          return (
+            <details className="subject-folder" key={subject.name.toLocaleLowerCase()}>
+              <summary className="subject-folder-summary">
+                <span className="folder-title"><span aria-hidden="true">📁</span> {subject.name}</span>
+                <span className="folder-count">{subject.files.length} {subject.files.length === 1 ? 'file' : 'files'}</span>
+              </summary>
+              <div className="chapter-list">
+                {chapters.map((chapter) => (
+                  <details className="chapter-folder" key={chapter.name.toLocaleLowerCase()}>
+                    <summary className="chapter-folder-summary">
+                      <span>📂 {chapter.name}</span>
+                      <span className="folder-count">{chapter.files.length}</span>
+                    </summary>
+                    <div className="resource-list">
+                      {chapter.files.map((r) => (
+                        <article className="resource-row" key={r.id}>
+                          <div className="resource-info">
+                            <div className="resource-name">{r.title}</div>
+                            <div className="muted small">{r.kind}{r.year ? ` · ${r.year}` : ''} · {fileSize(r.size_bytes)} · {r.uploader_name || 'Former student'}</div>
+                          </div>
+                          <div className="resource-actions">
+                            <button className={`icon-btn${r.bookmarked ? ' on' : ''}`} onClick={() => toggleBookmark(r)}
+                              aria-pressed={r.bookmarked} aria-label={`${r.bookmarked ? 'Remove bookmark' : 'Bookmark'}: ${r.title}`} title={r.bookmarked ? 'Remove bookmark' : 'Bookmark'}>
+                              <Icon name="bookmark" size={22} />
+                            </button>
+                            <button className="icon-btn" onClick={() => download(r)} aria-label={`Download ${r.title}`} title="Download"><Icon name="download" /></button>
+                            <button className="icon-btn" onClick={() => remove(r)} aria-label={`Delete ${r.title}${r.is_mine ? '' : ' (admin PIN required)'}`} title="Delete"><Icon name="trash" /></button>
+                          </div>
+                        </article>
+                      ))}
+                    </div>
+                  </details>
+                ))}
+              </div>
+            </details>
+          );
+        })}
+      </section>
+    </>
+  );
+}

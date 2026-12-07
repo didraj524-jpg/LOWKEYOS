@@ -1,0 +1,61 @@
+// All communication with the Express backend goes through this file.
+const TOKEN_KEY = 'campusos_token';
+
+export const getToken = () => localStorage.getItem(TOKEN_KEY);
+export const setToken = (token) =>
+  token ? localStorage.setItem(TOKEN_KEY, token) : localStorage.removeItem(TOKEN_KEY);
+
+// AuthProvider registers a function here that logs the user out when the server says 401.
+let onUnauthorized = () => {};
+export const setUnauthorizedHandler = (fn) => { onUnauthorized = fn; };
+
+async function request(method, url, { json, form, headers: extraHeaders = {} } = {}) {
+  const headers = {};
+  const token = getToken();
+  if (token) headers.Authorization = `Bearer ${token}`;
+  Object.assign(headers, extraHeaders);
+
+  let body;
+  if (json !== undefined) {
+    headers['Content-Type'] = 'application/json';
+    body = JSON.stringify(json);
+  } else if (form) {
+    body = form; // the browser sets the multipart Content-Type itself
+  }
+
+  let res;
+  try {
+    res = await fetch(`/api${url}`, { method, headers, body });
+  } catch {
+    throw new Error('Cannot reach the server. Check your internet connection.');
+  }
+
+  if (res.status === 401 && token) onUnauthorized();
+
+  if (res.status === 204) return null;
+  const isJson = (res.headers.get('content-type') || '').includes('application/json');
+  const data = isJson ? await res.json() : null;
+  if (!res.ok) throw new Error(data?.error || `Request failed (${res.status})`);
+  return data;
+}
+
+export const api = {
+  get: (url) => request('GET', url),
+  post: (url, json) => request('POST', url, { json }),
+  put: (url, json) => request('PUT', url, { json }),
+  patch: (url, json) => request('PATCH', url, { json }),
+  del: (url, headers) => request('DELETE', url, { headers }),
+  upload: (url, form, headers) => request('POST', url, { form, headers }),
+
+  // Downloads need the login header, so we fetch the file and save it ourselves.
+  async download(url, fileName) {
+    const res = await fetch(`/api${url}`, { headers: { Authorization: `Bearer ${getToken()}` } });
+    if (!res.ok) throw new Error('Could not download this file');
+    const blobUrl = URL.createObjectURL(await res.blob());
+    const link = document.createElement('a');
+    link.href = blobUrl;
+    link.download = fileName;
+    link.click();
+    URL.revokeObjectURL(blobUrl);
+  },
+};

@@ -1,0 +1,13 @@
+{
+  "name": "campusos",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Student productivity and college management platform for NIT Agartala",
+  "scripts": {
+    "setup": "npm install --prefix server && npm install --prefix client",
+    "build": "npm run build --prefix client",
+    "migrate": "npm run migrate --prefix server",
+    "start": "npm start --prefix server",
+    "test": "npm test --prefix server"
+  }
+}

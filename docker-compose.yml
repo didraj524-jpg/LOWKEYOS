@@ -1,0 +1,16 @@
+# Starts a local PostgreSQL for development:  docker compose up -d
+# The connection string in server/.env.example already matches these settings.
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: campusos
+    ports:
+      - "5432:5432"
+    volumes:
+      - campusos-data:/var/lib/postgresql/data
+
+volumes:
+  campusos-data:

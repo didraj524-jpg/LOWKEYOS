@@ -1,0 +1,121 @@
+-- CampusOS database schema (PostgreSQL)
+-- Safe to run more than once: every statement uses IF NOT EXISTS.
+
+CREATE TABLE IF NOT EXISTS users (
+  id            SERIAL PRIMARY KEY,
+  name          TEXT        NOT NULL,
+  email         TEXT        NOT NULL UNIQUE,
+  password_hash TEXT        NOT NULL,
+  banned_at     TIMESTAMPTZ,
+  created_at    TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+-- Add ban support to databases created before this column existed.
+ALTER TABLE users ADD COLUMN IF NOT EXISTS banned_at TIMESTAMPTZ;
+
+-- One row per class in a student's weekly timetable. day: 0 = Monday ... 6 = Sunday.
+CREATE TABLE IF NOT EXISTS timetable_slots (
+  id         SERIAL PRIMARY KEY,
+  user_id    INTEGER  NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  day        SMALLINT NOT NULL CHECK (day BETWEEN 0 AND 6),
+  start_time TIME     NOT NULL,
+  end_time   TIME     NOT NULL,
+  subject    TEXT     NOT NULL,
+  room       TEXT     NOT NULL DEFAULT '',
+  kind       TEXT     NOT NULL DEFAULT 'Lecture',
+  CHECK (end_time > start_time)
+);
+CREATE INDEX IF NOT EXISTS timetable_user_day_idx ON timetable_slots (user_id, day, start_time);
+
+
+-- One official weekly timetable shared by all logged-in students; edits are admin-only.
+CREATE TABLE IF NOT EXISTS official_timetable_slots (
+  id         SERIAL PRIMARY KEY,
+  created_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  day        SMALLINT NOT NULL CHECK (day BETWEEN 0 AND 6),
+  start_time TIME     NOT NULL,
+  end_time   TIME     NOT NULL,
+  subject    TEXT     NOT NULL,
+  room       TEXT     NOT NULL DEFAULT '',
+  kind       TEXT     NOT NULL DEFAULT 'Lecture',
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  CHECK (end_time > start_time)
+);
+CREATE INDEX IF NOT EXISTS official_timetable_day_idx ON official_timetable_slots (day, start_time);
+
+CREATE TABLE IF NOT EXISTS deadlines (
+  id         SERIAL PRIMARY KEY,
+  user_id    INTEGER     NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  title      TEXT        NOT NULL,
+  subject    TEXT        NOT NULL DEFAULT '',
+  due_date   DATE,
+  done       BOOLEAN     NOT NULL DEFAULT false,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS deadlines_user_idx ON deadlines (user_id, done, due_date);
+
+
+-- Admin-published deadlines shared by the class; completion is stored per student.
+CREATE TABLE IF NOT EXISTS official_deadlines (
+  id         SERIAL PRIMARY KEY,
+  created_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  title      TEXT        NOT NULL,
+  subject    TEXT        NOT NULL DEFAULT '',
+  due_date   DATE,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS official_deadlines_due_idx ON official_deadlines (due_date, id);
+
+CREATE TABLE IF NOT EXISTS official_deadline_completions (
+  user_id              INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  official_deadline_id INTEGER NOT NULL REFERENCES official_deadlines(id) ON DELETE CASCADE,
+  done                 BOOLEAN NOT NULL DEFAULT false,
+  updated_at           TIMESTAMPTZ NOT NULL DEFAULT now(),
+  PRIMARY KEY (user_id, official_deadline_id)
+);
+
+-- Private notes. Only the owner can see them.
+CREATE TABLE IF NOT EXISTS notes (
+  id         SERIAL PRIMARY KEY,
+  user_id    INTEGER     NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  title      TEXT        NOT NULL DEFAULT 'Untitled note',
+  body       TEXT        NOT NULL DEFAULT '',
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS notes_user_idx ON notes (user_id, updated_at DESC);
+
+-- Shared notes and previous year question papers. Visible to every logged-in student.
+CREATE TABLE IF NOT EXISTS resources (
+  id            SERIAL PRIMARY KEY,
+  uploader_id   INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  title         TEXT        NOT NULL,
+  subject       TEXT        NOT NULL,
+  kind          TEXT        NOT NULL CHECK (kind IN ('Notes', 'PYQ')),
+  year          SMALLINT,
+  file_name     TEXT        NOT NULL,   -- original name, shown to users
+  stored_name   TEXT        NOT NULL,   -- random name on disk
+  mime_type     TEXT        NOT NULL,
+  size_bytes    INTEGER     NOT NULL,
+  created_at    TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+ALTER TABLE resources ADD COLUMN IF NOT EXISTS chapter TEXT NOT NULL DEFAULT '';
+CREATE INDEX IF NOT EXISTS resources_subject_idx ON resources (subject);
+
+
+-- Audit successful downloads of shared notes and PYQs for admin review.
+CREATE TABLE IF NOT EXISTS resource_views (
+  id         BIGSERIAL PRIMARY KEY,
+  user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  resource_id INTEGER NOT NULL REFERENCES resources(id) ON DELETE CASCADE,
+  viewed_at  TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS resource_views_viewed_at_idx ON resource_views (viewed_at DESC);
+CREATE INDEX IF NOT EXISTS resource_views_user_idx ON resource_views (user_id, viewed_at DESC);
+
+-- A student saving a shared resource. The pair (user, resource) is unique.
+CREATE TABLE IF NOT EXISTS bookmarks (
+  user_id     INTEGER     NOT NULL REFERENCES users(id)     ON DELETE CASCADE,
+  resource_id INTEGER     NOT NULL REFERENCES resources(id) ON DELETE CASCADE,
+  created_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
+  PRIMARY KEY (user_id, resource_id)
+);
