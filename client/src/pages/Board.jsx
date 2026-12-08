@@ -24,6 +24,14 @@ function dateLabel(value) {
   return new Date(value).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
 }
 
+function HeartIcon({ liked }) {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" className={liked ? 'heart-icon filled' : 'heart-icon'}>
+      <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78Z" />
+    </svg>
+  );
+}
+
 export default function Board() {
   const { user } = useAuth();
   const [posts, setPosts] = useState(null);
@@ -132,7 +140,10 @@ export default function Board() {
   };
 
   const deleteComment = async (post, comment) => {
-    if (!window.confirm('Delete this comment and its likes permanently?')) return;
+    const prompt = user?.isAdmin && !comment.isMine
+      ? `Delete ${comment.authorName}'s comment and its likes permanently?`
+      : 'Delete your comment and its likes permanently?';
+    if (!window.confirm(prompt)) return;
     setBusy(true);
     setError('');
     try {
@@ -229,9 +240,10 @@ export default function Board() {
             )}
             <div className="board-post-actions">
               {(post.status !== 'hidden' || user?.isAdmin) && (
-                <button className={`ghost board-like${post.liked_by_me ? ' liked' : ''}`} type="button" disabled={busy}
+                <button className={`board-like${post.liked_by_me ? ' liked' : ''}`} type="button" disabled={busy}
+                  aria-label={`${post.liked_by_me ? 'Unlike' : 'Like'} post${post.like_count ? `, ${post.like_count} likes` : ''}`}
                   aria-pressed={post.liked_by_me} onClick={() => toggleLike(`/board/posts/${post.id}/like`, post.liked_by_me)}>
-                  {post.liked_by_me ? 'Liked' : 'Like'} · {post.like_count}
+                  <HeartIcon liked={post.liked_by_me} /><span>{post.like_count}</span>
                 </button>
               )}
               {(post.is_mine || user?.isAdmin) && (
@@ -256,13 +268,14 @@ export default function Board() {
                       <span className="muted small"> · {dateLabel(comment.createdAt)}</span></div>
                     <div className="board-post-actions">
                       {(post.status !== 'hidden' || user?.isAdmin) && (
-                        <button className={`ghost board-like${comment.likedByMe ? ' liked' : ''}`} type="button" disabled={busy}
+                        <button className={`board-like${comment.likedByMe ? ' liked' : ''}`} type="button" disabled={busy}
+                          aria-label={`${comment.likedByMe ? 'Unlike' : 'Like'} comment${comment.likeCount ? `, ${comment.likeCount} likes` : ''}`}
                           aria-pressed={comment.likedByMe}
                           onClick={() => toggleLike(`/board/posts/${post.id}/comments/${comment.id}/like`, comment.likedByMe)}>
-                          {comment.likedByMe ? 'Liked' : 'Like'} · {comment.likeCount}
+                          <HeartIcon liked={comment.likedByMe} /><span>{comment.likeCount}</span>
                         </button>
                       )}
-                      {user?.isAdmin && <button className="ghost danger" type="button" disabled={busy} onClick={() => deleteComment(post, comment)}>Delete</button>}
+                      {(comment.isMine || user?.isAdmin) && <button className="ghost danger" type="button" disabled={busy} onClick={() => deleteComment(post, comment)}>Delete</button>}
                     </div>
                   </div>
                   <p>{comment.body}</p>

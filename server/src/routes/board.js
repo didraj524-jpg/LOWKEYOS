@@ -304,10 +304,21 @@ router.delete('/posts/:postId/comments/:commentId/like', writeLimiter, asyncHand
 }));
 
 router.delete('/posts/:postId/comments/:commentId', asyncHandler(async (req, res) => {
-  if (!isAdmin(req)) throw new HttpError(403, 'Admin access only');
+  const postId = parseId(req.params.postId);
+  const commentId = parseId(req.params.commentId);
+  const [existing] = await query(
+    `SELECT c.user_id FROM campus_comments c
+       JOIN campus_posts p ON p.id = c.post_id
+      WHERE c.id = $1 AND c.post_id = $2`,
+    [commentId, postId],
+  );
+  if (!existing) throw notFound('Comment not found');
+  if (String(existing.user_id) !== String(req.userId) && !isAdmin(req)) {
+    throw new HttpError(403, 'You can only delete your own comments');
+  }
   const [comment] = await query(
     'DELETE FROM campus_comments WHERE id = $1 AND post_id = $2 RETURNING id',
-    [parseId(req.params.commentId), parseId(req.params.postId)],
+    [commentId, postId],
   );
   if (!comment) throw notFound('Comment not found');
   res.status(204).end();
