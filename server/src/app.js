@@ -17,6 +17,7 @@ import resourceRoutes from './routes/resources.js';
 import supportRoutes from './routes/support.js';
 import adminRoutes from './routes/admin.js';
 import boardRoutes from './routes/board.js';
+import pollRoutes from './routes/polls.js';
 import { requireAdmin } from './middleware/requireAdmin.js';
 
 export const app = express();
@@ -50,6 +51,7 @@ app.use('/api/notes', requireAuth, noteRoutes);
 app.use('/api/resources', requireAuth, resourceRoutes);
 app.use('/api/support', requireAuth, supportRoutes);
 app.use('/api/board', requireAuth, boardRoutes);
+app.use('/api/polls', requireAuth, pollRoutes);
 app.use('/api/admin', requireAuth, requireAdmin, adminRoutes);
 
 app.use('/api', (req, res, next) => next(new HttpError(404, 'Not found')));

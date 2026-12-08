@@ -8,6 +8,7 @@ import campusosLogo from '../assets/campusos-logo.svg';
 const NAV = [
   { to: '/', label: 'Dashboard', icon: 'dashboard', end: true },
   { to: '/board', label: 'Campus Board', icon: 'message' },
+  { to: '/polls', label: 'Polls', icon: 'dashboard' },
   { to: '/timetable', label: 'Timetable', icon: 'timetable' },
   { to: '/deadlines', label: 'Deadlines', icon: 'deadlines' },
   { to: '/notes', label: 'My notes', icon: 'notes' },

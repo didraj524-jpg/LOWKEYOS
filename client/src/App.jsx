@@ -10,6 +10,7 @@ import Library from './pages/Library.jsx';
 import Support from './pages/Support.jsx';
 import Admin from './pages/Admin.jsx';
 import Board from './pages/Board.jsx';
+import Polls from './pages/Polls.jsx';
 import { ForgotPassword, ResetPassword } from './pages/PasswordReset.jsx';
 
 // Pages that need a logged-in user are wrapped in this guard.
@@ -42,6 +43,7 @@ export default function App() {
       <Route path="/" element={<RequireAuth><Layout /></RequireAuth>}>
         <Route index element={<Dashboard />} />
         <Route path="board" element={<Board />} />
+        <Route path="polls" element={<Polls />} />
         <Route path="timetable" element={<Timetable />} />
         <Route path="deadlines" element={<Deadlines />} />
         <Route path="notes" element={<Notes />} />

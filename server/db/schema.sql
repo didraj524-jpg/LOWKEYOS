@@ -209,3 +209,33 @@ CREATE TABLE IF NOT EXISTS campus_upload_usage (
   bytes_used  BIGINT NOT NULL DEFAULT 0 CHECK (bytes_used >= 0),
   PRIMARY KEY (user_id, month_start)
 );
+
+-- Admin-created polls. Votes are unique per account and cascade with their poll.
+CREATE TABLE IF NOT EXISTS campus_polls (
+  id BIGSERIAL PRIMARY KEY,
+  created_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  question TEXT NOT NULL CHECK (char_length(btrim(question)) BETWEEN 1 AND 240),
+  show_voters BOOLEAN NOT NULL DEFAULT false,
+  closes_at TIMESTAMPTZ,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS campus_polls_recent_idx ON campus_polls (created_at DESC);
+
+CREATE TABLE IF NOT EXISTS campus_poll_options (
+  id BIGSERIAL PRIMARY KEY,
+  poll_id BIGINT NOT NULL REFERENCES campus_polls(id) ON DELETE CASCADE,
+  label TEXT NOT NULL CHECK (char_length(btrim(label)) BETWEEN 1 AND 120),
+  position SMALLINT NOT NULL,
+  UNIQUE (poll_id, position),
+  UNIQUE (id, poll_id)
+);
+
+CREATE TABLE IF NOT EXISTS campus_poll_votes (
+  poll_id BIGINT NOT NULL REFERENCES campus_polls(id) ON DELETE CASCADE,
+  option_id BIGINT NOT NULL,
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  PRIMARY KEY (poll_id, user_id),
+  FOREIGN KEY (option_id, poll_id) REFERENCES campus_poll_options(id, poll_id) ON DELETE CASCADE
+);
+CREATE INDEX IF NOT EXISTS campus_poll_votes_option_idx ON campus_poll_votes (option_id);
