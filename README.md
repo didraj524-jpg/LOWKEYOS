@@ -2,7 +2,7 @@
 
 A student productivity and college management platform, built first for students at NIT Agartala.
 
-**Features:** accounts and login, admin-verified password recovery, dashboard, weekly timetable, assignment and deadline tracker, personal notes (autosave + search), shared notes and PYQs (file upload, search, filters), bookmarks, private text-only student support conversations with admins, and a public Campus Board for posts and replies.
+**Features:** accounts and login, admin-verified password recovery, dashboard, weekly timetable, assignment and deadline tracker, personal notes (autosave + search), shared notes and PYQs (file upload, search, filters), bookmarks, private text-only student support conversations with admins, and a public Campus Board with posts, comments, likes, and moderation.
 
 **Stack:** React (Vite) · Node.js + Express · PostgreSQL · plain JavaScript.
 

@@ -188,6 +188,20 @@ CREATE TABLE IF NOT EXISTS campus_comments (
 );
 CREATE INDEX IF NOT EXISTS campus_comments_post_idx ON campus_comments (post_id, created_at);
 
+CREATE TABLE IF NOT EXISTS campus_post_likes (
+  post_id    BIGINT NOT NULL REFERENCES campus_posts(id) ON DELETE CASCADE,
+  user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  PRIMARY KEY (post_id, user_id)
+);
+
+CREATE TABLE IF NOT EXISTS campus_comment_likes (
+  comment_id BIGINT NOT NULL REFERENCES campus_comments(id) ON DELETE CASCADE,
+  user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  PRIMARY KEY (comment_id, user_id)
+);
+
 -- Monthly attachment allowance is tracked separately so hiding a post doesn't restore quota.
 CREATE TABLE IF NOT EXISTS campus_upload_usage (
   user_id     INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,

@@ -243,6 +243,9 @@ body, .sidebar, .main, .card, .dropzone, .library-tools, .subject-folder, .auth-
 .board-feed { display: flex; flex-direction: column; gap: 12px; }
 .board-feed-heading { padding: 0 2px; }
 .board-post { display: flex; flex-direction: column; gap: 14px; }
+.board-post-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.board-post-actions .ghost { min-height: 36px; }
+.board-like.liked { background: var(--accent-soft); border-color: var(--accent); color: var(--accent-text); }
 .board-post-hidden { border-style: dashed; }
 .board-author { display: flex; align-items: center; flex-wrap: wrap; gap: 7px; font-weight: 650; }
 .board-category, .board-status { background: var(--accent-soft); color: var(--accent-text); }
@@ -254,6 +257,7 @@ body, .sidebar, .main, .card, .dropzone, .library-tools, .subject-folder, .auth-
 .board-comments { display: flex; flex-direction: column; gap: 10px; padding-top: 14px; border-top: 1px solid var(--border-subtle); }
 .board-comments h3 { font-size: 15px; }
 .board-comment { padding: 10px 12px; border-radius: 10px; background: var(--surface-soft); }
+.board-comment-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
 .board-comment p { margin: 5px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 .board-reply-form { display: flex; align-items: center; gap: 8px; }
 .board-reply-form .in { min-width: 0; }
@@ -262,5 +266,6 @@ body, .sidebar, .main, .card, .dropzone, .library-tools, .subject-folder, .auth-
   .board-compose-actions { width: 100%; justify-content: space-between; }
   .board-post-badges { justify-content: flex-start; }
   .board-reply-form { align-items: stretch; }
+  .board-comment-header { flex-direction: column; }
 }
 @media (max-width: 760px) { .support-admin-grid { grid-template-columns: 1fr; } .support-thread-list { max-height: 32vh; } }

@@ -38,6 +38,18 @@ const upload = multer({
 
 const isAdmin = (req) => config.adminEmails.includes(String(req.userEmail || '').toLowerCase());
 const removeTempFile = (filePath) => fs.unlink(filePath).catch(() => {});
+async function removeBoardAttachment(key) {
+  if (!key) return;
+  try {
+    if (['s3', 'b2'].includes(config.uploadStorage)) await deleteUpload(key);
+    else await fs.unlink(path.join(uploadDir, path.basename(key))).catch((error) => {
+      if (error.code !== 'ENOENT') throw error;
+    });
+  } catch (error) {
+    console.error('Could not remove deleted board attachment:', error.message);
+    throw new HttpError(502, 'The attachment could not be removed from storage, so the post was not deleted. Please try again or contact an admin.');
+  }
+}
 
 async function checkSignature(file) {
   const ext = path.extname(file.originalname).toLowerCase();
@@ -110,11 +122,15 @@ router.get('/posts', asyncHandler(async (req, res) => {
             p.category, p.body, p.status, p.attachment_key, p.attachment_name,
             p.attachment_type, p.attachment_bytes, p.created_at,
             p.user_id = $1 AS is_mine,
+            (SELECT COUNT(*)::int FROM campus_post_likes pl WHERE pl.post_id = p.id) AS like_count,
+            EXISTS(SELECT 1 FROM campus_post_likes pl WHERE pl.post_id = p.id AND pl.user_id = $1) AS liked_by_me,
             COALESCE((
               SELECT json_agg(json_build_object(
                 'id', c.id, 'body', c.body, 'authorName', cu.name,
                 'isAdmin', lower(cu.email) = ANY($2::text[]),
-                'isMine', c.user_id = $1, 'createdAt', c.created_at
+                'isMine', c.user_id = $1, 'createdAt', c.created_at,
+                'likeCount', (SELECT COUNT(*)::int FROM campus_comment_likes cl WHERE cl.comment_id = c.id),
+                'likedByMe', EXISTS(SELECT 1 FROM campus_comment_likes cl WHERE cl.comment_id = c.id AND cl.user_id = $1)
               ) ORDER BY c.created_at ASC)
               FROM (
                 SELECT id, post_id, user_id, body, created_at
@@ -127,7 +143,7 @@ router.get('/posts', asyncHandler(async (req, res) => {
             ), '[]'::json) AS comments
        FROM campus_posts p
        JOIN users u ON u.id = p.user_id
-      WHERE p.status <> 'hidden' OR $3::boolean
+      WHERE p.status <> 'hidden' OR $3::boolean OR p.user_id = $1
       ORDER BY p.created_at DESC
       LIMIT 100`,
     [req.userId, config.adminEmails, admin],
@@ -192,7 +208,9 @@ router.get('/posts/:id/attachment', asyncHandler(async (req, res) => {
     'SELECT user_id, status, attachment_key, attachment_name, attachment_type FROM campus_posts WHERE id = $1',
     [parseId(req.params.id)],
   );
-  if (!post || !post.attachment_key || (post.status === 'hidden' && !isAdmin(req))) throw notFound('Attachment not found');
+  if (!post || !post.attachment_key || (post.status === 'hidden' && !isAdmin(req) && String(post.user_id) !== String(req.userId))) {
+    throw notFound('Attachment not found');
+  }
   if (await sendUpload(res, post.attachment_key, post.attachment_name)) return;
   res.download(path.join(uploadDir, path.basename(post.attachment_key)), post.attachment_name);
 }));
@@ -209,6 +227,102 @@ router.post('/posts/:id/comments', writeLimiter, asyncHandler(async (req, res) =
     [postId, req.userId, body],
   );
   res.status(201).json({ comment, authorIsAdmin: isAdmin(req) });
+}));
+
+router.put('/posts/:id/like', writeLimiter, asyncHandler(async (req, res) => {
+  const postId = parseId(req.params.id);
+  const [post] = await query('SELECT status FROM campus_posts WHERE id = $1', [postId]);
+  if (!post || (post.status === 'hidden' && !isAdmin(req))) throw notFound('Post not found');
+  await query(
+    'INSERT INTO campus_post_likes (post_id, user_id) VALUES ($1, $2) ON CONFLICT DO NOTHING',
+    [postId, req.userId],
+  );
+  const [likes] = await query(
+    `SELECT COUNT(*)::int AS like_count,
+            EXISTS(SELECT 1 FROM campus_post_likes WHERE post_id = $1 AND user_id = $2) AS liked_by_me
+       FROM campus_post_likes WHERE post_id = $1`,
+    [postId, req.userId],
+  );
+  res.json({ likeCount: likes.like_count, likedByMe: likes.liked_by_me });
+}));
+
+router.delete('/posts/:id/like', writeLimiter, asyncHandler(async (req, res) => {
+  const postId = parseId(req.params.id);
+  const [post] = await query('SELECT status FROM campus_posts WHERE id = $1', [postId]);
+  if (!post || (post.status === 'hidden' && !isAdmin(req))) throw notFound('Post not found');
+  await query('DELETE FROM campus_post_likes WHERE post_id = $1 AND user_id = $2', [postId, req.userId]);
+  const [likes] = await query(
+    `SELECT COUNT(*)::int AS like_count,
+            EXISTS(SELECT 1 FROM campus_post_likes WHERE post_id = $1 AND user_id = $2) AS liked_by_me
+       FROM campus_post_likes WHERE post_id = $1`,
+    [postId, req.userId],
+  );
+  res.json({ likeCount: likes.like_count, likedByMe: likes.liked_by_me });
+}));
+
+router.put('/posts/:postId/comments/:commentId/like', writeLimiter, asyncHandler(async (req, res) => {
+  const postId = parseId(req.params.postId);
+  const commentId = parseId(req.params.commentId);
+  const [comment] = await query(
+    `SELECT p.status FROM campus_comments c
+       JOIN campus_posts p ON p.id = c.post_id
+      WHERE c.id = $1 AND c.post_id = $2`,
+    [commentId, postId],
+  );
+  if (!comment || (comment.status === 'hidden' && !isAdmin(req))) throw notFound('Comment not found');
+  await query(
+    'INSERT INTO campus_comment_likes (comment_id, user_id) VALUES ($1, $2) ON CONFLICT DO NOTHING',
+    [commentId, req.userId],
+  );
+  const [likes] = await query(
+    `SELECT COUNT(*)::int AS like_count,
+            EXISTS(SELECT 1 FROM campus_comment_likes WHERE comment_id = $1 AND user_id = $2) AS liked_by_me
+       FROM campus_comment_likes WHERE comment_id = $1`,
+    [commentId, req.userId],
+  );
+  res.json({ likeCount: likes.like_count, likedByMe: likes.liked_by_me });
+}));
+
+router.delete('/posts/:postId/comments/:commentId/like', writeLimiter, asyncHandler(async (req, res) => {
+  const postId = parseId(req.params.postId);
+  const commentId = parseId(req.params.commentId);
+  const [comment] = await query(
+    `SELECT p.status FROM campus_comments c
+       JOIN campus_posts p ON p.id = c.post_id
+      WHERE c.id = $1 AND c.post_id = $2`,
+    [commentId, postId],
+  );
+  if (!comment || (comment.status === 'hidden' && !isAdmin(req))) throw notFound('Comment not found');
+  await query('DELETE FROM campus_comment_likes WHERE comment_id = $1 AND user_id = $2', [commentId, req.userId]);
+  const [likes] = await query(
+    `SELECT COUNT(*)::int AS like_count,
+            EXISTS(SELECT 1 FROM campus_comment_likes WHERE comment_id = $1 AND user_id = $2) AS liked_by_me
+       FROM campus_comment_likes WHERE comment_id = $1`,
+    [commentId, req.userId],
+  );
+  res.json({ likeCount: likes.like_count, likedByMe: likes.liked_by_me });
+}));
+
+router.delete('/posts/:postId/comments/:commentId', asyncHandler(async (req, res) => {
+  if (!isAdmin(req)) throw new HttpError(403, 'Admin access only');
+  const [comment] = await query(
+    'DELETE FROM campus_comments WHERE id = $1 AND post_id = $2 RETURNING id',
+    [parseId(req.params.commentId), parseId(req.params.postId)],
+  );
+  if (!comment) throw notFound('Comment not found');
+  res.status(204).end();
+}));
+
+router.delete('/posts/:id', asyncHandler(async (req, res) => {
+  const postId = parseId(req.params.id);
+  const [post] = await query('SELECT user_id, attachment_key FROM campus_posts WHERE id = $1', [postId]);
+  if (!post) throw notFound('Post not found');
+  if (String(post.user_id) !== String(req.userId) && !isAdmin(req)) {
+    throw new HttpError(403, 'You can only delete your own posts');
+  }
+  await removeBoardAttachment(post.attachment_key);
+  await query('DELETE FROM campus_posts WHERE id = $1', [postId]);
+  res.status(204).end();
 }));
 
 router.patch('/posts/:id/status', asyncHandler(async (req, res) => {

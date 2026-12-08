@@ -103,6 +103,48 @@ export default function Board() {
     }
   };
 
+  const toggleLike = async (url, liked) => {
+    setBusy(true);
+    setError('');
+    try {
+      if (liked) await api.del(url);
+      else await api.put(url, {});
+      await refresh();
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const deletePost = async (post) => {
+    if (!window.confirm('Delete this post permanently? Its comments, likes, and attachment will also be deleted. Monthly attachment use will not be refunded.')) return;
+    setBusy(true);
+    setError('');
+    try {
+      await api.del(`/board/posts/${post.id}`);
+      await refresh();
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const deleteComment = async (post, comment) => {
+    if (!window.confirm('Delete this comment and its likes permanently?')) return;
+    setBusy(true);
+    setError('');
+    try {
+      await api.del(`/board/posts/${post.id}/comments/${comment.id}`);
+      await refresh();
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const downloadAttachment = async (post) => {
     try {
       await api.download(`/board/posts/${post.id}/attachment`, post.attachment_name);
@@ -176,7 +218,7 @@ export default function Board() {
               </div>
               <div className="board-post-badges">
                 <span className={`tag board-category category-${post.category}`}>{CATEGORIES.find(([value]) => value === post.category)?.[1]}</span>
-                {post.status !== 'open' && <span className="tag board-status">{STATUSES.find(([value]) => value === post.status)?.[1]}</span>}
+                {post.status !== 'open' && <span className="tag board-status">{post.status === 'hidden' && post.is_mine && !user?.isAdmin ? 'Hidden from others' : STATUSES.find(([value]) => value === post.status)?.[1]}</span>}
               </div>
             </header>
             <p className="board-post-body">{post.body}</p>
@@ -185,6 +227,19 @@ export default function Board() {
                 Download {post.attachment_name} <span className="muted small">({formatBytes(Number(post.attachment_bytes) || 0)})</span>
               </button>
             )}
+            <div className="board-post-actions">
+              {(post.status !== 'hidden' || user?.isAdmin) && (
+                <button className={`ghost board-like${post.liked_by_me ? ' liked' : ''}`} type="button" disabled={busy}
+                  aria-pressed={post.liked_by_me} onClick={() => toggleLike(`/board/posts/${post.id}/like`, post.liked_by_me)}>
+                  {post.liked_by_me ? 'Liked' : 'Like'} · {post.like_count}
+                </button>
+              )}
+              {(post.is_mine || user?.isAdmin) && (
+                <button className="ghost danger" type="button" disabled={busy} onClick={() => deletePost(post)}>
+                  Delete post
+                </button>
+              )}
+            </div>
             {user?.isAdmin && (
               <label className="field board-moderation">Admin status
                 <select className="in" value={post.status} disabled={busy} onChange={(event) => updateStatus(post.id, event.target.value)}>
@@ -193,21 +248,35 @@ export default function Board() {
               </label>
             )}
             <div className="board-comments">
-              <h3>Replies <span className="muted small">({post.comments.length})</span></h3>
+              <h3>Comments <span className="muted small">({post.comments.length})</span></h3>
               {post.comments.map((comment) => (
                 <div className="board-comment" key={comment.id}>
-                  <div className="board-author">{comment.authorName}{comment.isAdmin && <span className="pill">Admin</span>}
-                    <span className="muted small"> · {dateLabel(comment.createdAt)}</span></div>
+                  <div className="board-comment-header">
+                    <div className="board-author">{comment.authorName}{comment.isAdmin && <span className="pill">Admin</span>}
+                      <span className="muted small"> · {dateLabel(comment.createdAt)}</span></div>
+                    <div className="board-post-actions">
+                      {(post.status !== 'hidden' || user?.isAdmin) && (
+                        <button className={`ghost board-like${comment.likedByMe ? ' liked' : ''}`} type="button" disabled={busy}
+                          aria-pressed={comment.likedByMe}
+                          onClick={() => toggleLike(`/board/posts/${post.id}/comments/${comment.id}/like`, comment.likedByMe)}>
+                          {comment.likedByMe ? 'Liked' : 'Like'} · {comment.likeCount}
+                        </button>
+                      )}
+                      {user?.isAdmin && <button className="ghost danger" type="button" disabled={busy} onClick={() => deleteComment(post, comment)}>Delete</button>}
+                    </div>
+                  </div>
                   <p>{comment.body}</p>
                 </div>
               ))}
-              <form className="board-reply-form" onSubmit={(event) => submitComment(event, post.id)}>
-                <label className="visually-hidden" htmlFor={`reply-${post.id}`}>Reply to {post.author_name}</label>
-                <input id={`reply-${post.id}`} className="in" value={commentDrafts[post.id] || ''}
-                  maxLength={2000} onChange={(event) => setCommentDrafts((current) => ({ ...current, [post.id]: event.target.value }))}
-                  placeholder="Write a reply…" />
-                <button className="ghost" disabled={busy || !String(commentDrafts[post.id] || '').trim()}>Reply</button>
-              </form>
+              {(post.status !== 'hidden' || user?.isAdmin) && (
+                <form className="board-reply-form" onSubmit={(event) => submitComment(event, post.id)}>
+                  <label className="visually-hidden" htmlFor={`comment-${post.id}`}>Comment on {post.author_name}'s post</label>
+                  <input id={`comment-${post.id}`} className="in" value={commentDrafts[post.id] || ''}
+                    maxLength={2000} onChange={(event) => setCommentDrafts((current) => ({ ...current, [post.id]: event.target.value }))}
+                    placeholder="Write a comment…" />
+                  <button className="ghost" disabled={busy || !String(commentDrafts[post.id] || '').trim()}>Comment</button>
+                </form>
+              )}
             </div>
           </article>
         ))}
