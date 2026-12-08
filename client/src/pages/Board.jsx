@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../api.js';
 import { useAuth } from '../auth.jsx';
@@ -40,6 +40,8 @@ export default function Board() {
   const [body, setBody] = useState('');
   const [file, setFile] = useState(null);
   const [commentDrafts, setCommentDrafts] = useState({});
+  const [pendingLikes, setPendingLikes] = useState({});
+  const pendingLikeKeys = useRef(new Set());
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
 
@@ -111,17 +113,45 @@ export default function Board() {
     }
   };
 
-  const toggleLike = async (url, liked) => {
-    setBusy(true);
+  const updateLikeInFeed = (targetType, postId, targetId, liked, likeCount) => {
+    setPosts((current) => {
+      if (!current) return current;
+      return current.map((post) => {
+        if (String(post.id) !== String(postId)) return post;
+        if (targetType === 'post') return { ...post, liked_by_me: liked, like_count: likeCount };
+        return {
+          ...post,
+          comments: post.comments.map((comment) => String(comment.id) === String(targetId)
+            ? { ...comment, likedByMe: liked, likeCount }
+            : comment),
+        };
+      });
+    });
+  };
+
+  const toggleLike = async (event, url, targetType, postId, targetId, liked, likeCount) => {
+    if (event.detail > 0) event.currentTarget.blur();
+    const key = targetType === 'post' ? `post:${postId}` : `comment:${targetId}`;
+    if (pendingLikeKeys.current.has(key)) return;
+    pendingLikeKeys.current.add(key);
+    setPendingLikes((current) => ({ ...current, [key]: true }));
     setError('');
+    const nextLiked = !liked;
+    const nextCount = Math.max(0, (Number(likeCount) || 0) + (nextLiked ? 1 : -1));
+    updateLikeInFeed(targetType, postId, targetId, nextLiked, nextCount);
     try {
-      if (liked) await api.del(url);
-      else await api.put(url, {});
-      await refresh();
+      const result = liked ? await api.del(url) : await api.put(url, {});
+      updateLikeInFeed(targetType, postId, targetId, result.likedByMe, result.likeCount);
     } catch (err) {
+      updateLikeInFeed(targetType, postId, targetId, liked, Number(likeCount) || 0);
       setError(err.message);
     } finally {
-      setBusy(false);
+      pendingLikeKeys.current.delete(key);
+      setPendingLikes((current) => {
+        const next = { ...current };
+        delete next[key];
+        return next;
+      });
     }
   };
 
@@ -240,9 +270,10 @@ export default function Board() {
             )}
             <div className="board-post-actions">
               {(post.status !== 'hidden' || user?.isAdmin) && (
-                <button className={`board-like${post.liked_by_me ? ' liked' : ''}`} type="button" disabled={busy}
+                <button className={`board-like${post.liked_by_me ? ' liked' : ''}`} type="button" disabled={busy || pendingLikes[`post:${post.id}`]}
                   aria-label={`${post.liked_by_me ? 'Unlike' : 'Like'} post${post.like_count ? `, ${post.like_count} likes` : ''}`}
-                  aria-pressed={post.liked_by_me} onClick={() => toggleLike(`/board/posts/${post.id}/like`, post.liked_by_me)}>
+                  aria-pressed={post.liked_by_me} aria-busy={Boolean(pendingLikes[`post:${post.id}`])}
+                  onClick={(event) => toggleLike(event, `/board/posts/${post.id}/like`, 'post', post.id, post.id, post.liked_by_me, post.like_count)}>
                   <HeartIcon liked={post.liked_by_me} /><span>{post.like_count}</span>
                 </button>
               )}
@@ -268,10 +299,10 @@ export default function Board() {
                       <span className="muted small"> · {dateLabel(comment.createdAt)}</span></div>
                     <div className="board-post-actions">
                       {(post.status !== 'hidden' || user?.isAdmin) && (
-                        <button className={`board-like${comment.likedByMe ? ' liked' : ''}`} type="button" disabled={busy}
+                        <button className={`board-like${comment.likedByMe ? ' liked' : ''}`} type="button" disabled={busy || pendingLikes[`comment:${comment.id}`]}
                           aria-label={`${comment.likedByMe ? 'Unlike' : 'Like'} comment${comment.likeCount ? `, ${comment.likeCount} likes` : ''}`}
-                          aria-pressed={comment.likedByMe}
-                          onClick={() => toggleLike(`/board/posts/${post.id}/comments/${comment.id}/like`, comment.likedByMe)}>
+                          aria-pressed={comment.likedByMe} aria-busy={Boolean(pendingLikes[`comment:${comment.id}`])}
+                          onClick={(event) => toggleLike(event, `/board/posts/${post.id}/comments/${comment.id}/like`, 'comment', post.id, comment.id, comment.likedByMe, comment.likeCount)}>
                           <HeartIcon liked={comment.likedByMe} /><span>{comment.likeCount}</span>
                         </button>
                       )}
