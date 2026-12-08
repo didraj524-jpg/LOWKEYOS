@@ -49,8 +49,21 @@ async function b2Api(path, body) {
   return response;
 }
 
+async function b2BucketId() {
+  if (storage.bucketId) return storage.bucketId;
+  const auth = await authorizeB2();
+  const response = await b2Api('/b2api/v4/b2_list_buckets', {
+    accountId: auth.accountId,
+    bucketName: storage.bucket,
+  });
+  const { buckets = [] } = await response.json();
+  const bucket = buckets.find((item) => item.bucketName === storage.bucket);
+  if (!bucket) throw new Error(`Backblaze bucket "${storage.bucket}" was not found for this key.`);
+  return bucket.bucketId;
+}
+
 async function storeInB2(key, filePath, contentType) {
-  const uploadInfo = await (await b2Api('/b2api/v4/b2_get_upload_url', { bucketId: storage.bucketId })).json();
+  const uploadInfo = await (await b2Api('/b2api/v4/b2_get_upload_url', { bucketId: await b2BucketId() })).json();
   const bytes = await readFile(filePath);
   const sha1 = createHash('sha1').update(bytes).digest('hex');
   const response = await fetch(uploadInfo.uploadUrl, {
@@ -119,7 +132,7 @@ export async function deleteUpload(key) {
   if (config.uploadStorage !== 'b2') return;
   const auth = await authorizeB2();
   const listResponse = await b2Api('/b2api/v4/b2_list_file_names', {
-    bucketId: storage.bucketId,
+    bucketId: await b2BucketId(),
     startFileName: key,
     maxFileCount: 1,
   });

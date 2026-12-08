@@ -8,6 +8,14 @@ const required = (name) => {
   return value;
 };
 
+const configuredUploadStorage = process.env.UPLOAD_STORAGE || 'local';
+const configuredObjectStorageEndpoint = process.env.OBJECT_STORAGE_ENDPOINT || '';
+// Automatically switch old Backblaze S3 settings to B2 Native API. Backblaze
+// does not accept account Master Application Keys through its S3 API.
+const uploadStorage = configuredUploadStorage === 's3' && /backblazeb2\.com$/i.test(new URL(configuredObjectStorageEndpoint || 'https://invalid').hostname)
+  ? 'b2'
+  : configuredUploadStorage;
+
 export const config = {
   port: Number(process.env.PORT || 4000),
   databaseUrl: required('DATABASE_URL'),
@@ -15,9 +23,9 @@ export const config = {
   jwtSecret: required('JWT_SECRET'),
   clientOrigin: process.env.CLIENT_ORIGIN || 'http://localhost:5173',
   uploadDir: process.env.UPLOAD_DIR || 'uploads',
-  uploadStorage: process.env.UPLOAD_STORAGE || 'local',
+  uploadStorage,
   objectStorage: {
-    endpoint: process.env.OBJECT_STORAGE_ENDPOINT || '',
+    endpoint: configuredObjectStorageEndpoint,
     region: process.env.OBJECT_STORAGE_REGION || '',
     bucket: process.env.OBJECT_STORAGE_BUCKET || '',
     bucketId: process.env.OBJECT_STORAGE_BUCKET_ID || '',
@@ -47,9 +55,9 @@ if (config.uploadStorage === 's3') {
 }
 
 if (config.uploadStorage === 'b2') {
-  const requiredB2 = [config.objectStorage.bucket, config.objectStorage.bucketId, config.objectStorage.accessKeyId, config.objectStorage.secretAccessKey];
+  const requiredB2 = [config.objectStorage.bucket, config.objectStorage.accessKeyId, config.objectStorage.secretAccessKey];
   if (requiredB2.some((value) => !value)) {
-    console.error('OBJECT_STORAGE_BUCKET, OBJECT_STORAGE_BUCKET_ID, OBJECT_STORAGE_ACCESS_KEY_ID, and OBJECT_STORAGE_SECRET_ACCESS_KEY are required when UPLOAD_STORAGE=b2.');
+    console.error('OBJECT_STORAGE_BUCKET, OBJECT_STORAGE_ACCESS_KEY_ID, and OBJECT_STORAGE_SECRET_ACCESS_KEY are required when UPLOAD_STORAGE=b2.');
     process.exit(1);
   }
 }
