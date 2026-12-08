@@ -68,7 +68,7 @@ npm run dev               # API on http://localhost:4000
 npm run dev               # website on http://localhost:5173
 ```
 
-Open **http://localhost:5173**, create an account, and start using it.
+Open the live [CampusOS app](https://lowkeyos.onrender.com), create an account, and start using it.
 
 ## Run the tests
 
