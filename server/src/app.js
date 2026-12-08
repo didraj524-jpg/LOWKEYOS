@@ -26,7 +26,15 @@ export const app = express();
 // Hosts like Render sit behind a proxy; this lets rate limiting see the real client IP.
 app.set('trust proxy', 1);
 
-app.use(helmet({ referrerPolicy: { policy: 'no-referrer' } }));
+app.use(helmet({
+  referrerPolicy: { policy: 'no-referrer' },
+  contentSecurityPolicy: {
+    directives: {
+      'img-src': ["'self'", 'data:', 'blob:'],
+      'frame-src': ["'self'", 'blob:'],
+    },
+  },
+}));
 // In development the React dev server is cross-origin; production serves the UI and API from one origin.
 if (process.env.NODE_ENV !== 'production') app.use(cors({ origin: config.clientOrigin }));
 app.use(express.json({ limit: '200kb' }));

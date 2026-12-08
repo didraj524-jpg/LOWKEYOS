@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { api } from '../api.js';
 import { useAuth } from '../auth.jsx';
 import { markActivityRead } from '../notifications.js';
+import FilePreviewModal from '../components/FilePreviewModal.jsx';
 
 const CATEGORIES = [
   ['thought', 'Thought'],
@@ -45,6 +46,8 @@ export default function Board() {
   const pendingLikeKeys = useRef(new Set());
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [preview, setPreview] = useState(null);
+  const [previewingPostId, setPreviewingPostId] = useState(null);
 
   const refresh = async () => {
     const [feed, allowance] = await Promise.all([api.get('/board/posts'), api.get('/board/quota')]);
@@ -196,6 +199,20 @@ export default function Board() {
     }
   };
 
+  const previewAttachment = async (post) => {
+    setError('');
+    setPreviewingPostId(post.id);
+    try {
+      const blobUrl = await api.previewBlobUrl(`/board/posts/${post.id}/attachment?inline=true`);
+      setPreview({ blobUrl, name: post.attachment_name, contentType: post.attachment_type,
+        download: () => api.download(`/board/posts/${post.id}/attachment`, post.attachment_name) });
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setPreviewingPostId(null);
+    }
+  };
+
   return (
     <section className="page campus-board">
       <header className="page-header">
@@ -266,9 +283,14 @@ export default function Board() {
             </header>
             <p className="board-post-body">{post.body}</p>
             {post.attachment_key && (
-              <button className="ghost board-download" type="button" onClick={() => downloadAttachment(post)}>
-                Download {post.attachment_name} <span className="muted small">({formatBytes(Number(post.attachment_bytes) || 0)})</span>
-              </button>
+              <div className="board-attachment-actions">
+                <button className="ghost board-download" type="button" onClick={() => previewAttachment(post)} disabled={previewingPostId === post.id}>
+                  {previewingPostId === post.id ? 'Opening preview…' : `Preview ${post.attachment_name}`}
+                </button>
+                <button className="ghost board-download" type="button" onClick={() => downloadAttachment(post)}>
+                  Download <span className="muted small">({formatBytes(Number(post.attachment_bytes) || 0)})</span>
+                </button>
+              </div>
             )}
             <div className="board-post-actions">
               {(post.status !== 'hidden' || user?.isAdmin) && (
@@ -327,6 +349,7 @@ export default function Board() {
           </article>
         ))}
       </section>
+      {preview && <FilePreviewModal file={preview} onClose={() => setPreview(null)} onDownload={preview.download} />}
     </section>
   );
 }

@@ -6,7 +6,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { config } from '../config.js';
 import { query } from '../db.js';
-import { deleteUpload, sendUpload, storeUpload } from '../storage.js';
+import { deleteUpload, isPreviewableContentType, sendUpload, storeUpload } from '../storage.js';
 import { asyncHandler, HttpError, badRequest, notFound, parseId, requiredText } from '../utils.js';
 
 const router = Router();
@@ -212,7 +212,15 @@ router.get('/posts/:id/attachment', asyncHandler(async (req, res) => {
   if (!post || !post.attachment_key || (post.status === 'hidden' && !isAdmin(req) && String(post.user_id) !== String(req.userId))) {
     throw notFound('Attachment not found');
   }
-  if (await sendUpload(res, post.attachment_key, post.attachment_name)) return;
+  const inline = req.query.inline === 'true';
+  if (inline && !isPreviewableContentType(post.attachment_type)) throw new HttpError(415, 'This file type cannot be previewed');
+  res.set('X-Content-Type-Options', 'nosniff');
+  if (await sendUpload(res, post.attachment_key, post.attachment_name, { inline, contentType: post.attachment_type })) return;
+  if (inline) {
+    res.set('Content-Disposition', 'inline');
+    res.set('Content-Type', post.attachment_type);
+    return res.sendFile(path.join(uploadDir, path.basename(post.attachment_key)));
+  }
   res.download(path.join(uploadDir, path.basename(post.attachment_key)), post.attachment_name);
 }));
 

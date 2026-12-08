@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { api } from '../api.js';
 import Icon from '../components/Icon.jsx';
+import FilePreviewModal from '../components/FilePreviewModal.jsx';
 import { fileSize } from '../format.js';
 import { markActivityRead } from '../notifications.js';
 
@@ -88,6 +89,8 @@ export default function Library() {
   const [showUpload, setShowUpload] = useState(false);
   const [reload, setReload] = useState(0);
   const [error, setError] = useState('');
+  const [preview, setPreview] = useState(null);
+  const [previewingId, setPreviewingId] = useState(null);
 
   useEffect(() => { markActivityRead('files'); }, []);
 
@@ -138,6 +141,19 @@ export default function Library() {
   };
 
   const download = (item) => api.download(`/resources/${item.id}/download`, item.file_name).catch((e) => setError(e.message));
+
+  const previewFile = async (item) => {
+    setError('');
+    setPreviewingId(item.id);
+    try {
+      const blobUrl = await api.previewBlobUrl(`/resources/${item.id}/download?inline=true`);
+      setPreview({ blobUrl, name: item.file_name, contentType: item.mime_type, download: () => api.download(`/resources/${item.id}/download`, item.file_name) });
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setPreviewingId(null);
+    }
+  };
 
   const remove = async (item) => {
     if (!window.confirm(`Delete "${item.title}" for everyone?`)) return;
@@ -249,6 +265,10 @@ export default function Library() {
                             <div className="muted small">{r.kind}{r.year ? ` · ${r.year}` : ''} · {fileSize(r.size_bytes)} · {r.uploader_name || 'Former student'}</div>
                           </div>
                           <div className="resource-actions">
+                            <button className="ghost resource-preview" onClick={() => previewFile(r)} disabled={previewingId === r.id}
+                              aria-label={`Preview ${r.title}`} title="Preview">
+                              {previewingId === r.id ? 'Opening…' : 'Preview'}
+                            </button>
                             <button className={`icon-btn${r.bookmarked ? ' on' : ''}`} onClick={() => toggleBookmark(r)}
                               aria-pressed={r.bookmarked} aria-label={`${r.bookmarked ? 'Remove bookmark' : 'Bookmark'}: ${r.title}`} title={r.bookmarked ? 'Remove bookmark' : 'Bookmark'}>
                               <Icon name="bookmark" size={22} />
@@ -266,6 +286,7 @@ export default function Library() {
           );
         })}
       </section>
+      {preview && <FilePreviewModal file={preview} onClose={() => setPreview(null)} onDownload={preview.download} />}
     </>
   );
 }

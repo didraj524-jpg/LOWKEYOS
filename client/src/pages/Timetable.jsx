@@ -82,6 +82,8 @@ export default function Timetable() {
   const [day, setDay] = useState(todayIndex());
   const [editing, setEditing] = useState(null); // null | 'new' | a slot object
   const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
+  const [copying, setCopying] = useState(false);
 
   useEffect(() => {
     api.get('/timetable').then((d) => setPersonalSlots(d.slots)).catch((e) => setError(e.message));
@@ -97,6 +99,25 @@ export default function Timetable() {
     setter((prev) => sortSlots([...prev.filter((s) => s.id !== saved.id), saved]));
     setDay(saved.day);
     setEditing(null);
+  };
+
+  const copyOfficialSchedule = async () => {
+    setError('');
+    setNotice('');
+    setCopying(true);
+    try {
+      const result = await api.post('/timetable/clone-official', {});
+      setPersonalSlots(result.slots);
+      setSection('personal');
+      setEditing(null);
+      setNotice(result.addedCount > 0
+        ? `Copied ${result.addedCount} ${result.addedCount === 1 ? 'class' : 'classes'} to your timetable.`
+        : 'Your timetable already contains all official classes.');
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setCopying(false);
+    }
   };
 
   const remove = async (slot) => {
@@ -122,9 +143,17 @@ export default function Timetable() {
           <h1>Timetable</h1>
           <p className="muted">Switch between your own schedule and the official class schedule.</p>
         </div>
-        {(section === 'personal' || user?.isAdmin) && <button className="btn" onClick={() => setEditing('new')}>Add a class</button>}
+        <div className="timetable-header-actions">
+          {section === 'official' && officialSlots.length > 0 && (
+            <button className="ghost" type="button" onClick={copyOfficialSchedule} disabled={copying}>
+              {copying ? 'Copying…' : 'Copy to my timetable'}
+            </button>
+          )}
+          {(section === 'personal' || user?.isAdmin) && <button className="btn" onClick={() => setEditing('new')}>Add a class</button>}
+        </div>
       </div>
 
+      {notice && <p className="success" role="status">{notice}</p>}
       {error && <p className="error" role="alert">{error}</p>}
 
       <div className="chips" role="tablist" aria-label="Timetable type">
@@ -157,7 +186,16 @@ export default function Timetable() {
       </div>
 
       <section className="card">
-        {todays.length === 0 && <p className="empty">No {section === 'official' ? 'official' : 'personal'} classes on {DAY_NAMES[day]}.</p>}
+        {todays.length === 0 && (
+          <div className="timetable-empty">
+            <p className="empty">No {section === 'official' ? 'official' : 'personal'} classes on {DAY_NAMES[day]}.</p>
+            {section === 'personal' && personalSlots.length === 0 && officialSlots.length > 0 && (
+              <button className="ghost" type="button" onClick={copyOfficialSchedule} disabled={copying}>
+                {copying ? 'Copying…' : 'Copy official schedule to my timetable'}
+              </button>
+            )}
+          </div>
+        )}
         {todays.map((c) => (
           <div className="row" key={c.id}>
             <div className="row-time">{timeRange(c.start_time, c.end_time)}</div>

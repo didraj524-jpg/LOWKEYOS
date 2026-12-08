@@ -94,6 +94,37 @@ test('timetable CRUD and validation', async () => {
   assert.equal((await call('DELETE', `/timetable/${id}`, { token: asha })).status, 204);
 });
 
+test('copy official timetable into a student schedule once, including room and type', async () => {
+  await pool.query('TRUNCATE official_timetable_slots RESTART IDENTITY CASCADE');
+  await pool.query(
+    `INSERT INTO official_timetable_slots (day, start_time, end_time, subject, room, kind)
+     VALUES (0, '09:00', '10:00', 'Data Structures', 'LH-2', 'Lecture'),
+            (0, '09:00', '10:00', 'Data Structures', 'LH-9', 'Lab'),
+            (1, '11:00', '12:00', 'Physics', 'Lab-3', 'Tutorial')`,
+  );
+  await call('POST', '/timetable', {
+    token: asha,
+    json: { day: 1, start_time: '11:00', end_time: '12:00', subject: 'Physics', room: 'My room', kind: 'Lecture' },
+  });
+
+  assert.equal((await call('POST', '/timetable/clone-official')).status, 401);
+  const copied = await call('POST', '/timetable/clone-official', { token: asha, json: {} });
+  assert.equal(copied.status, 200);
+  assert.equal(copied.body.addedCount, 1);
+  assert.equal(copied.body.slots.length, 2);
+  const dataStructures = copied.body.slots.find((slot) => slot.subject === 'Data Structures');
+  assert.equal(dataStructures.room, 'LH-2');
+  assert.equal(dataStructures.kind, 'Lecture');
+  const physics = copied.body.slots.find((slot) => slot.subject === 'Physics');
+  assert.equal(physics.room, 'My room'); // exact timetable match keeps the student's customized copy
+
+  const repeated = await call('POST', '/timetable/clone-official', { token: asha, json: {} });
+  assert.equal(repeated.body.addedCount, 0);
+  assert.equal(repeated.body.slots.length, 2);
+  assert.equal((await call('GET', '/timetable', { token: ravi })).body.slots.length, 0);
+  await pool.query('TRUNCATE official_timetable_slots RESTART IDENTITY CASCADE');
+});
+
 test('deadlines: add, order, toggle, filter, delete', async () => {
   const later = await call('POST', '/deadlines', { token: asha, json: { title: 'Later', due_date: '2099-01-02' } });
   const soon = await call('POST', '/deadlines', { token: asha, json: { title: 'Sooner', subject: 'Math', due_date: '2099-01-01' } });
@@ -176,8 +207,17 @@ test('resources: upload, search, bookmark, download, delete', async () => {
   const dash = await call('GET', '/dashboard?day=0', { token: ravi });
   assert.equal(dash.body.counts.saved, 1);
 
+  const inline = await call('GET', `/resources/${id}/download?inline=true`, { token: ravi });
+  assert.equal(inline.status, 200);
+  assert.equal(inline.res.headers.get('content-disposition'), 'inline');
+  assert.equal(inline.res.headers.get('content-type').split(';')[0], 'application/pdf');
+  assert.equal(inline.text, '%PDF-1.4 test file');
+  const previewViews = await pool.query('SELECT count(*)::int AS count FROM resource_views WHERE resource_id = $1', [id]);
+  assert.equal(previewViews.rows[0].count, 0); // previewing is not logged as a download
+
   const dl = await call('GET', `/resources/${id}/download`, { token: ravi });
   assert.equal(dl.status, 200);
+  assert.match(dl.res.headers.get('content-disposition'), /^attachment;/);
   assert.equal(dl.text, '%PDF-1.4 test file');
 
   // Only the uploader can delete.
@@ -185,6 +225,27 @@ test('resources: upload, search, bookmark, download, delete', async () => {
   assert.equal((await call('DELETE', `/resources/${id}`, { token: asha })).status, 204);
   assert.equal((await call('GET', `/resources/${id}/download`, { token: ravi })).status, 404);
   assert.equal((await call('GET', '/resources?saved=true', { token: ravi })).body.resources.length, 0);
+});
+
+test('board attachments support inline preview and normal download headers', async () => {
+  const form = new FormData();
+  form.append('category', 'thought');
+  form.append('body', 'Attachment preview test');
+  form.append('attachment', new Blob(['%PDF-1.4 board test'], { type: 'application/pdf' }), 'board.pdf');
+  const created = await call('POST', '/board/posts', { token: asha, form });
+  assert.equal(created.status, 201);
+  const id = created.body.post.id;
+
+  const inline = await call('GET', `/board/posts/${id}/attachment?inline=true`, { token: ravi });
+  assert.equal(inline.status, 200);
+  assert.equal(inline.res.headers.get('content-disposition'), 'inline');
+  assert.equal(inline.res.headers.get('content-type').split(';')[0], 'application/pdf');
+  assert.equal(inline.text, '%PDF-1.4 board test');
+
+  const download = await call('GET', `/board/posts/${id}/attachment`, { token: ravi });
+  assert.equal(download.status, 200);
+  assert.match(download.res.headers.get('content-disposition'), /^attachment;/);
+  assert.equal((await call('DELETE', `/board/posts/${id}`, { token: asha })).status, 204);
 });
 
 test('dashboard summarises today, deadlines and counts', async () => {

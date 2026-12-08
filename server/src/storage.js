@@ -14,6 +14,16 @@ const s3 = config.uploadStorage === 's3' ? new S3Client({
 
 let b2Authorization;
 let b2AuthorizationExpiresAt = 0;
+const PREVIEWABLE_CONTENT_TYPES = new Set(['application/pdf', 'image/png', 'image/jpeg', 'image/webp']);
+
+export const isPreviewableContentType = (contentType) => PREVIEWABLE_CONTENT_TYPES.has(contentType);
+
+function setFileResponseHeaders(res, downloadName, { inline, contentType }) {
+  if (inline) res.set('Content-Disposition', 'inline');
+  else res.attachment(downloadName);
+  if (contentType) res.set('Content-Type', contentType);
+  res.set('X-Content-Type-Options', 'nosniff');
+}
 
 async function authorizeB2(force = false) {
   if (!force && b2Authorization && Date.now() < b2AuthorizationExpiresAt) return b2Authorization;
@@ -103,11 +113,10 @@ export async function storeUpload(key, filePath, contentType, size) {
   if (config.uploadStorage === 'b2') await storeInB2(key, filePath, contentType, size);
 }
 
-export async function sendUpload(res, key, downloadName) {
+export async function sendUpload(res, key, downloadName, { inline = false, contentType } = {}) {
   if (s3) {
     const object = await s3.send(new GetObjectCommand({ Bucket: storage.bucket, Key: key }));
-    res.attachment(downloadName);
-    if (object.ContentType) res.type(object.ContentType);
+    setFileResponseHeaders(res, downloadName, { inline, contentType: contentType || object.ContentType });
     if (object.ContentLength != null) res.set('Content-Length', String(object.ContentLength));
     object.Body.on('error', (error) => {
       console.error('Could not stream shared upload:', error.message);
@@ -123,8 +132,10 @@ export async function sendUpload(res, key, downloadName) {
   const filePath = `${auth.downloadUrl}/file/${encodeURIComponent(storage.bucket)}/${encodeURIComponent(key)}`;
   const response = await fetch(filePath, { headers: { Authorization: auth.authorizationToken } });
   if (!response.ok) throw new Error(`Backblaze download failed (${response.status}).`);
-  res.attachment(downloadName);
-  res.type(response.headers.get('content-type') || 'application/octet-stream');
+  setFileResponseHeaders(res, downloadName, {
+    inline,
+    contentType: contentType || response.headers.get('content-type') || 'application/octet-stream',
+  });
   const length = response.headers.get('content-length');
   if (length) res.set('Content-Length', length);
   Readable.fromWeb(response.body).on('error', (error) => {

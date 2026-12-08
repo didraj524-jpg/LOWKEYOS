@@ -8,7 +8,7 @@ import path from 'node:path';
 import { promisify } from 'node:util';
 import { config } from '../config.js';
 import { query } from '../db.js';
-import { deleteUpload, sendUpload, storeUpload } from '../storage.js';
+import { deleteUpload, isPreviewableContentType, sendUpload, storeUpload } from '../storage.js';
 import { likePattern } from './notes.js';
 import { asyncHandler, HttpError, badRequest, notFound, parseId, requiredText } from '../utils.js';
 
@@ -221,16 +221,25 @@ router.post('/', pinAttemptLimiter, requireUploadPin, upload.single('file'), asy
 
 // GET /api/resources/:id/download
 router.get('/:id/download', asyncHandler(async (req, res) => {
-  const [resource] = await query('SELECT file_name, stored_name FROM resources WHERE id = $1', [parseId(req.params.id)]);
+  const [resource] = await query('SELECT file_name, stored_name, mime_type FROM resources WHERE id = $1', [parseId(req.params.id)]);
   if (!resource) throw notFound('File not found');
-  // Record successful file delivery; the app currently downloads files rather than previewing them.
-  res.once('finish', () => {
-    if (res.statusCode >= 200 && res.statusCode < 300) {
-      query('INSERT INTO resource_views (user_id, resource_id) VALUES ($1, $2)', [req.userId, parseId(req.params.id)])
-        .catch((err) => console.error('Could not record shared file download:', err.message));
-    }
-  });
-  if (await sendUpload(res, resource.stored_name, resource.file_name)) return;
+  const inline = req.query.inline === 'true';
+  if (inline && !isPreviewableContentType(resource.mime_type)) throw new HttpError(415, 'This file type cannot be previewed');
+  if (!inline) {
+    res.once('finish', () => {
+      if (res.statusCode >= 200 && res.statusCode < 300) {
+        query('INSERT INTO resource_views (user_id, resource_id) VALUES ($1, $2)', [req.userId, parseId(req.params.id)])
+          .catch((err) => console.error('Could not record shared file download:', err.message));
+      }
+    });
+  }
+  res.set('X-Content-Type-Options', 'nosniff');
+  if (await sendUpload(res, resource.stored_name, resource.file_name, { inline, contentType: resource.mime_type })) return;
+  if (inline) {
+    res.set('Content-Disposition', 'inline');
+    res.set('Content-Type', resource.mime_type);
+    return res.sendFile(path.join(uploadDir, resource.stored_name));
+  }
   res.download(path.join(uploadDir, resource.stored_name), resource.file_name);
 }));
 

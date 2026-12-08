@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { query } from '../db.js';
+import { pool, query } from '../db.js';
 import { requireAdmin } from '../middleware/requireAdmin.js';
 import { asyncHandler, badRequest, notFound, parseId, requiredText, optionalText, TIME_RE } from '../utils.js';
 
@@ -69,6 +69,48 @@ router.delete('/official/:id', requireAdmin, asyncHandler(async (req, res) => {
   if (!rows.length) throw notFound('Official class not found');
   await query("INSERT INTO campus_activity (activity_type, actor_id) VALUES ('timetable', $1)", [req.userId]);
   res.status(204).end();
+}));
+
+router.post('/clone-official', asyncHandler(async (req, res) => {
+  const client = await pool.connect();
+  let addedCount = 0;
+  try {
+    await client.query('BEGIN');
+    // Serialize repeat/concurrent copy requests for one student without a schema constraint.
+    await client.query('SELECT id FROM users WHERE id = $1 FOR UPDATE', [req.userId]);
+    const inserted = await client.query(
+      `INSERT INTO timetable_slots (user_id, day, start_time, end_time, subject, room, kind)
+       SELECT $1, schedule_row.day, schedule_row.start_time, schedule_row.end_time, schedule_row.subject, schedule_row.room, schedule_row.kind
+         FROM (
+           SELECT DISTINCT ON (day, start_time, end_time, subject)
+                  day, start_time, end_time, subject, room, kind
+             FROM official_timetable_slots
+            ORDER BY day, start_time, end_time, subject, room, kind
+         ) AS schedule_row
+        WHERE NOT EXISTS (
+          SELECT 1 FROM timetable_slots existing
+           WHERE existing.user_id = $1
+             AND existing.day = schedule_row.day
+             AND existing.start_time = schedule_row.start_time
+             AND existing.end_time = schedule_row.end_time
+             AND existing.subject = schedule_row.subject
+        )
+       RETURNING id`,
+      [req.userId],
+    );
+    addedCount = inserted.rowCount;
+    await client.query('COMMIT');
+  } catch (error) {
+    await client.query('ROLLBACK');
+    throw error;
+  } finally {
+    client.release();
+  }
+  const slots = await query(
+    `SELECT ${SLOT_COLUMNS} FROM timetable_slots WHERE user_id = $1 ORDER BY day, start_time, id`,
+    [req.userId],
+  );
+  res.json({ addedCount, slots });
 }));
 
 // GET /api/timetable -> every slot of the week for this student

@@ -47,6 +47,22 @@ export const api = {
   del: (url, headers) => request('DELETE', url, { headers }),
   upload: (url, form, headers) => request('POST', url, { form, headers }),
 
+  async previewBlobUrl(url) {
+    const token = getToken();
+    let res;
+    try {
+      res = await fetch(`/api${url}`, { headers: token ? { Authorization: `Bearer ${token}` } : {} });
+    } catch {
+      throw new Error('Cannot reach the server. Check your internet connection.');
+    }
+    if (res.status === 401 && token) onUnauthorized();
+    if (!res.ok) {
+      const data = (res.headers.get('content-type') || '').includes('application/json') ? await res.json() : null;
+      throw new Error(data?.error || 'Could not preview this file');
+    }
+    return URL.createObjectURL(await res.blob());
+  },
+
   // Downloads need the login header, so we fetch the file and save it ourselves.
   async download(url, fileName) {
     const res = await fetch(`/api${url}`, { headers: { Authorization: `Bearer ${getToken()}` } });
@@ -56,6 +72,6 @@ export const api = {
     link.href = blobUrl;
     link.download = fileName;
     link.click();
-    URL.revokeObjectURL(blobUrl);
+    window.setTimeout(() => URL.revokeObjectURL(blobUrl), 1000);
   },
 };
