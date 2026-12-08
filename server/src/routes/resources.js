@@ -121,7 +121,7 @@ const optimizePdf = async (file) => {
 
 // GET /api/resources/folders — existing subjects and chapter names for upload suggestions.
 router.get('/folders', asyncHandler(async (req, res) => {
-  const folders = await query(
+  const [folders, yearRows] = await Promise.all([query(
     `SELECT subject, array_agg(chapter ORDER BY lower(chapter)) AS chapters
        FROM (
          SELECT DISTINCT btrim(subject) AS subject, btrim(chapter) AS chapter
@@ -130,8 +130,8 @@ router.get('/folders', asyncHandler(async (req, res) => {
       WHERE subject <> ''
       GROUP BY subject
       ORDER BY lower(subject)`,
-  );
-  res.json({ folders });
+  ), query('SELECT DISTINCT year FROM resources WHERE year IS NOT NULL ORDER BY year DESC')]);
+  res.json({ folders, years: yearRows.map(({ year }) => year) });
 }));
 
 // GET /api/resources?q=&kind=Notes|PYQ&saved=true
@@ -148,6 +148,15 @@ router.get('/', asyncHandler(async (req, res) => {
   if (q) add('(r.title ILIKE ? OR r.subject ILIKE ? OR r.chapter ILIKE ?)', likePattern(q));
   if (req.query.kind === 'Notes' || req.query.kind === 'PYQ') add('r.kind = ?', req.query.kind);
   if (req.query.saved === 'true') where.push('b.user_id IS NOT NULL');
+  if (typeof req.query.subject === 'string' && req.query.subject.trim()) {
+    add('lower(btrim(r.subject)) = lower(?)', req.query.subject.trim());
+  }
+  if (typeof req.query.chapter === 'string' && req.query.chapter.trim()) {
+    add("lower(btrim(COALESCE(NULLIF(r.chapter, ''), 'General'))) = lower(?)", req.query.chapter.trim());
+  }
+  if (typeof req.query.year === 'string' && /^\d{4}$/.test(req.query.year)) {
+    add('r.year = ?', Number(req.query.year));
+  }
 
   const resources = await query(
     `SELECT r.id, r.title, r.subject, r.chapter, r.kind, r.year, r.file_name, r.mime_type, r.size_bytes, r.created_at,

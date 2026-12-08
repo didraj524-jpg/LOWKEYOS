@@ -78,15 +78,27 @@ function UploadForm({ onDone, onCancel, folders }) {
 export default function Library() {
   const [items, setItems] = useState(null);
   const [folders, setFolders] = useState([]);
+  const [years, setYears] = useState([]);
   const [q, setQ] = useState('');
   const [filter, setFilter] = useState('all');
+  const [subject, setSubject] = useState('');
+  const [chapter, setChapter] = useState('');
+  const [year, setYear] = useState('');
   const [showUpload, setShowUpload] = useState(false);
   const [reload, setReload] = useState(0);
   const [error, setError] = useState('');
 
   useEffect(() => {
-    api.get('/resources/folders').then((data) => setFolders(data.folders)).catch((err) => setError(err.message));
+    api.get('/resources/folders').then((data) => {
+      setFolders(data.folders);
+      setYears(data.years || []);
+    }).catch((err) => setError(err.message));
   }, [reload]);
+
+  const availableChapters = [...new Set((subject
+    ? folders.filter((folder) => folder.subject.trim().toLocaleLowerCase() === subject.toLocaleLowerCase()).flatMap((folder) => folder.chapters || [])
+    : folders.flatMap((folder) => folder.chapters || [])).filter(Boolean))].sort((a, b) => a.localeCompare(b));
+  const hasFilters = Boolean(q.trim() || filter !== 'all' || subject || chapter || year);
 
   // Search and filters run on the server (so they stay fast with thousands of files).
   useEffect(() => {
@@ -94,11 +106,18 @@ export default function Library() {
     if (q.trim()) params.set('q', q.trim());
     if (filter === 'Notes' || filter === 'PYQ') params.set('kind', filter);
     if (filter === 'saved') params.set('saved', 'true');
+    if (subject) params.set('subject', subject);
+    if (chapter) params.set('chapter', chapter);
+    if (year) params.set('year', year);
     const t = setTimeout(() => {
       api.get(`/resources?${params}`).then((d) => setItems(d.resources)).catch((e) => setError(e.message));
     }, q ? 250 : 0);
     return () => clearTimeout(t);
-  }, [q, filter, reload]);
+  }, [q, filter, subject, chapter, year, reload]);
+
+  const clearFilters = () => {
+    setQ(''); setFilter('all'); setSubject(''); setChapter(''); setYear('');
+  };
 
   const toggleBookmark = async (item) => {
     setError('');
@@ -144,7 +163,7 @@ export default function Library() {
         <UploadForm
           onCancel={() => setShowUpload(false)}
           folders={folders}
-          onDone={() => { setShowUpload(false); setFilter('all'); setQ(''); setReload((n) => n + 1); }}
+          onDone={() => { setShowUpload(false); clearFilters(); setReload((n) => n + 1); }}
         />
       )}
 
@@ -158,6 +177,27 @@ export default function Library() {
           <button key={key} className={`chip${filter === key ? ' on' : ''}`} onClick={() => setFilter(key)}>{label}</button>
         ))}
         </div>
+        <div className="library-filter-row" aria-label="Filter shared files">
+          <label className="field">Subject
+            <select className="in" value={subject} onChange={(e) => { setSubject(e.target.value); setChapter(''); }}>
+              <option value="">All subjects</option>
+              {folders.map((folder) => <option key={folder.subject} value={folder.subject}>{folder.subject}</option>)}
+            </select>
+          </label>
+          <label className="field">Chapter
+            <select className="in" value={chapter} onChange={(e) => setChapter(e.target.value)}>
+              <option value="">All chapters</option>
+              {availableChapters.map((name) => <option key={name} value={name}>{name}</option>)}
+            </select>
+          </label>
+          <label className="field">Year
+            <select className="in" value={year} onChange={(e) => setYear(e.target.value)}>
+              <option value="">All years</option>
+              {years.map((value) => <option key={value} value={value}>{value}</option>)}
+            </select>
+          </label>
+          {hasFilters && <button className="ghost library-clear" onClick={clearFilters}>Clear filters</button>}
+        </div>
       </section>
 
       {error && <p className="error" role="alert">{error}</p>}
@@ -166,9 +206,10 @@ export default function Library() {
 
       <section className="card">
         {!items && <p className="muted">Loading…</p>}
+        {items && items.length > 0 && <p className="muted small library-result-count">{items.length} {items.length === 1 ? 'file' : 'files'} found</p>}
         {items && items.length === 0 && (
           <p className="empty">
-            {filter === 'saved' ? 'You have not saved anything yet. Tap the bookmark on a file.' : q ? 'Nothing matches that yet.' : 'No files yet. Be the first to share one.'}
+            {filter === 'saved' && !q && !subject && !chapter && !year ? 'You have not saved anything yet. Tap the bookmark on a file.' : hasFilters ? 'Nothing matches these filters yet.' : 'No files yet. Be the first to share one.'}
           </p>
         )}
         {(items || []).length > 0 && Object.values((items || []).reduce((groups, resource) => {

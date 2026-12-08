@@ -168,6 +168,9 @@ textarea.in { padding: 12px; line-height: 1.55; resize: vertical; }
 /* ---------- Shared library folders ---------- */
 .library-tools { display: flex; flex-direction: column; gap: 12px; padding: 16px; background: var(--surface); border: 1px solid var(--border); border-radius: 14px; }
 .library-search { display: block; width: 100%; }
+.library-filter-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); align-items: end; gap: 12px; }
+.library-clear { min-height: 42px; justify-self: start; }
+.library-result-count { margin: 0 0 12px; }
 .subject-folder { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; overflow: hidden; }
 .subject-folder + .subject-folder { margin-top: 10px; }
 .subject-folder-summary, .chapter-folder-summary { display: flex; align-items: center; justify-content: space-between; gap: 12px; cursor: pointer; list-style: none; }
