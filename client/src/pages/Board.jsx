@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../api.js';
 import { useAuth } from '../auth.jsx';
+import { markActivityRead } from '../notifications.js';
 
 const CATEGORIES = [
   ['thought', 'Thought'],
@@ -53,6 +54,7 @@ export default function Board() {
   };
 
   useEffect(() => {
+    markActivityRead('board');
     refresh().catch((err) => setError(err.message));
   }, []);
 

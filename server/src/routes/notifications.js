@@ -1,0 +1,41 @@
+import { Router } from 'express';
+import { query } from '../db.js';
+import { asyncHandler, badRequest } from '../utils.js';
+
+const router = Router();
+const TYPES = ['files', 'timetable', 'polls', 'board'];
+
+router.get('/', asyncHandler(async (req, res) => {
+  await query(
+    `INSERT INTO campus_activity_reads (user_id, activity_type)
+     SELECT $1, unnest($2::text[])
+     ON CONFLICT (user_id, activity_type) DO NOTHING`,
+    [req.userId, TYPES],
+  );
+  const rows = await query(
+    `SELECT reads.activity_type AS type, count(activity.id)::int AS count
+       FROM campus_activity_reads reads
+       LEFT JOIN campus_activity activity
+         ON activity.activity_type = reads.activity_type
+        AND activity.created_at > reads.read_at
+        AND (activity.actor_id IS NULL OR activity.actor_id <> $1)
+      WHERE reads.user_id = $1
+      GROUP BY reads.activity_type`,
+    [req.userId],
+  );
+  res.json({ counts: Object.fromEntries(rows.map((row) => [row.type, row.count])) });
+}));
+
+router.post('/read/:type', asyncHandler(async (req, res) => {
+  const { type } = req.params;
+  if (!TYPES.includes(type)) throw badRequest('Unknown notification section');
+  await query(
+    `INSERT INTO campus_activity_reads (user_id, activity_type, read_at)
+     VALUES ($1, $2, now())
+     ON CONFLICT (user_id, activity_type) DO UPDATE SET read_at = EXCLUDED.read_at`,
+    [req.userId, type],
+  );
+  res.status(204).end();
+}));
+
+export default router;

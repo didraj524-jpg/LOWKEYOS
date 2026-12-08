@@ -239,3 +239,26 @@ CREATE TABLE IF NOT EXISTS campus_poll_votes (
   FOREIGN KEY (option_id, poll_id) REFERENCES campus_poll_options(id, poll_id) ON DELETE CASCADE
 );
 CREATE INDEX IF NOT EXISTS campus_poll_votes_option_idx ON campus_poll_votes (option_id);
+
+-- Shared activity shown as per-user unread badges in the sidebar.
+CREATE TABLE IF NOT EXISTS campus_activity (
+  id BIGSERIAL PRIMARY KEY,
+  activity_type TEXT NOT NULL CHECK (activity_type IN ('files', 'timetable', 'polls', 'board')),
+  actor_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS campus_activity_type_recent_idx ON campus_activity (activity_type, created_at DESC);
+
+CREATE TABLE IF NOT EXISTS campus_activity_reads (
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  activity_type TEXT NOT NULL CHECK (activity_type IN ('files', 'timetable', 'polls', 'board')),
+  read_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  PRIMARY KEY (user_id, activity_type)
+);
+
+-- Start existing accounts with a clean badge when notifications first ship.
+INSERT INTO campus_activity_reads (user_id, activity_type)
+SELECT u.id, kinds.activity_type
+  FROM users u
+ CROSS JOIN unnest(ARRAY['files', 'timetable', 'polls', 'board']::text[]) AS kinds(activity_type)
+ON CONFLICT (user_id, activity_type) DO NOTHING;

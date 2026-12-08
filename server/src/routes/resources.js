@@ -210,6 +210,7 @@ router.post('/', pinAttemptLimiter, requireUploadPin, upload.single('file'), asy
       if (['s3', 'b2'].includes(config.uploadStorage)) await deleteUpload(file.filename).catch(() => {});
       throw err;
     }
+    await query('INSERT INTO campus_activity (activity_type, actor_id) VALUES (\'files\', $1)', [req.userId]);
     if (['s3', 'b2'].includes(config.uploadStorage)) await removeFile(file.path);
     res.status(201).json({ resource: { ...resource, is_mine: true, bookmarked: false } });
   } catch (err) {

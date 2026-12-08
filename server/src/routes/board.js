@@ -191,6 +191,7 @@ router.post('/posts', writeLimiter, upload.single('attachment'), asyncHandler(as
         file ? ALLOWED[path.extname(file.originalname).toLowerCase()] : null, file?.size || null],
     );
     inserted = true;
+    await query("INSERT INTO campus_activity (activity_type, actor_id) VALUES ('board', $1)", [req.userId]);
     if (file && storedRemotely) await removeTempFile(file.path);
     res.status(201).json({ post });
   } catch (err) {

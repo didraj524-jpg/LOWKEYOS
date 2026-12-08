@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { api } from '../api.js';
 import { useAuth } from '../auth.jsx';
+import { markActivityRead } from '../notifications.js';
 
 const prettyDate = (value) => new Date(value).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
 const localDateTime = (date) => {
@@ -28,7 +29,10 @@ export default function Polls() {
     setError('');
   };
 
-  useEffect(() => { refresh().catch((err) => setError(err.message)); }, []);
+  useEffect(() => {
+    markActivityRead('polls');
+    refresh().catch((err) => setError(err.message));
+  }, []);
   useEffect(() => {
     const timer = window.setInterval(() => setNow(Date.now()), 15_000);
     return () => window.clearInterval(timer);

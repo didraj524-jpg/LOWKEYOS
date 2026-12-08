@@ -72,6 +72,7 @@ router.post('/', requireAdmin, writeLimiter, asyncHandler(async (req, res) => {
   } finally {
     client.release();
   }
+  await query("INSERT INTO campus_activity (activity_type, actor_id) VALUES ('polls', $1)", [req.userId]);
   const createdOptions = await query(
     `SELECT id, label, 0::int AS "voteCount", '[]'::json AS voters
        FROM campus_poll_options WHERE poll_id = $1 ORDER BY position`,

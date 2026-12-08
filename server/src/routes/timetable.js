@@ -45,6 +45,7 @@ router.post('/official', requireAdmin, asyncHandler(async (req, res) => {
      VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING ${SLOT_COLUMNS}`,
     [req.userId, s.day, s.start, s.end, s.subject, s.room, s.kind],
   );
+  await query("INSERT INTO campus_activity (activity_type, actor_id) VALUES ('timetable', $1)", [req.userId]);
   res.status(201).json({ slot });
 }));
 
@@ -58,6 +59,7 @@ router.put('/official/:id', requireAdmin, asyncHandler(async (req, res) => {
     [s.day, s.start, s.end, s.subject, s.room, s.kind, id],
   );
   if (!slot) throw notFound('Official class not found');
+  await query("INSERT INTO campus_activity (activity_type, actor_id) VALUES ('timetable', $1)", [req.userId]);
   res.json({ slot });
 }));
 
@@ -65,6 +67,7 @@ router.delete('/official/:id', requireAdmin, asyncHandler(async (req, res) => {
   const id = parseId(req.params.id);
   const rows = await query('DELETE FROM official_timetable_slots WHERE id = $1 RETURNING id', [id]);
   if (!rows.length) throw notFound('Official class not found');
+  await query("INSERT INTO campus_activity (activity_type, actor_id) VALUES ('timetable', $1)", [req.userId]);
   res.status(204).end();
 }));
 

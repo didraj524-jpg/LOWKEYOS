@@ -7,12 +7,12 @@ import campusosLogo from '../assets/campusos-logo.svg';
 
 const NAV = [
   { to: '/', label: 'Dashboard', icon: 'dashboard', end: true },
-  { to: '/board', label: 'Campus Board', icon: 'message' },
-  { to: '/polls', label: 'Polls', icon: 'dashboard' },
-  { to: '/timetable', label: 'Timetable', icon: 'timetable' },
+  { to: '/board', label: 'Campus Board', icon: 'message', activityType: 'board' },
+  { to: '/polls', label: 'Polls', icon: 'dashboard', activityType: 'polls' },
+  { to: '/timetable', label: 'Timetable', icon: 'timetable', activityType: 'timetable' },
   { to: '/deadlines', label: 'Deadlines', icon: 'deadlines' },
   { to: '/notes', label: 'My notes', icon: 'notes' },
-  { to: '/library', label: 'Notes and PYQs', icon: 'library' },
+  { to: '/library', label: 'Notes and PYQs', icon: 'library', activityType: 'files' },
   { to: '/support', label: 'Message admin', icon: 'message', studentOnly: true },
   { to: '/admin', label: 'Students', icon: 'dashboard', adminOnly: true },
 ];
@@ -22,6 +22,7 @@ export default function Layout() {
   const navigate = useNavigate();
   const [theme, setTheme] = useState(() => document.documentElement.dataset.theme || 'light');
   const [supportUnreadCount, setSupportUnreadCount] = useState(0);
+  const [activityCounts, setActivityCounts] = useState({});
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
@@ -51,6 +52,26 @@ export default function Layout() {
     };
   }, [user?.id, user?.isAdmin]);
 
+  useEffect(() => {
+    if (!user?.id) return undefined;
+    let active = true;
+    const refreshActivity = () => {
+      api.get('/notifications')
+        .then(({ counts }) => { if (active) setActivityCounts(counts || {}); })
+        .catch(() => {});
+    };
+    refreshActivity();
+    const timer = window.setInterval(refreshActivity, 30_000);
+    window.addEventListener('focus', refreshActivity);
+    window.addEventListener('campusos:notifications-read', refreshActivity);
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+      window.removeEventListener('focus', refreshActivity);
+      window.removeEventListener('campusos:notifications-read', refreshActivity);
+    };
+  }, [user?.id]);
+
   const signOut = () => {
     logout();
     navigate('/login');
@@ -65,6 +86,11 @@ export default function Layout() {
             <NavLink key={item.to} to={item.to} end={item.end} className="nav">
               <Icon name={item.icon} />
               <span>{item.label}</span>
+              {item.activityType && Number(activityCounts[item.activityType]) > 0 && (
+                <span className="notification-badge" aria-label={`${activityCounts[item.activityType]} new ${item.label.toLowerCase()} updates`}>
+                  {activityCounts[item.activityType] > 99 ? '99+' : activityCounts[item.activityType]}
+                </span>
+              )}
               {supportUnreadCount > 0 && (item.adminOnly || item.studentOnly) && (
                 <span className="notification-badge" aria-label={`${supportUnreadCount} unread support messages`}>
                   {supportUnreadCount > 99 ? '99+' : supportUnreadCount}

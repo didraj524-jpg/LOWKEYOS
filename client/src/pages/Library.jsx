@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { api } from '../api.js';
 import Icon from '../components/Icon.jsx';
 import { fileSize } from '../format.js';
+import { markActivityRead } from '../notifications.js';
 
 const FILTERS = [['all', 'All'], ['Notes', 'Notes'], ['PYQ', 'PYQs'], ['saved', 'Saved']];
 const EMPTY_FORM = { title: '', subject: '', chapter: '', kind: 'PYQ', year: '' };
@@ -87,6 +88,8 @@ export default function Library() {
   const [showUpload, setShowUpload] = useState(false);
   const [reload, setReload] = useState(0);
   const [error, setError] = useState('');
+
+  useEffect(() => { markActivityRead('files'); }, []);
 
   useEffect(() => {
     api.get('/resources/folders').then((data) => {

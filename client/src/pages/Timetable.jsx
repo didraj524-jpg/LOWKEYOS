@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { api } from '../api.js';
 import { useAuth } from '../auth.jsx';
+import { markActivityRead } from '../notifications.js';
 import Icon from '../components/Icon.jsx';
 import { DAYS, DAY_NAMES, timeRange, todayIndex } from '../format.js';
 
@@ -83,6 +84,7 @@ export default function Timetable() {
   const [error, setError] = useState('');
 
   useEffect(() => {
+    markActivityRead('timetable');
     api.get('/timetable').then((d) => setPersonalSlots(d.slots)).catch((e) => setError(e.message));
     api.get('/timetable/official').then((d) => setOfficialSlots(d.slots)).catch((e) => setError(e.message));
   }, []);
