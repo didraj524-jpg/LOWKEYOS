@@ -8,6 +8,11 @@ export default function FilePreviewModal({ file, onClose, onDownload }) {
   const [downloading, setDownloading] = useState(false);
   const [downloadError, setDownloadError] = useState('');
   closeHandler.current = onClose;
+  const userAgent = navigator.userAgent || '';
+  const useAndroidChromePdfViewer = file.contentType === 'application/pdf'
+    && /Android/i.test(userAgent)
+    && /Chrome\/\d+/i.test(userAgent)
+    && !/(EdgA|OPR|SamsungBrowser|Firefox)/i.test(userAgent);
 
   useEffect(() => {
     if (revokeTimer.current) window.clearTimeout(revokeTimer.current);
@@ -61,7 +66,14 @@ export default function FilePreviewModal({ file, onClose, onDownload }) {
         </header>
         <div className="file-preview-content">
           {file.contentType === 'application/pdf'
-            ? <iframe title={`PDF preview: ${file.name}`} src={file.blobUrl} />
+            ? (useAndroidChromePdfViewer
+              ? <div className="file-preview-mobile-pdf">
+                <p>Android Chrome may not display PDFs inside this preview.</p>
+                <a className="btn" href={file.blobUrl} target="_blank" rel="noopener noreferrer">
+                  Open PDF in Chrome
+                </a>
+              </div>
+              : <iframe title={`PDF preview: ${file.name}`} src={file.blobUrl} />)
             : <img src={file.blobUrl} alt={`Preview of ${file.name}`} />}
         </div>
         {downloadError && <p className="error file-preview-error" role="alert">{downloadError}</p>}
