@@ -6,40 +6,26 @@ import { asyncHandler, HttpError, badRequest, requiredText } from '../utils.js';
 import { config } from '../config.js';
 import { createHash, randomBytes } from 'node:crypto';
 import rateLimit from 'express-rate-limit';
-import nodemailer from 'nodemailer';
 
 const router = Router();
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-const resetRequestLimiter = rateLimit({
+const recoveryRequestLimiter = rateLimit({
   windowMs: 60 * 60 * 1000,
-  limit: 5,
+  limit: 3,
   standardHeaders: true,
   legacyHeaders: false,
-  message: { error: 'Too many reset requests. Please try again later.' },
+  message: { error: 'Too many recovery requests. Please try again later.' },
+});
+const recoveryCodeLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 10,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: 'Too many code attempts. Please request admin help.' },
 });
 
-const hashResetToken = (token) => createHash('sha256').update(token.toLowerCase()).digest('hex');
-const resetMailer = config.smtp.host && config.smtp.user && config.smtp.password
-  ? nodemailer.createTransport({
-      host: config.smtp.host,
-      port: config.smtp.port,
-      secure: config.smtp.secure,
-      auth: { user: config.smtp.user, pass: config.smtp.password },
-      connectionTimeout: 10000,
-      greetingTimeout: 10000,
-      socketTimeout: 15000,
-    })
-  : null;
-
-async function sendResetEmail(email, resetUrl) {
-  await resetMailer.sendMail({
-    from: config.smtp.from,
-    to: email,
-    subject: 'Reset your CampusOS password',
-    text: `We received a request to reset your CampusOS password. Use this link within 30 minutes:\n\n${resetUrl}\n\nIf you did not request this, you can ignore this email.`,
-    html: `<p>We received a request to reset your CampusOS password.</p><p><a href="${resetUrl}">Set a new password</a></p><p>This link expires in 30 minutes. If you did not request this, you can ignore this email.</p>`,
-  });
-}
+const hashRecoveryCode = (code) => createHash('sha256').update(code.replace(/[\s-]/g, '').toLowerCase()).digest('hex');
+const formatRecoveryCode = (code) => code.match(/.{1,4}/g).join('-');
 
 const publicUser = (u) => ({
   id: u.id,
@@ -84,46 +70,28 @@ router.post('/login', asyncHandler(async (req, res) => {
   res.json({ token: signToken(user), user: publicUser(user) });
 }));
 
-// POST /api/auth/forgot-password { email }
-router.post('/forgot-password', resetRequestLimiter, asyncHandler(async (req, res) => {
-  if (!resetMailer || !config.smtp.from) {
-    throw new HttpError(503, 'Password reset email is not configured yet. Please contact an admin.');
-  }
+// POST /api/auth/forgot-password { email, message }
+router.post('/forgot-password', recoveryRequestLimiter, asyncHandler(async (req, res) => {
   const email = requiredText(req.body.email, 'Email', 200).toLowerCase();
   if (!EMAIL_RE.test(email)) throw badRequest('Enter a valid email address');
-
-  const [user] = await query('SELECT id, email FROM users WHERE email = $1', [email]);
-  if (user) {
-    const token = randomBytes(32).toString('hex');
-    const tokenHash = hashResetToken(token);
-    await query(
-      `INSERT INTO password_reset_tokens (token_hash, user_id, expires_at)
-       VALUES ($1, $2, now() + interval '30 minutes')
-       ON CONFLICT (user_id) DO UPDATE SET
-         token_hash = EXCLUDED.token_hash,
-         expires_at = EXCLUDED.expires_at,
-         used_at = NULL,
-         created_at = now()`,
-      [tokenHash, user.id],
-    );
-    const resetUrl = `${config.appBaseUrl}/reset-password#${token}`;
-    try {
-      await sendResetEmail(user.email, resetUrl);
-    } catch (error) {
-      console.error('Password reset email delivery failed:', error.message);
-      await query('DELETE FROM password_reset_tokens WHERE token_hash = $1', [tokenHash]);
-    }
-  }
-
+  const message = typeof req.body.message === 'string' ? req.body.message.trim().slice(0, 600) : '';
+  await query(
+    `INSERT INTO account_recovery_requests (user_id, message)
+     SELECT id, $2 FROM users WHERE lower(email) = $1 AND banned_at IS NULL
+     ON CONFLICT DO NOTHING`,
+    [email, message],
+  );
   // Same response for known and unknown accounts to prevent email enumeration.
-  res.json({ message: 'If an account matches that email, a password reset link will be sent.' });
+  res.json({ message: 'If the account matches, the request is recorded. Contact an admin through a trusted campus channel to verify your identity.' });
 }));
 
-// POST /api/auth/reset-password { token, password }
-router.post('/reset-password', asyncHandler(async (req, res) => {
-  const token = requiredText(req.body.token, 'Reset token', 128);
+// POST /api/auth/reset-password { email, code, password }
+router.post('/reset-password', recoveryCodeLimiter, asyncHandler(async (req, res) => {
+  const email = requiredText(req.body.email, 'Email', 200).toLowerCase();
+  if (!EMAIL_RE.test(email)) throw badRequest('Enter a valid email address');
+  const code = requiredText(req.body.code, 'Recovery code', 32).replace(/[\s-]/g, '').toLowerCase();
   const password = typeof req.body.password === 'string' ? req.body.password : '';
-  if (!/^[a-f0-9]{64}$/i.test(token)) throw badRequest('This reset link is invalid or expired. Request a new one.');
+  if (!/^[a-f0-9]{12}$/.test(code)) throw badRequest('The recovery code is invalid or expired. Ask an admin for help.');
   if (password.length < 8) throw badRequest('Password must be at least 8 characters');
   if (password.length > 100) throw badRequest('Password is too long');
 
@@ -131,16 +99,25 @@ router.post('/reset-password', asyncHandler(async (req, res) => {
   try {
     await client.query('BEGIN');
     const result = await client.query(
-      `SELECT user_id FROM password_reset_tokens
-       WHERE token_hash = $1 AND used_at IS NULL AND expires_at > now()
+      `SELECT id, user_id FROM account_recovery_requests
+       WHERE user_id = (SELECT id FROM users WHERE lower(email) = $1)
+         AND status = 'approved'
+         AND recovery_code_hash = $2
+         AND recovery_code_used_at IS NULL
+         AND recovery_code_expires_at > now()
        FOR UPDATE`,
-      [hashResetToken(token)],
+      [email, hashRecoveryCode(code)],
     );
-    if (!result.rows[0]) throw badRequest('This reset link is invalid or expired. Request a new one.');
+    if (!result.rows[0]) throw badRequest('The recovery code is invalid or expired. Ask an admin for help.');
     const userId = result.rows[0].user_id;
     const passwordHash = await bcrypt.hash(password, 10);
     await client.query('UPDATE users SET password_hash = $1, auth_version = auth_version + 1 WHERE id = $2', [passwordHash, userId]);
-    await client.query('UPDATE password_reset_tokens SET used_at = now() WHERE user_id = $1 AND used_at IS NULL', [userId]);
+    await client.query(
+      `UPDATE account_recovery_requests
+          SET status = 'completed', recovery_code_hash = NULL, recovery_code_used_at = now()
+        WHERE id = $1`,
+      [result.rows[0].id],
+    );
     await client.query('COMMIT');
     res.json({ message: 'Your password has been reset. Sign in with your new password.' });
   } catch (error) {

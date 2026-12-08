@@ -1,9 +1,12 @@
 import { Router } from 'express';
-import { query } from '../db.js';
+import { createHash, randomBytes } from 'node:crypto';
+import { pool, query } from '../db.js';
 import { asyncHandler, HttpError, notFound, requiredText } from '../utils.js';
 import { config } from '../config.js';
 
 const router = Router();
+const hashRecoveryCode = (code) => createHash('sha256').update(code.toLowerCase()).digest('hex');
+const formatRecoveryCode = (code) => code.match(/.{1,4}/g).join('-');
 
 const parseStudentId = (value) => {
   const id = Number(value);
@@ -17,6 +20,85 @@ router.get('/students', asyncHandler(async (req, res) => {
     'SELECT id, name, email, banned_at, created_at FROM users ORDER BY lower(name), created_at',
   );
   res.json({ count: students.length, students });
+}));
+
+// GET /api/admin/recovery-requests — requests from locked-out users.
+router.get('/recovery-requests', asyncHandler(async (_req, res) => {
+  const requests = await query(
+    `SELECT r.id, r.user_id, u.name AS student_name, u.email AS student_email,
+            r.message, r.status, r.created_at, r.reviewed_at, r.recovery_code_expires_at
+       FROM account_recovery_requests r
+       JOIN users u ON u.id = r.user_id
+      ORDER BY CASE r.status WHEN 'pending' THEN 0 WHEN 'approved' THEN 1 ELSE 2 END,
+               r.created_at DESC
+      LIMIT 100`,
+  );
+  res.json({ requests });
+}));
+
+// POST /api/admin/recovery-requests/:id/code — issue or replace a code after identity verification.
+router.post('/recovery-requests/:id/code', asyncHandler(async (req, res) => {
+  const id = Number(req.params.id);
+  if (!Number.isSafeInteger(id) || id < 1) throw new HttpError(400, 'Invalid recovery request');
+  const code = randomBytes(6).toString('hex').toUpperCase();
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const { rows } = await client.query(
+      `SELECT r.id, r.user_id, r.status, u.banned_at
+         FROM account_recovery_requests r
+         JOIN users u ON u.id = r.user_id
+        WHERE r.id = $1
+        FOR UPDATE OF r`,
+      [id],
+    );
+    if (!rows[0]) throw notFound('Recovery request not found');
+    if (!['pending', 'approved'].includes(rows[0].status)) {
+      throw new HttpError(409, 'This recovery request is already closed');
+    }
+    if (rows[0].banned_at) throw new HttpError(403, 'Banned accounts cannot use password recovery');
+    await client.query(
+      `UPDATE account_recovery_requests
+          SET status = 'replaced', recovery_code_hash = NULL,
+              recovery_code_expires_at = NULL, recovery_code_used_at = NULL
+        WHERE user_id = $1 AND id <> $2 AND status = 'approved'`,
+      [rows[0].user_id, id],
+    );
+    const { rows: updated } = await client.query(
+      `UPDATE account_recovery_requests
+          SET status = 'approved', recovery_code_hash = $2,
+              recovery_code_expires_at = now() + interval '30 minutes',
+              recovery_code_used_at = NULL, reviewed_at = now(), reviewed_by = $3
+        WHERE id = $1
+        RETURNING id, recovery_code_expires_at`,
+      [id, hashRecoveryCode(code), req.userId],
+    );
+    await client.query('COMMIT');
+    res.json({ request: updated[0], recoveryCode: formatRecoveryCode(code) });
+  } catch (error) {
+    await client.query('ROLLBACK');
+    throw error;
+  } finally {
+    client.release();
+  }
+}));
+
+// PATCH /api/admin/recovery-requests/:id — deny a request and invalidate any issued code.
+router.patch('/recovery-requests/:id', asyncHandler(async (req, res) => {
+  const id = Number(req.params.id);
+  if (!Number.isSafeInteger(id) || id < 1) throw new HttpError(400, 'Invalid recovery request');
+  if (req.body?.status !== 'denied') throw new HttpError(400, 'Status must be denied');
+  const [request] = await query(
+    `UPDATE account_recovery_requests
+        SET status = 'denied', recovery_code_hash = NULL,
+            recovery_code_expires_at = NULL, recovery_code_used_at = NULL,
+            reviewed_at = now(), reviewed_by = $2
+      WHERE id = $1 AND status IN ('pending', 'approved')
+      RETURNING id, status, reviewed_at`,
+    [id, req.userId],
+  );
+  if (!request) throw new HttpError(409, 'This recovery request is already closed');
+  res.json({ request });
 }));
 
 // PATCH /api/admin/students/:id/ban — ban or restore a student account.

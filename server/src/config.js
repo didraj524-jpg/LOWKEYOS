@@ -22,15 +22,6 @@ export const config = {
   databaseSsl: process.env.DATABASE_SSL === 'true',
   jwtSecret: required('JWT_SECRET'),
   clientOrigin: process.env.CLIENT_ORIGIN || 'http://localhost:5173',
-  appBaseUrl: (process.env.APP_BASE_URL || (process.env.NODE_ENV === 'production' ? 'https://lowkeyos.onrender.com' : 'http://localhost:5173')).replace(/\/+$/, ''),
-  smtp: {
-    host: process.env.SMTP_HOST || '',
-    port: Number(process.env.SMTP_PORT || 465),
-    secure: process.env.SMTP_SECURE ? process.env.SMTP_SECURE === 'true' : Number(process.env.SMTP_PORT || 465) === 465,
-    user: process.env.SMTP_USER || '',
-    password: process.env.SMTP_PASSWORD || '',
-    from: process.env.EMAIL_FROM || process.env.SMTP_USER || '',
-  },
   uploadDir: process.env.UPLOAD_DIR || 'uploads',
   uploadStorage,
   objectStorage: {

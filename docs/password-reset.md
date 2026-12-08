@@ -1,21 +1,21 @@
-# Password reset
+# Manual account recovery
 
-CampusOS adds a **Forgot password?** link to the sign-in screen. Reset links are single use, expire after 30 minutes, and are stored in Neon only as SHA-256 hashes. A successful reset invalidates the user's existing login sessions. Reset requests use the same response for registered and unregistered email addresses.
+CampusOS can recover accounts without an email sender or paid email service. An admin must verify the student's identity through a trusted campus channel before issuing a code.
 
-## Configure email delivery
+## Student steps
 
-The password reset UI is available, but sending is disabled until SMTP is configured in the Render service. Add these environment variables in Render:
+1. On the sign-in page, choose **Forgot password?** and submit the account email. A short optional message can help admins locate the request. Do not include a password, one-time code, or sensitive ID details.
+2. Contact a CampusOS admin through a campus channel already known to the student. The site does not send an email or reveal whether the submitted address belongs to an account.
+3. After the admin verifies the student's identity, the admin gives them the recovery code privately.
+4. Open **Have a recovery code?**, enter the account email, code, and a new password. The code works once and expires after 30 minutes.
 
-| Variable | Value |
-| --- | --- |
-| `SMTP_HOST` | SMTP server hostname from your email provider |
-| `SMTP_PORT` | Usually `465` for implicit TLS or `587` for STARTTLS |
-| `SMTP_SECURE` | `true` for port 465; `false` for port 587 |
-| `SMTP_USER` | SMTP username |
-| `SMTP_PASSWORD` | SMTP password or provider app password/API credential |
-| `EMAIL_FROM` | Sender address accepted by the provider; may default to `SMTP_USER` |
-| `APP_BASE_URL` | `https://lowkeyos.onrender.com` (already set in `render.yaml`) |
+## Admin steps
 
-Keep SMTP credentials in Render environment settings, not in this repository or in client-side code. If using Gmail, create an app password for an account you choose as CampusOS's sender; do not use the account's normal password. A provider may require sender verification or impose sending limits. The configured provider receives the recipient email address and the reset message.
+1. Open **Admin tools → Account recovery** and review the pending request.
+2. Verify identity out of band using a trusted campus channel or in person. Do not rely only on details supplied in the recovery request. Never ask for the current password or another account's security code.
+3. Choose **Verify & issue code**. CampusOS displays the code once. Give it to the verified student through the trusted channel. Do not post it in the public Campus Board.
+4. If identity cannot be verified, deny the request. If a code expired or was exposed, verify the student again and issue a replacement; this invalidates the earlier code.
 
-After saving the environment variables, redeploy the Render service. The database schema migration runs at startup. Then use **Forgot password?** and check the inbox (and spam folder) for the email.
+Codes are generated with secure randomness and only their SHA-256 hashes are stored in Neon. Successful recovery changes the password and invalidates the user's existing CampusOS sessions. Requests are rate limited and the response shown to students is the same whether or not the email matches an account.
+
+This manual method costs no extra service fee, but requires an admin to handle each request and safely deliver the code.

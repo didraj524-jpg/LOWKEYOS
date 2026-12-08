@@ -10,11 +10,15 @@ export default function Admin() {
   const [supportConversation, setSupportConversation] = useState(null);
   const [supportReply, setSupportReply] = useState('');
   const [supportBusy, setSupportBusy] = useState(false);
+  const [recoveryRequests, setRecoveryRequests] = useState(null);
+  const [recoveryCode, setRecoveryCode] = useState(null);
+  const [recoveryBusyId, setRecoveryBusyId] = useState(null);
   const [error, setError] = useState('');
   const [busyId, setBusyId] = useState(null);
 
   const refreshRoster = () => api.get('/admin/students').then(setRoster);
   const refreshViews = () => api.get('/admin/resource-views').then(setViews);
+  const refreshRecoveryRequests = () => api.get('/admin/recovery-requests').then((result) => setRecoveryRequests(result.requests));
   const refreshSupport = async () => {
     const result = await api.get('/admin/support/threads');
     setSupportThreads(result.threads);
@@ -35,6 +39,11 @@ export default function Admin() {
 
   useEffect(() => {
     if (section === 'support') refreshSupport().catch((err) => setError(err.message));
+  }, [section]);
+
+  useEffect(() => {
+    if (section === 'recovery') refreshRecoveryRequests().catch((err) => setError(err.message));
+    else setRecoveryCode(null);
   }, [section]);
 
   useEffect(() => {
@@ -86,6 +95,40 @@ export default function Admin() {
     }
   };
 
+  const issueRecoveryCode = async (request) => {
+    const approved = window.confirm(
+      `Verify ${request.student_name} through a trusted campus channel before issuing a code. It expires in 30 minutes and is shown only once. If replacing a code, the earlier code stops working. Continue?`,
+    );
+    if (!approved) return;
+    setRecoveryBusyId(request.id);
+    setRecoveryCode(null);
+    setError('');
+    try {
+      const result = await api.post(`/admin/recovery-requests/${request.id}/code`, {});
+      setRecoveryCode({ id: request.id, code: result.recoveryCode, expiresAt: result.request.recovery_code_expires_at });
+      await refreshRecoveryRequests();
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setRecoveryBusyId(null);
+    }
+  };
+
+  const denyRecoveryRequest = async (request) => {
+    if (!window.confirm(`Deny ${request.student_name}'s recovery request? Any code already issued will stop working.`)) return;
+    setRecoveryBusyId(request.id);
+    setError('');
+    try {
+      await api.patch(`/admin/recovery-requests/${request.id}`, { status: 'denied' });
+      if (recoveryCode?.id === request.id) setRecoveryCode(null);
+      await refreshRecoveryRequests();
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setRecoveryBusyId(null);
+    }
+  };
+
   const toggleBan = async (student) => {
     const nextState = !student.banned_at;
     if (!window.confirm(`${nextState ? 'Ban' : 'Restore'} ${student.name}'s account?`)) return;
@@ -123,13 +166,14 @@ export default function Admin() {
         <div>
           <p className="eyebrow">Admin</p>
           <h1>Admin tools</h1>
-          <p className="muted">Manage student accounts and review shared-file downloads.</p>
+          <p className="muted">Manage student accounts, recovery requests, and shared-file activity.</p>
         </div>
       </header>
 
       <div className="chips" role="tablist" aria-label="Admin tools">
         <button role="tab" aria-selected={section === 'students'} className={`chip${section === 'students' ? ' on' : ''}`} onClick={() => setSection('students')}>Students</button>
         <button role="tab" aria-selected={section === 'views'} className={`chip${section === 'views' ? ' on' : ''}`} onClick={() => setSection('views')}>File activity</button>
+        <button role="tab" aria-selected={section === 'recovery'} className={`chip${section === 'recovery' ? ' on' : ''}`} onClick={() => setSection('recovery')}>Account recovery{recoveryRequests?.filter((item) => item.status === 'pending').length ? ` (${recoveryRequests.filter((item) => item.status === 'pending').length})` : ''}</button>
         <button role="tab" aria-selected={section === 'support'} className={`chip${section === 'support' ? ' on' : ''}`} onClick={() => setSection('support')}>Support messages{unreadSupportCount ? ` (${unreadSupportCount} new)` : ''}</button>
       </div>
 
@@ -217,6 +261,51 @@ export default function Admin() {
                   ))}
                 </tbody>
               </table>
+            </div>
+          )}
+        </section>
+      )}
+
+      {section === 'recovery' && (
+        <section className="card">
+          <div className="page-head">
+            <div>
+              <h2>Account recovery requests</h2>
+              <p className="muted small">Verify each student through a trusted campus channel before issuing a reset code. Never ask for their current password or other account codes.</p>
+            </div>
+            <button className="ghost" type="button" onClick={() => refreshRecoveryRequests().catch((err) => setError(err.message))}>Refresh</button>
+          </div>
+          {recoveryCode && (
+            <div className="success" role="status" style={{ marginTop: 16 }}>
+              <strong>One-time code for {recoveryRequests?.find((item) => item.id === recoveryCode.id)?.student_name || 'student'}</strong>
+              <div style={{ fontSize: 24, fontWeight: 700, letterSpacing: '.08em', margin: '8px 0', userSelect: 'all' }}>{recoveryCode.code}</div>
+              <span className="small">Give it to the verified student through a trusted campus channel. It expires {new Date(recoveryCode.expiresAt).toLocaleString()}. This code cannot be viewed again after you leave this section.</span>
+            </div>
+          )}
+          {!recoveryRequests && !error && <p className="muted">Loading requests…</p>}
+          {recoveryRequests?.length === 0 && <p className="empty">No recovery requests yet.</p>}
+          {!!recoveryRequests?.length && (
+            <div style={{ display: 'grid', gap: 12, marginTop: 16 }}>
+              {recoveryRequests.map((request) => (
+                <article key={request.id} className="card" style={{ padding: 16 }}>
+                  <div className="page-head">
+                    <div>
+                      <strong>{request.student_name}</strong>
+                      <div className="muted small">{request.student_email} · Submitted {new Date(request.created_at).toLocaleString()}</div>
+                      {request.message && <p style={{ whiteSpace: 'pre-wrap', marginBottom: 0 }}>{request.message}</p>}
+                    </div>
+                    <span className="tag">{request.status}{request.status === 'approved' && request.recovery_code_expires_at ? ` · code expires ${new Date(request.recovery_code_expires_at).toLocaleString()}` : ''}</span>
+                  </div>
+                  {['pending', 'approved'].includes(request.status) && (
+                    <div className="chips" style={{ marginTop: 12 }}>
+                      <button className="btn" type="button" disabled={recoveryBusyId === request.id} onClick={() => issueRecoveryCode(request)}>
+                        {recoveryBusyId === request.id ? 'Working…' : request.status === 'approved' ? 'Issue replacement code' : 'Verify & issue code'}
+                      </button>
+                      <button className="ghost" type="button" disabled={recoveryBusyId === request.id} onClick={() => denyRecoveryRequest(request)}>Deny request</button>
+                    </div>
+                  )}
+                </article>
+              ))}
             </div>
           )}
         </section>

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import campusosLogo from '../assets/campusos-logo.svg';
 import { api } from '../api.js';
 
@@ -20,8 +20,9 @@ function AuthShell({ children }) {
 }
 
 export function ForgotPassword() {
-  const [searchParams] = useSearchParams();
-  const [email, setEmail] = useState(searchParams.get('email') || '');
+  const location = useLocation();
+  const [email, setEmail] = useState(location.state?.email || '');
+  const [details, setDetails] = useState('');
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -32,7 +33,7 @@ export function ForgotPassword() {
     setError('');
     setMessage('');
     try {
-      const result = await api.post('/auth/forgot-password', { email });
+      const result = await api.post('/auth/forgot-password', { email, message: details });
       setMessage(result.message);
     } catch (requestError) {
       setError(requestError.message);
@@ -44,15 +45,23 @@ export function ForgotPassword() {
   return (
     <AuthShell>
       <form className="card auth-card" onSubmit={submit}>
-        <h2>Reset your password</h2>
-        <p className="muted">Enter the email address on your account. If it matches, we’ll send you a reset link.</p>
-        <label className="field">Email
+        <h2>Request account recovery</h2>
+        <p className="muted">Enter the email on your CampusOS account. No email will be sent. Contact an admin through a known campus channel so they can verify your identity.</p>
+        <label className="field">Account email
           <input className="in" type="email" value={email} onChange={(event) => setEmail(event.target.value)} autoComplete="email" required maxLength={200} />
+        </label>
+        <label className="field">Anything that may help the admin find your account (optional)
+          <textarea className="in" value={details} onChange={(event) => setDetails(event.target.value)} rows={3} maxLength={600}
+            placeholder="Do not include passwords, recovery codes, or sensitive ID details." />
+          <span className="muted small">{details.length}/600</span>
         </label>
         {error && <p className="error" role="alert">{error}</p>}
         {message && <p className="success" role="status">{message}</p>}
-        <button className="btn" disabled={busy}>{busy ? 'Sending…' : 'Send reset link'}</button>
+        <button className="btn" disabled={busy}>{busy ? 'Submitting…' : 'Submit recovery request'}</button>
+        <p className="muted small">After verifying you, an admin can give you a one-time code that expires in 30 minutes.</p>
         <div className="muted" style={{ textAlign: 'center', fontSize: 14 }}>
+          <Link to="/reset-password" state={{ email }} style={{ color: 'var(--accent)', fontWeight: 600 }}>Have a recovery code?</Link>
+          {' · '}
           <Link to="/login" style={{ color: 'var(--accent)', fontWeight: 600 }}>Back to sign in</Link>
         </div>
       </form>
@@ -61,7 +70,9 @@ export function ForgotPassword() {
 }
 
 export function ResetPassword() {
-  const [token] = useState(() => window.location.hash.slice(1));
+  const location = useLocation();
+  const [email, setEmail] = useState(location.state?.email || '');
+  const [code, setCode] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [done, setDone] = useState(false);
@@ -71,18 +82,13 @@ export function ResetPassword() {
   const submit = async (event) => {
     event.preventDefault();
     setError('');
-    if (!token) {
-      setError('This reset link is missing or invalid. Request a new one.');
-      return;
-    }
     if (password !== confirmPassword) {
       setError('The passwords do not match.');
       return;
     }
     setBusy(true);
     try {
-      await api.post('/auth/reset-password', { token, password });
-      window.history.replaceState({}, '', '/reset-password');
+      await api.post('/auth/reset-password', { email, code, password });
       setDone(true);
     } catch (requestError) {
       setError(requestError.message);
@@ -94,15 +100,21 @@ export function ResetPassword() {
   return (
     <AuthShell>
       <form className="card auth-card" onSubmit={submit}>
-        <h2>Choose a new password</h2>
+        <h2>Set a new password</h2>
         {done ? (
           <>
-            <p className="success" role="status">Your password has been reset. You can sign in with it now.</p>
+            <p className="success" role="status">Your password has been reset. Sign in with your new password.</p>
             <Link className="btn" to="/login">Go to sign in</Link>
           </>
         ) : (
           <>
-            {!token && <p className="muted">Open the reset link from your email. If it has expired, request a new link.</p>}
+            <p className="muted">Enter your account email and the one-time recovery code an admin gave you.</p>
+            <label className="field">Account email
+              <input className="in" type="email" value={email} onChange={(event) => setEmail(event.target.value)} autoComplete="email" required maxLength={200} />
+            </label>
+            <label className="field">Recovery code
+              <input className="in" value={code} onChange={(event) => setCode(event.target.value.toUpperCase())} autoComplete="one-time-code" required minLength={12} maxLength={14} placeholder="AB12-CD34-EF56" />
+            </label>
             <label className="field">New password
               <input className="in" type="password" value={password} onChange={(event) => setPassword(event.target.value)} autoComplete="new-password" required minLength={8} maxLength={100} />
               <span className="muted small" style={{ fontWeight: 400 }}>At least 8 characters</span>
@@ -111,10 +123,12 @@ export function ResetPassword() {
               <input className="in" type="password" value={confirmPassword} onChange={(event) => setConfirmPassword(event.target.value)} autoComplete="new-password" required minLength={8} maxLength={100} />
             </label>
             {error && <p className="error" role="alert">{error}</p>}
-            <button className="btn" disabled={busy || !token}>{busy ? 'Saving…' : 'Set new password'}</button>
+            <button className="btn" disabled={busy}>{busy ? 'Saving…' : 'Reset password'}</button>
           </>
         )}
         {!done && <div className="muted" style={{ textAlign: 'center', fontSize: 14 }}>
+          <Link to="/forgot-password" state={{ email }} style={{ color: 'var(--accent)', fontWeight: 600 }}>Request account recovery</Link>
+          {' · '}
           <Link to="/login" style={{ color: 'var(--accent)', fontWeight: 600 }}>Back to sign in</Link>
         </div>}
       </form>

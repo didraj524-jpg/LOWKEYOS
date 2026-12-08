@@ -57,7 +57,7 @@ function AuthScreen({ mode }) {
           </label>
           {!isRegister && (
             <div style={{ textAlign: 'right', marginTop: -8 }}>
-              <Link to={`/forgot-password?email=${encodeURIComponent(form.email)}`} style={{ color: 'var(--accent)', fontWeight: 600, fontSize: 14 }}>
+              <Link to="/forgot-password" state={{ email: form.email }} style={{ color: 'var(--accent)', fontWeight: 600, fontSize: 14 }}>
                 Forgot password?
               </Link>
             </div>

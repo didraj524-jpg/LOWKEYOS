@@ -2,7 +2,7 @@
 
 A student productivity and college management platform, built first for students at NIT Agartala.
 
-**Features:** accounts and login, password recovery by email (SMTP setup required), dashboard, weekly timetable, assignment and deadline tracker, personal notes (autosave + search), shared notes and PYQs (file upload, search, filters), bookmarks, private text-only student support conversations with admins, and a public Campus Board for posts and replies.
+**Features:** accounts and login, admin-verified password recovery, dashboard, weekly timetable, assignment and deadline tracker, personal notes (autosave + search), shared notes and PYQs (file upload, search, filters), bookmarks, private text-only student support conversations with admins, and a public Campus Board for posts and replies.
 
 **Stack:** React (Vite) · Node.js + Express · PostgreSQL · plain JavaScript.
 
@@ -93,7 +93,7 @@ All routes except register, login, and password reset need the header `Authoriza
 | Method and path | What it does |
 | --- | --- |
 | `POST /api/auth/register`, `POST /api/auth/login`, `GET /api/auth/me` | accounts and sessions |
-| `POST /api/auth/forgot-password`, `POST /api/auth/reset-password` | request and apply a one-time password reset |
+| `POST /api/auth/forgot-password`, `POST /api/auth/reset-password` | request recovery and set a password with an admin-issued code |
 | `GET /api/dashboard?day=0` | today's classes, next deadlines, counts (day 0 = Monday) |
 | `GET/POST /api/timetable`, `PUT/DELETE /api/timetable/:id` | weekly classes |
 | `GET/POST /api/deadlines`, `PATCH/DELETE /api/deadlines/:id` | deadlines (`?status=open\|done\|all`) |
@@ -120,9 +120,9 @@ The app can run as one Docker web service (React UI + Express API), use the exis
    This copies files referenced by the database. It does not delete local originals.
 5. Test login, notes, a file download, and an upload on the Render URL. Then share that URL; the Mac, local PostgreSQL, and ngrok are no longer needed for the live app.
 
-### Enable password reset email
+### Account recovery
 
-The reset screens and server routes are included, but email delivery stays disabled until SMTP settings are added in Render. Follow [the password reset setup guide](docs/password-reset.md) to configure the sender. Keep all mail credentials in Render secrets, never in GitHub or the source code. The email provider will receive the recipient address and the reset email content.
+Password recovery uses an admin-verified, single-use code and requires no mail provider. See [the account recovery guide](docs/password-reset.md) for the student and admin steps.
 
 ### Updating the live app
 
