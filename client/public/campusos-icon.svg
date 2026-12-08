@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 160 160" role="img" aria-labelledby="title desc">
+  <title id="title">CampusOS app icon</title>
+  <desc id="desc">A clean white campus building on a violet rounded square.</desc>
+  <defs>
+    <linearGradient id="tile" x1="10" y1="10" x2="150" y2="150" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#625BF6"/>
+      <stop offset="1" stop-color="#3B37C9"/>
+    </linearGradient>
+  </defs>
+  <rect x="4" y="4" width="152" height="152" rx="42" fill="url(#tile)"/>
+  <path d="M37 67 80 40l43 27" fill="none" stroke="#fff" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M44 69h72v51H44z" fill="none" stroke="#fff" stroke-width="8" stroke-linejoin="round"/>
+  <path d="M61 81v10m19-10v10m19-10v10M61 103v17m19-17v17m19-17v17" stroke="#D8F7F0" stroke-width="8" stroke-linecap="round"/>
+  <path d="M33 128h94" stroke="#fff" stroke-width="8" stroke-linecap="round"/>
+  <circle cx="126" cy="37" r="11" fill="#77E2C5"/>
+</svg>

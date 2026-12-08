@@ -81,6 +81,8 @@ button { cursor: pointer; }
 .shell { display: flex; flex-wrap: wrap; min-height: 100vh; }
 .sidebar { flex: 1 1 240px; background: var(--surface); border-right: 1px solid var(--border); padding: 20px 14px; display: flex; flex-direction: column; gap: 6px; }
 .brand { font-family: 'Space Grotesk', sans-serif; font-weight: 700; font-size: 22px; padding: 6px 12px 18px; }
+.brand-lockup { display: block; width: min(100%, 210px); height: auto; }
+.auth-brand-lockup { width: min(100%, 230px); }
 .sidebar-spacer { flex: 1 1 24px; }
 .sidebar-user { border-top: 1px solid var(--border-subtle); padding: 14px 12px 4px; display: flex; flex-direction: column; gap: 10px; }
 .main { flex: 999 1 560px; min-width: 0; padding: 32px; display: flex; flex-direction: column; gap: 24px; }
