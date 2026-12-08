@@ -22,7 +22,18 @@ async function authorizeB2(force = false) {
     headers: { Authorization: `Basic ${basic}` },
   });
   if (!response.ok) throw new Error(`Backblaze authorization failed (${response.status}). Check the B2 application key.`);
-  b2Authorization = await response.json();
+  const authorization = await response.json();
+  const storageApi = authorization.apiInfo?.storageApi;
+  // B2 Native API v4 nests storage endpoints under apiInfo.storageApi.
+  // Keep the top-level fallback for older authorization responses.
+  b2Authorization = {
+    ...authorization,
+    apiUrl: storageApi?.apiUrl || authorization.apiUrl,
+    downloadUrl: storageApi?.downloadUrl || authorization.downloadUrl,
+  };
+  if (!b2Authorization.apiUrl || !b2Authorization.downloadUrl) {
+    throw new Error('Backblaze authorization response is missing storage API URLs.');
+  }
   b2AuthorizationExpiresAt = Date.now() + (60 * 60 - 60) * 1000;
   return b2Authorization;
 }
