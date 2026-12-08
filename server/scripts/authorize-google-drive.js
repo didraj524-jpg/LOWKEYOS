@@ -1,10 +1,19 @@
 import http from 'node:http';
-import { writeFile } from 'node:fs/promises';
+import { readFile, writeFile } from 'node:fs/promises';
 import { URL } from 'node:url';
 
-const clientId = process.env.GOOGLE_OAUTH_CLIENT_ID;
-const clientSecret = process.env.GOOGLE_OAUTH_CLIENT_SECRET;
-if (!clientId || !clientSecret) throw new Error('Set GOOGLE_OAUTH_CLIENT_ID and GOOGLE_OAUTH_CLIENT_SECRET in server/.backup-oauth.env.');
+let clientId = process.env.GOOGLE_OAUTH_CLIENT_ID;
+let clientSecret = process.env.GOOGLE_OAUTH_CLIENT_SECRET;
+const clientJsonPath = process.argv[2];
+if (clientJsonPath) {
+  const config = JSON.parse(await readFile(clientJsonPath, 'utf8'));
+  const client = config.installed ?? config.web;
+  clientId ??= client?.client_id;
+  clientSecret ??= client?.client_secret;
+}
+if (!clientId || !clientSecret) {
+  throw new Error('Pass a downloaded OAuth client JSON path or set GOOGLE_OAUTH_CLIENT_ID and GOOGLE_OAUTH_CLIENT_SECRET in server/.backup-oauth.env.');
+}
 
 const redirectUri = 'http://localhost:53682/oauth2callback';
 const server = http.createServer(async (req, res) => {

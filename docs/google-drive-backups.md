@@ -34,13 +34,13 @@ ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT SELECT ON SEQUENCES TO lowkeyos_
 
 For Google OAuth, enable the Google Drive API in a Cloud project and create a desktop OAuth client. Use a personal-use audience if Google offers that option. If the project is in external Testing mode, refresh tokens expire after seven days; switch to a suitable long-lived publishing mode before relying on scheduled backups.
 
-For the OAuth step, save the client ID and secret in the ignored local file `server/.backup-oauth.env`, then run:
+For the OAuth step, create a Desktop OAuth client and download its JSON file. Keep that file outside the repository. Update the `BACKUP_GOOGLE_CLIENT_ID` and `BACKUP_GOOGLE_CLIENT_SECRET` GitHub secrets with the matching values from this client JSON. Then run the authorization helper with the downloaded file path (use the actual filename):
 
 ```sh
-node --env-file=server/.backup-oauth.env server/scripts/authorize-google-drive.js
+node server/scripts/authorize-google-drive.js ~/Downloads/client_secret_....json
 ```
 
-Open the URL printed by the script, sign into the dedicated account, and approve Drive access. The token is saved locally to the ignored file `server/.backup-refresh-token`. Copy it directly into the GitHub Actions secret; do not commit it. Remove both local files when setup is complete.
+The helper starts a local callback listener and prints a Google authorization URL. Open that URL in your normal browser, sign into the dedicated account, and approve the requested Drive access. The refresh token is saved to the ignored local file `server/.backup-refresh-token`; copy it directly into the `BACKUP_GOOGLE_REFRESH_TOKEN` GitHub secret without putting it in chat or the repository. Delete the downloaded client JSON and refresh-token file after the secrets are saved. Alternatively, the helper still accepts credentials from the ignored `server/.backup-oauth.env` file.
 
 The current B2 bucket ID is set in the workflow from `render.yaml`; update that value if the live bucket changes. Add the Actions variable `BACKUP_ENABLED` with value `true` only after all seven secrets are set. Until then the scheduled job is skipped. The backup job runs daily at 03:00 India time. Because this repository is public, GitHub can automatically disable scheduled workflows after 60 days without repository activity. Check the Actions page occasionally; a paid Render Cron Job is another scheduler option if you need backups to continue without repository activity.
 
