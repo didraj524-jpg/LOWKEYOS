@@ -101,21 +101,27 @@ All routes except register and login need the header `Authorization: Bearer <tok
 | `GET /api/resources/:id/download` | download a file |
 | `PUT/DELETE /api/resources/:id/bookmark` | save or un-save a file |
 
-## Deploy it online
+## Deploy it without keeping your Mac on
 
-The Express server also serves the built React app, so you deploy **one service plus one database**.
+The app can run as one Docker web service (React UI + Express API), use the existing Neon PostgreSQL database, and store shared uploads in Cloudflare R2. Render's free web service can sleep when idle, so the first visit after inactivity may take longer. Its local disk is temporary; keep `UPLOAD_STORAGE=r2` so uploaded files survive restarts.
 
-1. Push the project to GitHub.
-2. Create a hosted PostgreSQL (Neon, Render, Railway and Supabase all have free tiers) and copy its connection string.
-3. Create a web service on Render or Railway from your repo:
-   - Build command: `npm run setup && npm run build`
-   - Start command: `npm run migrate && npm start`
-   - Environment variables: `DATABASE_URL`, `JWT_SECRET` (a new random value), `DATABASE_SSL=true`, `CLIENT_ORIGIN` (your site's URL)
-4. Open the URL your host gives you.
+### One-time setup
 
-Run `npm run migrate` after updating the app to create new support-message tables.
+1. Create a Cloudflare R2 bucket and an S3 API token for that bucket. Keep the endpoint, access key ID, and secret access key private.
+2. In Render, create a new Blueprint from this GitHub repository and review `render.yaml`. Fill in the private environment values: `DATABASE_URL` (Neon pooled URL), `UPLOAD_PIN`, `ADMIN_EMAILS`, and the four R2 settings. Render generates a new `JWT_SECRET`.
+3. Deploy the service. Wait for `/api/health` to report `{"ok":true}`.
+4. Before switching off the old Mac-hosted service, copy existing shared files into R2 from the LOWKEYOS folder on your Mac. Put the R2 variables and `UPLOAD_STORAGE=r2` in `server/.env` (do not commit that file), then run:
 
-**Important:** free hosts usually wipe the disk when the service restarts, so uploaded files would disappear (the database rows would stay). For real use, move file storage to a service such as Cloudflare R2 or AWS S3, or attach a persistent disk. This is the first thing to improve after the MVP.
+   ```bash
+   npm run migrate:uploads
+   ```
+
+   This copies files referenced by the database. It does not delete local originals. If it reports missing files, those database entries need to be checked before cutover.
+5. Test login, notes, a file download, and an upload on the Render URL. Then share that URL; the Mac, local PostgreSQL, and ngrok are no longer needed for the live app.
+
+### Updating the live app
+
+Push changes to the connected GitHub branch and Render redeploys. The container runs `npm run migrate` on startup to apply the SQL schema updates. Keep the existing service running until the new Render deployment and migrated files are verified.
 
 ## Known limits and next steps
 

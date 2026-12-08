@@ -7,6 +7,7 @@
     "setup": "npm install --prefix server && npm install --prefix client",
     "build": "npm run build --prefix client",
     "migrate": "npm run migrate --prefix server",
+    "migrate:uploads": "npm run migrate:uploads --prefix server",
     "start": "npm start --prefix server",
     "test": "npm test --prefix server"
   }

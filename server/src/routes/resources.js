@@ -8,6 +8,7 @@ import path from 'node:path';
 import { promisify } from 'node:util';
 import { config } from '../config.js';
 import { query } from '../db.js';
+import { deleteUpload, sendUpload, storeUpload } from '../storage.js';
 import { likePattern } from './notes.js';
 import { asyncHandler, HttpError, badRequest, notFound, parseId, requiredText } from '../utils.js';
 
@@ -195,12 +196,21 @@ router.post('/', pinAttemptLimiter, requireUploadPin, upload.single('file'), asy
     if (!(await matchesSignature(file.path, ext))) throw badRequest('That file does not look like a real ' + ext.slice(1).toUpperCase());
     const storedSize = ext === '.pdf' ? await optimizePdf(file) : file.size;
 
-    const [resource] = await query(
-      `INSERT INTO resources (uploader_id, title, subject, chapter, kind, year, file_name, stored_name, mime_type, size_bytes)
+    if (config.uploadStorage === 'r2') await storeUpload(file.filename, file.path, ALLOWED[ext], storedSize);
+
+    let resource;
+    try {
+      [resource] = await query(
+        `INSERT INTO resources (uploader_id, title, subject, chapter, kind, year, file_name, stored_name, mime_type, size_bytes)
        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
        RETURNING id, title, subject, chapter, kind, year, file_name, mime_type, size_bytes, created_at`,
-      [req.userId, title, subject, chapter, kind, year, file.originalname.slice(0, 200), file.filename, ALLOWED[ext], storedSize],
-    );
+        [req.userId, title, subject, chapter, kind, year, file.originalname.slice(0, 200), file.filename, ALLOWED[ext], storedSize],
+      );
+    } catch (err) {
+      if (config.uploadStorage === 'r2') await deleteUpload(file.filename).catch(() => {});
+      throw err;
+    }
+    if (config.uploadStorage === 'r2') await removeFile(file.path);
     res.status(201).json({ resource: { ...resource, is_mine: true, bookmarked: false } });
   } catch (err) {
     await removeFile(file.path); // don't leave orphan files behind when validation fails
@@ -219,6 +229,7 @@ router.get('/:id/download', asyncHandler(async (req, res) => {
         .catch((err) => console.error('Could not record shared file download:', err.message));
     }
   });
+  if (await sendUpload(res, resource.stored_name, resource.file_name)) return;
   res.download(path.join(uploadDir, resource.stored_name), resource.file_name);
 }));
 
@@ -234,7 +245,11 @@ router.delete('/:id', pinAttemptLimiter, asyncHandler(async (req, res) => {
   }
   const [resource] = await query('DELETE FROM resources WHERE id = $1 RETURNING stored_name', [id]);
   if (!resource) throw notFound('File not found');
-  await removeFile(path.join(uploadDir, resource.stored_name));
+  if (config.uploadStorage === 'r2') {
+    await deleteUpload(resource.stored_name).catch((err) => console.error('Could not delete shared upload from object storage:', err.message));
+  } else {
+    await removeFile(path.join(uploadDir, resource.stored_name));
+  }
   res.status(204).end();
 }));
 
