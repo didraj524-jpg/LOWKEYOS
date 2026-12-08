@@ -25,6 +25,7 @@ export default function Dashboard() {
     ...personalDeadlines.map((d) => ({ ...d, source: 'Personal' })),
     ...officialDeadlines.map((d) => ({ ...d, source: 'Official' })),
   ].sort((a, b) => (a.due_date || '9999-12-31').localeCompare(b.due_date || '9999-12-31')).slice(0, 5);
+  const totalOpenDeadlines = counts.open_deadlines + counts.official_open_deadlines;
   const stats = [
     { label: 'My classes today', value: slots.length },
     { label: 'Official classes', value: officialSlots.length },
@@ -85,7 +86,7 @@ export default function Dashboard() {
         </section>
 
         <section className="card">
-          <h2>Next deadlines</h2>
+          <h2>Next deadlines <span className="muted small">({totalOpenDeadlines} open total)</span></h2>
           {deadlines.length === 0 && <p className="empty">Nothing due. Enjoy it while it lasts.</p>}
           {deadlines.map((d) => {
             const due = dueLabel(d.due_date);

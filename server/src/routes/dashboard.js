@@ -33,6 +33,10 @@ router.get('/', asyncHandler(async (req, res) => {
     query(
       `SELECT
          (SELECT count(*) FROM deadlines WHERE user_id = $1 AND done = false)::int AS open_deadlines,
+         (SELECT count(*) FROM official_deadlines d
+            LEFT JOIN official_deadline_completions c
+              ON c.official_deadline_id = d.id AND c.user_id = $1
+           WHERE COALESCE(c.done, false) = false)::int AS official_open_deadlines,
          (SELECT count(*) FROM deadlines WHERE user_id = $1 AND done = false AND due_date < CURRENT_DATE)::int AS overdue,
          (SELECT count(*) FROM notes WHERE user_id = $1)::int AS notes,
          (SELECT count(*) FROM bookmarks WHERE user_id = $1)::int AS saved`,
