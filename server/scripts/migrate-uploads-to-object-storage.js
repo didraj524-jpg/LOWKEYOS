@@ -5,7 +5,7 @@ import { pool, query } from '../src/db.js';
 import { migrateLocalUpload } from '../src/storage.js';
 
 try {
-  if (config.uploadStorage !== 'r2') throw new Error('Set UPLOAD_STORAGE=r2 and configure the R2 credentials first.');
+  if (config.uploadStorage !== 's3') throw new Error('Set UPLOAD_STORAGE=s3 and configure the object storage credentials first.');
   const files = await query('SELECT stored_name, mime_type, size_bytes FROM resources ORDER BY id');
   let copied = 0;
   const missing = [];
@@ -20,7 +20,7 @@ try {
       else throw error;
     }
   }
-  console.log(`Copied ${copied} of ${files.length} database-referenced uploads to R2.`);
+  console.log(`Copied ${copied} of ${files.length} database-referenced uploads to object storage.`);
   if (missing.length) {
     console.error(`Missing local files (${missing.length}): ${missing.join(', ')}`);
     process.exitCode = 1;

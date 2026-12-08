@@ -7,7 +7,7 @@
     "dev": "node --watch --env-file-if-exists=.env src/index.js",
     "start": "node --env-file-if-exists=.env src/index.js",
     "migrate": "node --env-file-if-exists=.env scripts/migrate.js",
-    "migrate:uploads": "node --env-file-if-exists=.env scripts/migrate-uploads-to-r2.js",
+    "migrate:uploads": "node --env-file-if-exists=.env scripts/migrate-uploads-to-object-storage.js",
     "test": "node --test --env-file-if-exists=.env"
   },
   "engines": {

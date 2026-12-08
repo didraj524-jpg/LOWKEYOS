@@ -18,14 +18,16 @@ services:
       - key: ADMIN_EMAILS
         sync: false
       - key: UPLOAD_STORAGE
-        value: r2
+        value: s3
       - key: UPLOAD_DIR
         value: /tmp/lowkeyos-uploads
-      - key: R2_ENDPOINT
+      - key: OBJECT_STORAGE_ENDPOINT
         sync: false
-      - key: R2_BUCKET
+      - key: OBJECT_STORAGE_REGION
         sync: false
-      - key: R2_ACCESS_KEY_ID
+      - key: OBJECT_STORAGE_BUCKET
         sync: false
-      - key: R2_SECRET_ACCESS_KEY
+      - key: OBJECT_STORAGE_ACCESS_KEY_ID
+        sync: false
+      - key: OBJECT_STORAGE_SECRET_ACCESS_KEY
         sync: false

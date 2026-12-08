@@ -196,7 +196,7 @@ router.post('/', pinAttemptLimiter, requireUploadPin, upload.single('file'), asy
     if (!(await matchesSignature(file.path, ext))) throw badRequest('That file does not look like a real ' + ext.slice(1).toUpperCase());
     const storedSize = ext === '.pdf' ? await optimizePdf(file) : file.size;
 
-    if (config.uploadStorage === 'r2') await storeUpload(file.filename, file.path, ALLOWED[ext], storedSize);
+    if (config.uploadStorage === 's3') await storeUpload(file.filename, file.path, ALLOWED[ext], storedSize);
 
     let resource;
     try {
@@ -207,10 +207,10 @@ router.post('/', pinAttemptLimiter, requireUploadPin, upload.single('file'), asy
         [req.userId, title, subject, chapter, kind, year, file.originalname.slice(0, 200), file.filename, ALLOWED[ext], storedSize],
       );
     } catch (err) {
-      if (config.uploadStorage === 'r2') await deleteUpload(file.filename).catch(() => {});
+      if (config.uploadStorage === 's3') await deleteUpload(file.filename).catch(() => {});
       throw err;
     }
-    if (config.uploadStorage === 'r2') await removeFile(file.path);
+    if (config.uploadStorage === 's3') await removeFile(file.path);
     res.status(201).json({ resource: { ...resource, is_mine: true, bookmarked: false } });
   } catch (err) {
     await removeFile(file.path); // don't leave orphan files behind when validation fails
@@ -245,7 +245,7 @@ router.delete('/:id', pinAttemptLimiter, asyncHandler(async (req, res) => {
   }
   const [resource] = await query('DELETE FROM resources WHERE id = $1 RETURNING stored_name', [id]);
   if (!resource) throw notFound('File not found');
-  if (config.uploadStorage === 'r2') {
+  if (config.uploadStorage === 's3') {
     await deleteUpload(resource.stored_name).catch((err) => console.error('Could not delete shared upload from object storage:', err.message));
   } else {
     await removeFile(path.join(uploadDir, resource.stored_name));

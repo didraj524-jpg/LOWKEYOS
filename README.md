@@ -103,14 +103,14 @@ All routes except register and login need the header `Authorization: Bearer <tok
 
 ## Deploy it without keeping your Mac on
 
-The app can run as one Docker web service (React UI + Express API), use the existing Neon PostgreSQL database, and store shared uploads in Cloudflare R2. Render's free web service can sleep when idle, so the first visit after inactivity may take longer. Its local disk is temporary; keep `UPLOAD_STORAGE=r2` so uploaded files survive restarts.
+The app can run as one Docker web service (React UI + Express API), use the existing Neon PostgreSQL database, and store shared uploads in Backblaze B2 through its S3-compatible API. Backblaze lists the first 10 GB as free and Class A/B/C API transactions as free; standard free egress covers up to 3x average monthly stored data, then extra egress can cost money. Set storage caps and monitor usage. Render's free web service can sleep when idle, so the first visit after inactivity may take longer. Its local disk is temporary; keep `UPLOAD_STORAGE=s3` so uploaded files survive restarts.
 
 ### One-time setup
 
-1. Create a Cloudflare R2 bucket and an S3 API token for that bucket. Keep the endpoint, access key ID, and secret access key private.
-2. In Render, create a new Blueprint from this GitHub repository and review `render.yaml`. Fill in the private environment values: `DATABASE_URL` (Neon pooled URL), `UPLOAD_PIN`, `ADMIN_EMAILS`, and the four R2 settings. Render generates a new `JWT_SECRET`.
+1. Create a Backblaze B2 bucket and a bucket-scoped S3-compatible application key. Keep the endpoint, key ID, and application key private. Use the endpoint and region shown for your bucket.
+2. In Render, create a new Blueprint from this GitHub repository and review `render.yaml`. Fill in the private environment values: `DATABASE_URL` (Neon pooled URL), `UPLOAD_PIN`, `ADMIN_EMAILS`, and the five `OBJECT_STORAGE_*` settings. Render generates a new `JWT_SECRET`.
 3. Deploy the service. Wait for `/api/health` to report `{"ok":true}`.
-4. Before switching off the old Mac-hosted service, copy existing shared files into R2 from the LOWKEYOS folder on your Mac. Put the R2 variables and `UPLOAD_STORAGE=r2` in `server/.env` (do not commit that file), then run:
+4. Before switching off the old Mac-hosted service, copy existing shared files into B2 from the LOWKEYOS folder on your Mac. Put the B2 variables and `UPLOAD_STORAGE=s3` in `server/.env` (do not commit that file), then run:
 
    ```bash
    npm run migrate:uploads
