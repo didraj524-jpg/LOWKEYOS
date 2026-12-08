@@ -37,6 +37,7 @@ router.post('/official', requireAdmin, asyncHandler(async (req, res) => {
      VALUES ($1, $2, $3, $4) RETURNING id, title, subject, due_date, created_at`,
     [req.userId, title, subject, dueDate],
   );
+  await query("INSERT INTO campus_activity (activity_type, actor_id) VALUES ('deadlines', $1)", [req.userId]);
   res.status(201).json({ deadline: { ...deadline, done: false } });
 }));
 
@@ -51,6 +52,7 @@ router.put('/official/:id', requireAdmin, asyncHandler(async (req, res) => {
     [title, subject, dueDate, id],
   );
   if (!deadline) throw notFound('Official deadline not found');
+  await query("INSERT INTO campus_activity (activity_type, actor_id) VALUES ('deadlines', $1)", [req.userId]);
   res.json({ deadline });
 }));
 
@@ -74,6 +76,7 @@ router.delete('/official/:id', requireAdmin, asyncHandler(async (req, res) => {
   const id = parseId(req.params.id);
   const rows = await query('DELETE FROM official_deadlines WHERE id = $1 RETURNING id', [id]);
   if (!rows.length) throw notFound('Official deadline not found');
+  await query("INSERT INTO campus_activity (activity_type, actor_id) VALUES ('deadlines', $1)", [req.userId]);
   res.status(204).end();
 }));
 

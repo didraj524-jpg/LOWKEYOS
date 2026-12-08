@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { api } from '../api.js';
+import { markActivityRead } from '../notifications.js';
 
 export default function Admin() {
   const [section, setSection] = useState('students');
@@ -30,6 +31,7 @@ export default function Admin() {
   };
 
   useEffect(() => {
+    markActivityRead('students');
     refreshRoster().catch((err) => setError(err.message));
   }, []);
 

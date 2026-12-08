@@ -84,7 +84,6 @@ export default function Timetable() {
   const [error, setError] = useState('');
 
   useEffect(() => {
-    markActivityRead('timetable');
     api.get('/timetable').then((d) => setPersonalSlots(d.slots)).catch((e) => setError(e.message));
     api.get('/timetable/official').then((d) => setOfficialSlots(d.slots)).catch((e) => setError(e.message));
   }, []);
@@ -130,7 +129,7 @@ export default function Timetable() {
 
       <div className="chips" role="tablist" aria-label="Timetable type">
         <button role="tab" aria-selected={section === 'personal'} className={`chip${section === 'personal' ? ' on' : ''}`} onClick={() => { setSection('personal'); setEditing(null); }}>My timetable</button>
-        <button role="tab" aria-selected={section === 'official'} className={`chip${section === 'official' ? ' on' : ''}`} onClick={() => { setSection('official'); setEditing(null); }}>Official timetable</button>
+        <button role="tab" aria-selected={section === 'official'} className={`chip${section === 'official' ? ' on' : ''}`} onClick={() => { setSection('official'); markActivityRead('timetable'); setEditing(null); }}>Official timetable</button>
       </div>
 
       {section === 'official' && !user?.isAdmin && <p className="muted small">This is the shared schedule managed by admins.</p>}

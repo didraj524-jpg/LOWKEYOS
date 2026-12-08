@@ -10,11 +10,11 @@ const NAV = [
   { to: '/board', label: 'Campus Board', icon: 'message', activityType: 'board' },
   { to: '/polls', label: 'Polls', icon: 'dashboard', activityType: 'polls' },
   { to: '/timetable', label: 'Timetable', icon: 'timetable', activityType: 'timetable' },
-  { to: '/deadlines', label: 'Deadlines', icon: 'deadlines' },
+  { to: '/deadlines', label: 'Deadlines', icon: 'deadlines', activityType: 'deadlines' },
   { to: '/notes', label: 'My notes', icon: 'notes' },
   { to: '/library', label: 'Notes and PYQs', icon: 'library', activityType: 'files' },
   { to: '/support', label: 'Message admin', icon: 'message', studentOnly: true },
-  { to: '/admin', label: 'Students', icon: 'dashboard', adminOnly: true },
+  { to: '/admin', label: 'Students', icon: 'dashboard', adminOnly: true, activityType: 'students' },
 ];
 
 export default function Layout() {

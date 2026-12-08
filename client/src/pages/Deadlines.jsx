@@ -3,6 +3,7 @@ import { api } from '../api.js';
 import { useAuth } from '../auth.jsx';
 import Icon from '../components/Icon.jsx';
 import { dueLabel } from '../format.js';
+import { markActivityRead } from '../notifications.js';
 
 const FILTERS = [['open', 'Open'], ['done', 'Done'], ['all', 'All']];
 const EMPTY_FORM = { title: '', subject: '', due_date: '' };
@@ -21,7 +22,10 @@ export default function Deadlines() {
 
   const load = () => api.get('/deadlines').then((d) => setDeadlines(d.deadlines)).catch((e) => setError(e.message));
   const loadOfficial = () => api.get('/deadlines/official').then((d) => setOfficialDeadlines(d.deadlines)).catch((e) => setError(e.message));
-  useEffect(() => { load(); loadOfficial(); }, []);
+  useEffect(() => {
+    load();
+    loadOfficial();
+  }, []);
 
   const update = (field) => (e) => setForm({ ...form, [field]: e.target.value });
   const updateOfficial = (field) => (e) => setOfficialForm({ ...officialForm, [field]: e.target.value });
@@ -99,7 +103,7 @@ export default function Deadlines() {
 
       <div className="chips" role="tablist" aria-label="Deadline list">
         <button role="tab" aria-selected={section === 'personal'} className={`chip${section === 'personal' ? ' on' : ''}`} onClick={() => setSection('personal')}>My deadlines</button>
-        <button role="tab" aria-selected={section === 'official'} className={`chip${section === 'official' ? ' on' : ''}`} onClick={() => setSection('official')}>Official deadlines</button>
+        <button role="tab" aria-selected={section === 'official'} className={`chip${section === 'official' ? ' on' : ''}`} onClick={() => { setSection('official'); markActivityRead('deadlines'); }}>Official deadlines</button>
       </div>
 
       {section === 'personal' && (

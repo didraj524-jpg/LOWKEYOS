@@ -47,7 +47,15 @@ router.post('/register', asyncHandler(async (req, res) => {
   const passwordHash = await bcrypt.hash(password, 10);
   try {
     const [user] = await query(
-      'INSERT INTO users (name, email, password_hash) VALUES ($1, $2, $3) RETURNING id, name, email',
+      `WITH new_user AS (
+         INSERT INTO users (name, email, password_hash) VALUES ($1, $2, $3)
+         RETURNING id, name, email
+       ), activity AS (
+         INSERT INTO campus_activity (activity_type, actor_id)
+         SELECT 'students', id FROM new_user
+         RETURNING id
+       )
+       SELECT id, name, email FROM new_user`,
       [name, email, passwordHash],
     );
     res.status(201).json({ token: signToken(user), user: publicUser(user) });
