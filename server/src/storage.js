@@ -1,45 +1,135 @@
 import { createReadStream } from 'node:fs';
+import { readFile } from 'node:fs/promises';
+import { createHash } from 'node:crypto';
+import { Readable } from 'node:stream';
 import { S3Client, PutObjectCommand, GetObjectCommand, DeleteObjectCommand } from '@aws-sdk/client-s3';
 import { config } from './config.js';
 
+const { objectStorage: storage } = config;
 const s3 = config.uploadStorage === 's3' ? new S3Client({
-  region: config.objectStorage.region,
-  endpoint: config.objectStorage.endpoint,
-  credentials: { accessKeyId: config.objectStorage.accessKeyId, secretAccessKey: config.objectStorage.secretAccessKey },
+  region: storage.region,
+  endpoint: storage.endpoint,
+  credentials: { accessKeyId: storage.accessKeyId, secretAccessKey: storage.secretAccessKey },
 }) : null;
 
+let b2Authorization;
+let b2AuthorizationExpiresAt = 0;
+
+async function authorizeB2(force = false) {
+  if (!force && b2Authorization && Date.now() < b2AuthorizationExpiresAt) return b2Authorization;
+  const basic = Buffer.from(`${storage.accessKeyId}:${storage.secretAccessKey}`).toString('base64');
+  const response = await fetch('https://api.backblazeb2.com/b2api/v4/b2_authorize_account', {
+    headers: { Authorization: `Basic ${basic}` },
+  });
+  if (!response.ok) throw new Error(`Backblaze authorization failed (${response.status}). Check the B2 application key.`);
+  b2Authorization = await response.json();
+  b2AuthorizationExpiresAt = Date.now() + (60 * 60 - 60) * 1000;
+  return b2Authorization;
+}
+
+async function b2Api(path, body) {
+  let auth = await authorizeB2();
+  let response = await fetch(`${auth.apiUrl}${path}`, {
+    method: 'POST',
+    headers: { Authorization: auth.authorizationToken, 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+  if (response.status === 401) {
+    auth = await authorizeB2(true);
+    response = await fetch(`${auth.apiUrl}${path}`, {
+      method: 'POST',
+      headers: { Authorization: auth.authorizationToken, 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+  }
+  if (!response.ok) {
+    const detail = await response.json().catch(() => ({}));
+    throw new Error(`Backblaze request failed (${response.status}, ${detail.code || 'unknown'}).`);
+  }
+  return response;
+}
+
+async function storeInB2(key, filePath, contentType) {
+  const uploadInfo = await (await b2Api('/b2api/v4/b2_get_upload_url', { bucketId: storage.bucketId })).json();
+  const bytes = await readFile(filePath);
+  const sha1 = createHash('sha1').update(bytes).digest('hex');
+  const response = await fetch(uploadInfo.uploadUrl, {
+    method: 'POST',
+    headers: {
+      Authorization: uploadInfo.authorizationToken,
+      'Content-Type': contentType,
+      'Content-Length': String(bytes.length),
+      'X-Bz-File-Name': encodeURIComponent(key),
+      'X-Bz-Content-Sha1': sha1,
+    },
+    body: bytes,
+  });
+  if (!response.ok) {
+    const detail = await response.json().catch(() => ({}));
+    throw new Error(`Backblaze upload failed (${response.status}, ${detail.code || 'unknown'}).`);
+  }
+  return response.json();
+}
+
 export async function storeUpload(key, filePath, contentType, size) {
-  if (!s3) return;
-  await s3.send(new PutObjectCommand({
-    Bucket: config.objectStorage.bucket,
-    Key: key,
-    Body: createReadStream(filePath),
-    ContentType: contentType,
-    ContentLength: size,
-  }));
+  if (s3) {
+    await s3.send(new PutObjectCommand({ Bucket: storage.bucket, Key: key, Body: createReadStream(filePath), ContentType: contentType, ContentLength: size }));
+    return;
+  }
+  if (config.uploadStorage === 'b2') await storeInB2(key, filePath, contentType, size);
 }
 
 export async function sendUpload(res, key, downloadName) {
-  if (!s3) return false;
-  const object = await s3.send(new GetObjectCommand({ Bucket: config.objectStorage.bucket, Key: key }));
+  if (s3) {
+    const object = await s3.send(new GetObjectCommand({ Bucket: storage.bucket, Key: key }));
+    res.attachment(downloadName);
+    if (object.ContentType) res.type(object.ContentType);
+    if (object.ContentLength != null) res.set('Content-Length', String(object.ContentLength));
+    object.Body.on('error', (error) => {
+      console.error('Could not stream shared upload:', error.message);
+      if (!res.headersSent) res.status(500).end();
+      else res.destroy(error);
+    });
+    object.Body.pipe(res);
+    return true;
+  }
+  if (config.uploadStorage !== 'b2') return false;
+
+  await authorizeB2();
+  const filePath = `${auth.downloadUrl}/file/${encodeURIComponent(storage.bucket)}/${encodeURIComponent(key)}`;
+  const response = await fetch(filePath, { headers: { Authorization: auth.authorizationToken } });
+  if (!response.ok) throw new Error(`Backblaze download failed (${response.status}).`);
   res.attachment(downloadName);
-  if (object.ContentType) res.type(object.ContentType);
-  if (object.ContentLength != null) res.set('Content-Length', String(object.ContentLength));
-  object.Body.on('error', (error) => {
+  res.type(response.headers.get('content-type') || 'application/octet-stream');
+  const length = response.headers.get('content-length');
+  if (length) res.set('Content-Length', length);
+  Readable.fromWeb(response.body).on('error', (error) => {
     console.error('Could not stream shared upload:', error.message);
     if (!res.headersSent) res.status(500).end();
     else res.destroy(error);
-  });
-  object.Body.pipe(res);
+  }).pipe(res);
   return true;
 }
 
 export async function deleteUpload(key) {
-  if (!s3) return;
-  await s3.send(new DeleteObjectCommand({ Bucket: config.objectStorage.bucket, Key: key }));
+  if (s3) {
+    await s3.send(new DeleteObjectCommand({ Bucket: storage.bucket, Key: key }));
+    return;
+  }
+  if (config.uploadStorage !== 'b2') return;
+  const auth = await authorizeB2();
+  const listResponse = await b2Api('/b2api/v4/b2_list_file_names', {
+    bucketId: storage.bucketId,
+    startFileName: key,
+    maxFileCount: 1,
+  });
+  const { files = [] } = await listResponse.json();
+  const file = files.find((item) => item.fileName === key);
+  if (!file) return;
+  await b2Api('/b2api/v4/b2_delete_file_version', { fileId: file.fileId, fileName: file.fileName });
 }
 
 export async function migrateLocalUpload(key, filePath, contentType, size) {
-  if (!s3) throw new Error('Set UPLOAD_STORAGE=s3 and configure object storage before migrating shared files.');
+  if (!['s3', 'b2'].includes(config.uploadStorage)) throw new Error('Configure remote object storage before migrating shared files.');
   await storeUpload(key, filePath, contentType, size);
 }

@@ -20,6 +20,7 @@ export const config = {
     endpoint: process.env.OBJECT_STORAGE_ENDPOINT || '',
     region: process.env.OBJECT_STORAGE_REGION || '',
     bucket: process.env.OBJECT_STORAGE_BUCKET || '',
+    bucketId: process.env.OBJECT_STORAGE_BUCKET_ID || '',
     accessKeyId: process.env.OBJECT_STORAGE_ACCESS_KEY_ID || '',
     secretAccessKey: process.env.OBJECT_STORAGE_SECRET_ACCESS_KEY || '',
   },
@@ -28,8 +29,8 @@ export const config = {
   maxUploadBytes: 50 * 1024 * 1024, // 50 MB
 };
 
-if (!['local', 's3'].includes(config.uploadStorage)) {
-  console.error('UPLOAD_STORAGE must be either local or s3.');
+if (!['local', 's3', 'b2'].includes(config.uploadStorage)) {
+  console.error('UPLOAD_STORAGE must be local, s3, or b2.');
   process.exit(1);
 }
 
@@ -41,6 +42,14 @@ if (config.uploadStorage === 's3') {
   }
   if (!config.objectStorage.endpoint.startsWith('https://')) {
     console.error('OBJECT_STORAGE_ENDPOINT must use HTTPS.');
+    process.exit(1);
+  }
+}
+
+if (config.uploadStorage === 'b2') {
+  const requiredB2 = [config.objectStorage.bucket, config.objectStorage.bucketId, config.objectStorage.accessKeyId, config.objectStorage.secretAccessKey];
+  if (requiredB2.some((value) => !value)) {
+    console.error('OBJECT_STORAGE_BUCKET, OBJECT_STORAGE_BUCKET_ID, OBJECT_STORAGE_ACCESS_KEY_ID, and OBJECT_STORAGE_SECRET_ACCESS_KEY are required when UPLOAD_STORAGE=b2.');
     process.exit(1);
   }
 }

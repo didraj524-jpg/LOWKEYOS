@@ -18,7 +18,7 @@ services:
       - key: ADMIN_EMAILS
         sync: false
       - key: UPLOAD_STORAGE
-        value: s3
+        value: b2
       - key: UPLOAD_DIR
         value: /tmp/lowkeyos-uploads
       - key: OBJECT_STORAGE_ENDPOINT
@@ -27,6 +27,8 @@ services:
         sync: false
       - key: OBJECT_STORAGE_BUCKET
         sync: false
+      - key: OBJECT_STORAGE_BUCKET_ID
+        value: 1d0f5f7c7279534ea2270a1c
       - key: OBJECT_STORAGE_ACCESS_KEY_ID
         sync: false
       - key: OBJECT_STORAGE_SECRET_ACCESS_KEY
