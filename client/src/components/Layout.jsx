@@ -3,7 +3,7 @@ import { NavLink, Outlet, useNavigate } from 'react-router-dom';
 import { useAuth } from '../auth.jsx';
 import { api } from '../api.js';
 import Icon from './Icon.jsx';
-import campusosLogo from '../assets/campusos-logo.svg';
+import CampusLogo from './CampusLogo.jsx';
 
 const NAV = [
   { to: '/', label: 'Dashboard', icon: 'dashboard', end: true },
@@ -80,7 +80,7 @@ export default function Layout() {
   return (
     <div className="shell">
       <aside className="sidebar">
-        <div className="brand"><img className="brand-lockup" src={campusosLogo} alt="CampusOS" /></div>
+        <div className="brand"><CampusLogo className="brand-lockup" dark={theme === 'dark'} /></div>
         <nav aria-label="Main" style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
           {NAV.filter((item) => (!item.adminOnly || user?.isAdmin) && (!item.studentOnly || !user?.isAdmin)).map((item) => (
             <NavLink key={item.to} to={item.to} end={item.end} className="nav">

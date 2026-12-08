@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../auth.jsx';
-import campusosLogo from '../assets/campusos-logo.svg';
+import CampusLogo from '../components/CampusLogo.jsx';
 
 // One shared layout for both screens; `mode` decides which fields and text to show.
 function AuthScreen({ mode }) {
@@ -31,7 +31,7 @@ function AuthScreen({ mode }) {
   return (
     <div className="auth">
       <section className="auth-hero">
-        <img className="brand-lockup auth-brand-lockup" src={campusosLogo} alt="CampusOS" />
+        <CampusLogo className="brand-lockup auth-brand-lockup" dark={document.documentElement.dataset.theme === 'dark'} />
         <div>
           <h1>Your whole semester, in one place.</h1>
           <p>Timetable, deadlines, notes and previous year questions, built for students at NIT Agartala.</p>

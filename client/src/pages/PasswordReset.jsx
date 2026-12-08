@@ -1,13 +1,13 @@
 import { useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import campusosLogo from '../assets/campusos-logo.svg';
+import CampusLogo from '../components/CampusLogo.jsx';
 import { api } from '../api.js';
 
 function AuthShell({ children }) {
   return (
     <div className="auth">
       <section className="auth-hero">
-        <img className="brand-lockup auth-brand-lockup" src={campusosLogo} alt="CampusOS" />
+        <CampusLogo className="brand-lockup auth-brand-lockup" dark={document.documentElement.dataset.theme === 'dark'} />
         <div>
           <h1>Your whole semester, in one place.</h1>
           <p>Timetable, deadlines, notes and previous year questions, built for students at NIT Agartala.</p>
