@@ -9,6 +9,7 @@ import Notes from './pages/Notes.jsx';
 import Library from './pages/Library.jsx';
 import Support from './pages/Support.jsx';
 import Admin from './pages/Admin.jsx';
+import Board from './pages/Board.jsx';
 
 // Pages that need a logged-in user are wrapped in this guard.
 function RequireAuth({ children }) {
@@ -37,6 +38,7 @@ export default function App() {
       <Route path="/register" element={<GuestOnly><Register /></GuestOnly>} />
       <Route path="/" element={<RequireAuth><Layout /></RequireAuth>}>
         <Route index element={<Dashboard />} />
+        <Route path="board" element={<Board />} />
         <Route path="timetable" element={<Timetable />} />
         <Route path="deadlines" element={<Deadlines />} />
         <Route path="notes" element={<Notes />} />

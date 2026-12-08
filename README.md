@@ -2,7 +2,7 @@
 
 A student productivity and college management platform, built first for students at NIT Agartala.
 
-**Features:** accounts and login, dashboard, weekly timetable, assignment and deadline tracker, personal notes (autosave + search), shared notes and PYQs (file upload, search, filters), bookmarks, private text-only student support conversations with admins.
+**Features:** accounts and login, dashboard, weekly timetable, assignment and deadline tracker, personal notes (autosave + search), shared notes and PYQs (file upload, search, filters), bookmarks, private text-only student support conversations with admins, and a public Campus Board for posts and replies.
 
 **Stack:** React (Vite) · Node.js + Express · PostgreSQL · plain JavaScript.
 
@@ -16,7 +16,7 @@ campusos/
 │       ├── auth.jsx        login state shared by the whole app
 │       ├── format.js       dates, times, file sizes
 │       ├── components/     Layout (sidebar), Icon
-│       └── pages/          Auth, Dashboard, Timetable, Deadlines, Notes, Library
+│       └── pages/          Auth, Dashboard, Timetable, Deadlines, Notes, Library, Board
 └── server/                 Express backend
     ├── db/schema.sql       all database tables
     ├── scripts/migrate.js  creates the tables
@@ -25,7 +25,7 @@ campusos/
     │   ├── app.js          middleware + route wiring + error handler
     │   ├── config.js, db.js, utils.js
     │   ├── middleware/auth.js   checks the login token
-    │   └── routes/         auth, dashboard, timetable, deadlines, notes, resources
+    │   └── routes/         auth, dashboard, timetable, deadlines, notes, resources, board
     └── test/api.test.js    end-to-end API tests
 ```
 

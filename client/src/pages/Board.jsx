@@ -1,0 +1,217 @@
+import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { api } from '../api.js';
+import { useAuth } from '../auth.jsx';
+
+const CATEGORIES = [
+  ['thought', 'Thought'],
+  ['question', 'Question'],
+  ['idea', 'Idea'],
+  ['issue', 'Issue'],
+];
+const STATUSES = [
+  ['open', 'Open'],
+  ['in_progress', 'In progress'],
+  ['resolved', 'Resolved'],
+  ['hidden', 'Hidden from students'],
+];
+const MAX_POST_LENGTH = 4000;
+const formatBytes = (bytes) => bytes >= 1024 * 1024
+  ? `${(bytes / (1024 * 1024)).toFixed(1)} MB`
+  : `${Math.ceil(bytes / 1024)} KB`;
+
+function dateLabel(value) {
+  return new Date(value).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+}
+
+export default function Board() {
+  const { user } = useAuth();
+  const [posts, setPosts] = useState(null);
+  const [quota, setQuota] = useState(null);
+  const [category, setCategory] = useState('thought');
+  const [body, setBody] = useState('');
+  const [file, setFile] = useState(null);
+  const [commentDrafts, setCommentDrafts] = useState({});
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  const refresh = async () => {
+    const [feed, allowance] = await Promise.all([api.get('/board/posts'), api.get('/board/quota')]);
+    setPosts(feed.posts);
+    setQuota(allowance);
+    setError('');
+  };
+
+  useEffect(() => {
+    refresh().catch((err) => setError(err.message));
+  }, []);
+
+  const submitPost = async (event) => {
+    event.preventDefault();
+    if (!body.trim()) return;
+    if (file && quota && !quota.exempt && file.size > quota.remainingBytes) {
+      setError(`That file is larger than your remaining monthly allowance (${formatBytes(quota.remainingBytes)}).`);
+      return;
+    }
+    setBusy(true);
+    setError('');
+    try {
+      const form = new FormData();
+      form.append('category', category);
+      form.append('body', body.trim());
+      if (file) form.append('attachment', file);
+      await api.upload('/board/posts', form);
+      setBody('');
+      setFile(null);
+      const input = document.getElementById('board-attachment');
+      if (input) input.value = '';
+      await refresh();
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const submitComment = async (event, postId) => {
+    event.preventDefault();
+    const comment = String(commentDrafts[postId] || '').trim();
+    if (!comment) return;
+    setBusy(true);
+    setError('');
+    try {
+      await api.post(`/board/posts/${postId}/comments`, { body: comment });
+      setCommentDrafts((current) => ({ ...current, [postId]: '' }));
+      await refresh();
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const updateStatus = async (postId, status) => {
+    setBusy(true);
+    setError('');
+    try {
+      await api.patch(`/board/posts/${postId}/status`, { status });
+      await refresh();
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const downloadAttachment = async (post) => {
+    try {
+      await api.download(`/board/posts/${post.id}/attachment`, post.attachment_name);
+    } catch (err) {
+      setError(err.message);
+    }
+  };
+
+  return (
+    <section className="page campus-board">
+      <header className="page-header">
+        <div>
+          <p className="eyebrow">Campus community</p>
+          <h1>Campus Board</h1>
+          <p className="muted">Share a thought, ask a question, suggest an idea, or raise a campus issue.</p>
+        </div>
+        <button className="ghost" type="button" onClick={() => refresh().catch((err) => setError(err.message))}>Refresh</button>
+      </header>
+
+      <div className="board-privacy muted small">
+        Posts are visible to everyone with a CampusOS account. For private or sensitive issues, <Link to="/support">message an admin</Link> instead.
+      </div>
+
+      {error && <div className="notice error" role="alert">{error}</div>}
+
+      <form className="card board-compose" onSubmit={submitPost}>
+        <div className="board-compose-heading">
+          <h2>Start a conversation</h2>
+          {quota?.exempt
+            ? <span className="pill">Admin uploads are unlimited</span>
+            : quota && <span className="muted small">Monthly attachment use: {formatBytes(quota.usedBytes)} / 5 MB</span>}
+        </div>
+        {!quota?.exempt && quota && (
+          <div className="board-quota-track" role="progressbar" aria-label="Monthly attachment allowance"
+            aria-valuemin="0" aria-valuemax="100" aria-valuenow={Math.min(100, Math.round((quota.usedBytes / quota.limitBytes) * 100))}>
+            <span style={{ width: `${Math.min(100, (quota.usedBytes / quota.limitBytes) * 100)}%` }} />
+          </div>
+        )}
+        <label className="field">Post type
+          <select className="in" value={category} onChange={(event) => setCategory(event.target.value)}>
+            {CATEGORIES.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+          </select>
+        </label>
+        <label className="field">Your post
+          <textarea className="in" value={body} onChange={(event) => setBody(event.target.value)} rows={4}
+            maxLength={MAX_POST_LENGTH} required placeholder="What’s on your mind about campus?" />
+        </label>
+        <div className="board-compose-footer">
+          <label className="field board-attachment-field">Optional attachment
+            <input id="board-attachment" className="in" type="file" accept=".pdf,.png,.jpg,.jpeg,.webp"
+              onChange={(event) => setFile(event.target.files?.[0] || null)} />
+            <span className="muted small">PDF or image. Students share 5 MB per calendar month; admins are exempt.</span>
+          </label>
+          <div className="board-compose-actions">
+            <span className="muted small">{body.length}/{MAX_POST_LENGTH}</span>
+            <button className="btn" disabled={busy || !body.trim()}>{busy ? 'Posting…' : 'Post to board'}</button>
+          </div>
+        </div>
+      </form>
+
+      <section className="board-feed" aria-label="Campus posts">
+        <div className="board-feed-heading"><h2>Recent conversations</h2><span className="muted small">Newest first</span></div>
+        {posts === null && !error && <p className="muted">Loading the board…</p>}
+        {posts?.length === 0 && <div className="card empty">No posts yet. Start the first campus conversation.</div>}
+        {posts?.map((post) => (
+          <article className={`card board-post${post.status === 'hidden' ? ' board-post-hidden' : ''}`} key={post.id}>
+            <header className="board-post-header">
+              <div>
+                <div className="board-author">{post.author_name}{post.author_is_admin && <span className="pill">Admin</span>}</div>
+                <div className="muted small">{dateLabel(post.created_at)}</div>
+              </div>
+              <div className="board-post-badges">
+                <span className={`tag board-category category-${post.category}`}>{CATEGORIES.find(([value]) => value === post.category)?.[1]}</span>
+                {post.status !== 'open' && <span className="tag board-status">{STATUSES.find(([value]) => value === post.status)?.[1]}</span>}
+              </div>
+            </header>
+            <p className="board-post-body">{post.body}</p>
+            {post.attachment_key && (
+              <button className="ghost board-download" type="button" onClick={() => downloadAttachment(post)}>
+                Download {post.attachment_name} <span className="muted small">({formatBytes(Number(post.attachment_bytes) || 0)})</span>
+              </button>
+            )}
+            {user?.isAdmin && (
+              <label className="field board-moderation">Admin status
+                <select className="in" value={post.status} disabled={busy} onChange={(event) => updateStatus(post.id, event.target.value)}>
+                  {STATUSES.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+                </select>
+              </label>
+            )}
+            <div className="board-comments">
+              <h3>Replies <span className="muted small">({post.comments.length})</span></h3>
+              {post.comments.map((comment) => (
+                <div className="board-comment" key={comment.id}>
+                  <div className="board-author">{comment.authorName}{comment.isAdmin && <span className="pill">Admin</span>}
+                    <span className="muted small"> · {dateLabel(comment.createdAt)}</span></div>
+                  <p>{comment.body}</p>
+                </div>
+              ))}
+              <form className="board-reply-form" onSubmit={(event) => submitComment(event, post.id)}>
+                <label className="visually-hidden" htmlFor={`reply-${post.id}`}>Reply to {post.author_name}</label>
+                <input id={`reply-${post.id}`} className="in" value={commentDrafts[post.id] || ''}
+                  maxLength={2000} onChange={(event) => setCommentDrafts((current) => ({ ...current, [post.id]: event.target.value }))}
+                  placeholder="Write a reply…" />
+                <button className="ghost" disabled={busy || !String(commentDrafts[post.id] || '').trim()}>Reply</button>
+              </form>
+            </div>
+          </article>
+        ))}
+      </section>
+    </section>
+  );
+}

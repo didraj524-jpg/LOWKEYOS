@@ -142,3 +142,35 @@ CREATE TABLE IF NOT EXISTS support_messages (
   created_at  TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 CREATE INDEX IF NOT EXISTS support_messages_thread_idx ON support_messages (student_id, id);
+
+-- Public Campus Board. Hidden posts stay in the database for moderation/audit.
+CREATE TABLE IF NOT EXISTS campus_posts (
+  id               BIGSERIAL PRIMARY KEY,
+  user_id          INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  category         TEXT NOT NULL CHECK (category IN ('thought', 'question', 'idea', 'issue')),
+  body             TEXT NOT NULL CHECK (char_length(btrim(body)) BETWEEN 1 AND 4000),
+  status           TEXT NOT NULL DEFAULT 'open' CHECK (status IN ('open', 'in_progress', 'resolved', 'hidden')),
+  attachment_key   TEXT,
+  attachment_name  TEXT,
+  attachment_type  TEXT,
+  attachment_bytes BIGINT CHECK (attachment_bytes IS NULL OR attachment_bytes >= 0),
+  created_at       TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS campus_posts_feed_idx ON campus_posts (status, created_at DESC);
+
+CREATE TABLE IF NOT EXISTS campus_comments (
+  id         BIGSERIAL PRIMARY KEY,
+  post_id    BIGINT NOT NULL REFERENCES campus_posts(id) ON DELETE CASCADE,
+  user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  body       TEXT NOT NULL CHECK (char_length(btrim(body)) BETWEEN 1 AND 2000),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS campus_comments_post_idx ON campus_comments (post_id, created_at);
+
+-- Monthly attachment allowance is tracked separately so hiding a post doesn't restore quota.
+CREATE TABLE IF NOT EXISTS campus_upload_usage (
+  user_id     INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  month_start DATE NOT NULL,
+  bytes_used  BIGINT NOT NULL DEFAULT 0 CHECK (bytes_used >= 0),
+  PRIMARY KEY (user_id, month_start)
+);
