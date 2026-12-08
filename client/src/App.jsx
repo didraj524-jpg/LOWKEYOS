@@ -10,6 +10,7 @@ import Library from './pages/Library.jsx';
 import Support from './pages/Support.jsx';
 import Admin from './pages/Admin.jsx';
 import Board from './pages/Board.jsx';
+import { ForgotPassword, ResetPassword } from './pages/PasswordReset.jsx';
 
 // Pages that need a logged-in user are wrapped in this guard.
 function RequireAuth({ children }) {
@@ -36,6 +37,8 @@ export default function App() {
     <Routes>
       <Route path="/login" element={<GuestOnly><Login /></GuestOnly>} />
       <Route path="/register" element={<GuestOnly><Register /></GuestOnly>} />
+      <Route path="/forgot-password" element={<GuestOnly><ForgotPassword /></GuestOnly>} />
+      <Route path="/reset-password" element={<GuestOnly><ResetPassword /></GuestOnly>} />
       <Route path="/" element={<RequireAuth><Layout /></RequireAuth>}>
         <Route index element={<Dashboard />} />
         <Route path="board" element={<Board />} />

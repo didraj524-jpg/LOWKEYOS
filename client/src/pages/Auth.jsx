@@ -55,6 +55,13 @@ function AuthScreen({ mode }) {
               autoComplete={isRegister ? 'new-password' : 'current-password'} required minLength={isRegister ? 8 : undefined} />
             {isRegister && <span className="muted small" style={{ fontWeight: 400 }}>At least 8 characters</span>}
           </label>
+          {!isRegister && (
+            <div style={{ textAlign: 'right', marginTop: -8 }}>
+              <Link to={`/forgot-password?email=${encodeURIComponent(form.email)}`} style={{ color: 'var(--accent)', fontWeight: 600, fontSize: 14 }}>
+                Forgot password?
+              </Link>
+            </div>
+          )}
           {error && <p className="error" role="alert">{error}</p>}
           <button className="btn" disabled={busy}>{busy ? 'Please wait…' : isRegister ? 'Create account' : 'Sign in'}</button>
           <div className="muted" style={{ textAlign: 'center', fontSize: 14 }}>

@@ -12,6 +12,18 @@ CREATE TABLE IF NOT EXISTS users (
 
 -- Add ban support to databases created before this column existed.
 ALTER TABLE users ADD COLUMN IF NOT EXISTS banned_at TIMESTAMPTZ;
+-- Incremented after a password reset to invalidate existing JWT sessions.
+ALTER TABLE users ADD COLUMN IF NOT EXISTS auth_version INTEGER NOT NULL DEFAULT 0;
+
+-- Password reset secrets are stored only as SHA-256 hashes and expire quickly.
+CREATE TABLE IF NOT EXISTS password_reset_tokens (
+  token_hash TEXT PRIMARY KEY CHECK (char_length(token_hash) = 64),
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  expires_at TIMESTAMPTZ NOT NULL,
+  used_at TIMESTAMPTZ,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE UNIQUE INDEX IF NOT EXISTS password_reset_tokens_one_per_user_idx ON password_reset_tokens (user_id);
 
 -- One row per class in a student's weekly timetable. day: 0 = Monday ... 6 = Sunday.
 CREATE TABLE IF NOT EXISTS timetable_slots (

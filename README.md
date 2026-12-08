@@ -2,7 +2,7 @@
 
 A student productivity and college management platform, built first for students at NIT Agartala.
 
-**Features:** accounts and login, dashboard, weekly timetable, assignment and deadline tracker, personal notes (autosave + search), shared notes and PYQs (file upload, search, filters), bookmarks, private text-only student support conversations with admins, and a public Campus Board for posts and replies.
+**Features:** accounts and login, password recovery by email (SMTP setup required), dashboard, weekly timetable, assignment and deadline tracker, personal notes (autosave + search), shared notes and PYQs (file upload, search, filters), bookmarks, private text-only student support conversations with admins, and a public Campus Board for posts and replies.
 
 **Stack:** React (Vite) · Node.js + Express · PostgreSQL · plain JavaScript.
 
@@ -88,11 +88,12 @@ The tests use the database in your `.env`, **and they wipe the users table**. Cr
 
 ### API overview
 
-All routes except register and login need the header `Authorization: Bearer <token>`.
+All routes except register, login, and password reset need the header `Authorization: Bearer <token>`.
 
 | Method and path | What it does |
 | --- | --- |
 | `POST /api/auth/register`, `POST /api/auth/login`, `GET /api/auth/me` | accounts and sessions |
+| `POST /api/auth/forgot-password`, `POST /api/auth/reset-password` | request and apply a one-time password reset |
 | `GET /api/dashboard?day=0` | today's classes, next deadlines, counts (day 0 = Monday) |
 | `GET/POST /api/timetable`, `PUT/DELETE /api/timetable/:id` | weekly classes |
 | `GET/POST /api/deadlines`, `PATCH/DELETE /api/deadlines/:id` | deadlines (`?status=open\|done\|all`) |
@@ -119,6 +120,10 @@ The app can run as one Docker web service (React UI + Express API), use the exis
    This copies files referenced by the database. It does not delete local originals.
 5. Test login, notes, a file download, and an upload on the Render URL. Then share that URL; the Mac, local PostgreSQL, and ngrok are no longer needed for the live app.
 
+### Enable password reset email
+
+The reset screens and server routes are included, but email delivery stays disabled until SMTP settings are added in Render. Follow [the password reset setup guide](docs/password-reset.md) to configure the sender. Keep all mail credentials in Render secrets, never in GitHub or the source code. The email provider will receive the recipient address and the reset email content.
+
 ### Updating the live app
 
 Push changes to the connected GitHub branch and Render redeploys. The container runs `npm run migrate` on startup to apply the SQL schema updates. Keep the existing service running until the new Render deployment and migrated files are verified.
@@ -128,7 +133,7 @@ Push changes to the connected GitHub branch and Render redeploys. The container 
 These are deliberately left out of the MVP. Each is a good project to learn from:
 
 - **Moderation.** Anyone with an account can share files. Add a "report" button and an admin role before opening it to the whole college. Also think about the copyright of what is uploaded (papers are usually fine; published textbooks are not).
-- **Email verification and password reset.** Right now anyone can register with any email. You could limit sign-ups to your college email domain once you verify emails.
+- **Email verification.** Registration still works without verifying the address; verification could later protect college-only sign-ups.
 - **Sessions.** The login token is kept in `localStorage` and lasts 30 days. Fine for an MVP; move to httpOnly cookies later.
 - **Search.** `ILIKE` search is simple and fast enough for thousands of files. Postgres full-text search is the upgrade.
 - **Timetable.** Let students share a section's timetable so a class can be copied instead of typed in by everyone.

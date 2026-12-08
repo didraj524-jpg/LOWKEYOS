@@ -21,6 +21,8 @@
   --selected-text: #fff;
   --danger-bg: #FDE8DC;
   --danger-text: #7C2D12;
+  --success-bg: #E7F5EA;
+  --success-text: #176B35;
   --late-text: #9A3412;
   --disabled-bg: #9A9AD0;
   --done-text: #6B6B78;
@@ -53,6 +55,8 @@
   --selected-text: #F7F6FF;
   --danger-bg: #472E2C;
   --danger-text: #FFC2B7;
+  --success-bg: #203B2B;
+  --success-text: #B6F2C5;
   --late-text: #FFB69D;
   --disabled-bg: #5A5884;
   --done-text: #9299A8;
@@ -112,6 +116,7 @@ textarea.in { padding: 12px; line-height: 1.55; resize: vertical; }
 .tag.late { background: var(--danger-bg); color: var(--late-text); }
 .tag.soon { background: var(--accent-soft); color: var(--accent-text); }
 .error { background: var(--danger-bg); color: var(--danger-text); border-radius: 10px; padding: 10px 14px; margin: 0; }
+.success { background: var(--success-bg); color: var(--success-text); border-radius: 10px; padding: 10px 14px; margin: 0; }
 .empty { color: var(--muted); padding: 18px 0 6px; }
 
 /* ---------- Lists ---------- */
