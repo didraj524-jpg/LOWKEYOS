@@ -108,7 +108,7 @@ export async function sendUpload(res, key, downloadName) {
   }
   if (config.uploadStorage !== 'b2') return false;
 
-  await authorizeB2();
+  const auth = await authorizeB2();
   const filePath = `${auth.downloadUrl}/file/${encodeURIComponent(storage.bucket)}/${encodeURIComponent(key)}`;
   const response = await fetch(filePath, { headers: { Authorization: auth.authorizationToken } });
   if (!response.ok) throw new Error(`Backblaze download failed (${response.status}).`);
