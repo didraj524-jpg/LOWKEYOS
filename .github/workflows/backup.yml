@@ -1,0 +1,44 @@
+name: LOWKEYOS backup
+
+on:
+  schedule:
+    - cron: '30 21 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: lowkeyos-backup
+  cancel-in-progress: false
+
+jobs:
+  backup:
+    if: ${{ vars.BACKUP_ENABLED == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - name: Check out backup code
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Install PostgreSQL client
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes postgresql-client
+
+      - name: Back up Neon and B2 to Google Drive
+        env:
+          DATABASE_URL: ${{ secrets.BACKUP_DATABASE_URL }}
+          B2_APPLICATION_KEY_ID: ${{ secrets.BACKUP_B2_KEY_ID }}
+          B2_APPLICATION_KEY: ${{ secrets.BACKUP_B2_APPLICATION_KEY }}
+          B2_BUCKET_ID: 1d0f5f7c7279534ea2270a1c
+          GOOGLE_OAUTH_CLIENT_ID: ${{ secrets.BACKUP_GOOGLE_CLIENT_ID }}
+          GOOGLE_OAUTH_CLIENT_SECRET: ${{ secrets.BACKUP_GOOGLE_CLIENT_SECRET }}
+          GOOGLE_REFRESH_TOKEN: ${{ secrets.BACKUP_GOOGLE_REFRESH_TOKEN }}
+          BACKUP_ENCRYPTION_KEY: ${{ secrets.BACKUP_ENCRYPTION_KEY }}
+        run: node server/scripts/backup-to-google-drive.js

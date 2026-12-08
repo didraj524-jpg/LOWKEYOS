@@ -1,5 +1,7 @@
 node_modules/
 dist/
 .env
+server/.backup-oauth.env
+server/.backup-refresh-token
 server/uploads/
 .DS_Store
