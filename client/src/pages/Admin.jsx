@@ -23,11 +23,6 @@ export default function Admin() {
   const refreshSupport = async () => {
     const result = await api.get('/admin/support/threads');
     setSupportThreads(result.threads);
-    setSelectedSupportStudent((current) => (
-      current && result.threads.some((thread) => thread.student_id === current)
-        ? current
-        : result.threads[0]?.student_id ?? null
-    ));
   };
 
   useEffect(() => {
@@ -53,14 +48,17 @@ export default function Admin() {
       setSupportConversation(null);
       return;
     }
+    let active = true;
     setSupportConversation(null);
     api.get(`/admin/support/threads/${selectedSupportStudent}`)
       .then(async (conversation) => {
+        if (!active) return;
         setSupportConversation(conversation);
         window.dispatchEvent(new Event('campusos:support-read'));
         await refreshSupport();
       })
-      .catch((err) => setError(err.message));
+      .catch((err) => { if (active) setError(err.message); });
+    return () => { active = false; };
   }, [section, selectedSupportStudent]);
 
   const sendSupportReply = async (event) => {
@@ -176,7 +174,7 @@ export default function Admin() {
         <button role="tab" aria-selected={section === 'students'} className={`chip${section === 'students' ? ' on' : ''}`} onClick={() => setSection('students')}>Students</button>
         <button role="tab" aria-selected={section === 'views'} className={`chip${section === 'views' ? ' on' : ''}`} onClick={() => setSection('views')}>File activity</button>
         <button role="tab" aria-selected={section === 'recovery'} className={`chip${section === 'recovery' ? ' on' : ''}`} onClick={() => setSection('recovery')}>Account recovery{recoveryRequests?.filter((item) => item.status === 'pending').length ? ` (${recoveryRequests.filter((item) => item.status === 'pending').length})` : ''}</button>
-        <button role="tab" aria-selected={section === 'support'} className={`chip${section === 'support' ? ' on' : ''}`} onClick={() => setSection('support')}>Support messages{unreadSupportCount ? ` (${unreadSupportCount} new)` : ''}</button>
+        <button role="tab" aria-selected={section === 'support'} className={`chip${section === 'support' ? ' on' : ''}`} onClick={() => { setSelectedSupportStudent(null); setSupportConversation(null); setSection('support'); }}>Support messages{unreadSupportCount ? ` (${unreadSupportCount} new)` : ''}</button>
       </div>
 
       {error && <div className="notice error">{error}</div>}
@@ -326,8 +324,8 @@ export default function Admin() {
           {!supportThreads && !error && <p className="muted">Loading support messages…</p>}
           {supportThreads?.length === 0 && <p className="empty">No student messages yet.</p>}
           {!!supportThreads?.length && (
-            <div className="support-admin-grid" style={{ marginTop: 18 }}>
-              <div className="support-thread-list" aria-label="Student conversations">
+            <div className={`support-admin-grid${selectedSupportStudent ? ' has-selection' : ''}`} style={{ marginTop: 18 }}>
+              <div className={`support-thread-list${selectedSupportStudent ? ' has-selection' : ''}`} aria-label="Student conversations">
                 {supportThreads.map((thread) => (
                   <button key={thread.student_id} type="button" className="support-thread-select"
                     aria-pressed={selectedSupportStudent === thread.student_id}
@@ -347,7 +345,9 @@ export default function Admin() {
                 ))}
               </div>
 
-              <div>
+              <div className="support-thread-content">
+                {selectedSupportStudent && <button className="ghost support-back-button" type="button"
+                  onClick={() => { setSelectedSupportStudent(null); setSupportConversation(null); }}>← All student messages</button>}
                 {!selectedSupportStudent && <p className="muted">Select a student conversation to read and reply.</p>}
                 {selectedSupportStudent && !supportConversation && !error && <p className="muted">Loading conversation…</p>}
                 {supportConversation && (

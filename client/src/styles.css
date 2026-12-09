@@ -455,6 +455,7 @@ body, .sidebar, .main, .card, .dropzone, .library-tools, .subject-folder, .auth-
 }
 @media (prefers-reduced-motion: reduce) { .poll-result-bar { transition: none; } }
 @media (max-width: 760px) { .support-admin-grid { grid-template-columns: 1fr; } .support-thread-list { max-height: 32vh; } }
+.support-back-button { display: none; }
 
 @media (max-width: 760px) {
   .campus-board .page-header, .campus-polls .page-header { flex-direction: column; }
@@ -462,4 +463,7 @@ body, .sidebar, .main, .card, .dropzone, .library-tools, .subject-folder, .auth-
   .campus-polls .poll-card-actions { width: 100%; justify-content: flex-start; flex-wrap: wrap; }
   .campus-polls .poll-create-bottom { align-items: stretch; flex-direction: column; }
   .campus-polls .poll-create-bottom > .btn { width: 100%; }
+  .support-admin-grid.has-selection .support-thread-list { display: none; }
+  .support-thread-list.has-selection { max-height: none; }
+  .support-back-button { display: inline-flex; margin-bottom: 12px; }
 }
