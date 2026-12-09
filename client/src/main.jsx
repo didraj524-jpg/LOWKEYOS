@@ -5,6 +5,15 @@ import App from './App.jsx';
 import { AuthProvider } from './auth.jsx';
 import './styles.css';
 
+// Capture the native install event before React mounts, since browsers may
+// dispatch it early in page startup. The button can then use it on a tap.
+window.campusOsInstallPrompt = null;
+window.addEventListener('beforeinstallprompt', (event) => {
+  event.preventDefault();
+  window.campusOsInstallPrompt = event;
+  window.dispatchEvent(new Event('campusos:install-prompt-ready'));
+});
+
 const savedTheme = localStorage.getItem('lowkeyos_theme') || 'light';
 document.documentElement.dataset.theme = savedTheme;
 

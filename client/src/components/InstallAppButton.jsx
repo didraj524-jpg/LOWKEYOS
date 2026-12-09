@@ -12,26 +12,23 @@ function isAppleMobile() {
 }
 
 export default function InstallAppButton({ location = 'menu' }) {
-  const [installPrompt, setInstallPrompt] = useState(null);
+  const [installPrompt, setInstallPrompt] = useState(() => window.campusOsInstallPrompt || null);
   const [showHelp, setShowHelp] = useState(false);
   const [installed, setInstalled] = useState(isStandalone);
   const appleMobile = isAppleMobile();
 
   useEffect(() => {
-    const handleInstallPrompt = (event) => {
-      event.preventDefault();
-      setInstallPrompt(event);
-    };
+    const handleInstallPrompt = () => setInstallPrompt(window.campusOsInstallPrompt || null);
     const handleInstalled = () => {
       setInstalled(true);
       setInstallPrompt(null);
       setShowHelp(false);
     };
 
-    window.addEventListener('beforeinstallprompt', handleInstallPrompt);
+    window.addEventListener('campusos:install-prompt-ready', handleInstallPrompt);
     window.addEventListener('appinstalled', handleInstalled);
     return () => {
-      window.removeEventListener('beforeinstallprompt', handleInstallPrompt);
+      window.removeEventListener('campusos:install-prompt-ready', handleInstallPrompt);
       window.removeEventListener('appinstalled', handleInstalled);
     };
   }, []);
@@ -40,7 +37,7 @@ export default function InstallAppButton({ location = 'menu' }) {
 
   const install = async () => {
     if (!installPrompt) {
-      setShowHelp((current) => !current);
+      setShowHelp(true);
       return;
     }
     await installPrompt.prompt();
@@ -73,8 +70,8 @@ export default function InstallAppButton({ location = 'menu' }) {
             </>
           ) : (
             <>
-              <strong>Install CampusOS on your phone</strong>
-              <span>In Chrome, open ⋮ and choose “Install app” or “Add to Home screen”.</span>
+              <strong>Install prompt isn’t available yet</strong>
+              <span>Your browser hasn’t offered one-tap installation for this page.</span>
             </>
           )}
         </div>
