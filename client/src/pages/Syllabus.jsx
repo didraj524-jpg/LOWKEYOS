@@ -5,6 +5,7 @@ import { usePageActivation } from '../components/usePageActivation.js';
 
 const formatBytes = (bytes) => `${Math.max(1, Math.ceil(Number(bytes || 0) / 1024))} KB`;
 const dateLabel = (value) => new Date(value).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+const CUSTOM_SUBJECT = '__custom_subject__';
 
 export default function Syllabus() {
   const { user } = useAuth();
@@ -13,6 +14,7 @@ export default function Syllabus() {
   const [filterSubject, setFilterSubject] = useState('');
   const [filterExam, setFilterExam] = useState('');
   const [subject, setSubject] = useState('');
+  const [subjectChoice, setSubjectChoice] = useState('');
   const [examType, setExamType] = useState('midterm');
   const [format, setFormat] = useState('text');
   const [contentText, setContentText] = useState('');
@@ -45,6 +47,7 @@ export default function Syllabus() {
   const resetForm = () => {
     setEditingId(null);
     setSubject('');
+    setSubjectChoice('');
     setExamType('midterm');
     setFormat('text');
     setContentText('');
@@ -56,6 +59,7 @@ export default function Syllabus() {
   const editEntry = (entry) => {
     setEditingId(entry.id);
     setSubject(entry.subject);
+    setSubjectChoice(subjects.includes(entry.subject) ? entry.subject : CUSTOM_SUBJECT);
     setExamType(entry.exam_type);
     setFormat(entry.has_image ? 'image' : 'text');
     setContentText(entry.content_text || '');
@@ -166,11 +170,21 @@ export default function Syllabus() {
           </div>
           <div className="syllabus-editor-fields">
             <label className="field">Subject
-              <input className="in" list="syllabus-subject-options" value={subject} maxLength={100} required
-                onChange={(event) => setSubject(event.target.value)} placeholder="Select or enter a subject" />
-              <datalist id="syllabus-subject-options">
-                {subjects.map((name) => <option key={name} value={name} />)}
-              </datalist>
+              <select className="in" value={subjectChoice} required
+                onChange={(event) => {
+                  const choice = event.target.value;
+                  setSubjectChoice(choice);
+                  if (choice !== CUSTOM_SUBJECT) setSubject(choice);
+                  else setSubject('');
+                }}>
+                <option value="" disabled>Select a subject</option>
+                {subjects.map((name) => <option key={name} value={name}>{name}</option>)}
+                <option value={CUSTOM_SUBJECT}>Write a different subject…</option>
+              </select>
+              {subjectChoice === CUSTOM_SUBJECT && (
+                <input className="in" value={subject} maxLength={100} required
+                  onChange={(event) => setSubject(event.target.value)} placeholder="Type the subject name" />
+              )}
             </label>
             <label className="field">Exam period
               <select className="in" value={examType} onChange={(event) => setExamType(event.target.value)}>
