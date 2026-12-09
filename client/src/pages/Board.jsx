@@ -4,6 +4,7 @@ import { api } from '../api.js';
 import { useAuth } from '../auth.jsx';
 import { markActivityRead } from '../notifications.js';
 import FilePreviewModal from '../components/FilePreviewModal.jsx';
+import { usePageActivation } from '../components/usePageActivation.js';
 
 const CATEGORIES = [
   ['thought', 'Thought'],
@@ -61,6 +62,7 @@ export default function Board() {
     markActivityRead('board');
     refresh().catch((err) => setError(err.message));
   }, []);
+  usePageActivation('/board', () => refresh().catch((err) => setError(err.message)));
 
   const submitPost = async (event) => {
     event.preventDefault();

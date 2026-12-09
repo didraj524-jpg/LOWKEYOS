@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { api } from '../api.js';
 import { useAuth } from '../auth.jsx';
 import { dueLabel, timeRange, todayIndex } from '../format.js';
+import { usePageActivation } from '../components/usePageActivation.js';
 
 const dashboardCache = new Map();
 
@@ -15,19 +16,18 @@ export default function Dashboard() {
   const guideKey = `campusos_quick_guide_${user.id}`;
   const [showGuide, setShowGuide] = useState(() => localStorage.getItem(guideKey) !== 'dismissed');
 
-  useEffect(() => {
-    let active = true;
+  const refresh = () => {
     api.get(`/dashboard?day=${day}`)
       .then((freshData) => {
         dashboardCache.set(cacheKey, freshData);
-        if (active) {
-          setData(freshData);
-          setError('');
-        }
+        setData(freshData);
+        setError('');
       })
-      .catch((e) => { if (active) setError(e.message); });
-    return () => { active = false; };
-  }, [cacheKey, day]);
+      .catch((e) => setError(e.message));
+  };
+
+  useEffect(() => { refresh(); }, [cacheKey, day]);
+  usePageActivation('/', refresh);
 
   const hour = new Date().getHours();
   const greeting = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';

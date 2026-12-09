@@ -4,6 +4,7 @@ import { useAuth } from '../auth.jsx';
 import Icon from '../components/Icon.jsx';
 import { dueLabel } from '../format.js';
 import { markActivityRead } from '../notifications.js';
+import { usePageActivation } from '../components/usePageActivation.js';
 
 const FILTERS = [['open', 'Open'], ['done', 'Done'], ['all', 'All']];
 const EMPTY_FORM = { title: '', subject: '', due_date: '' };
@@ -26,6 +27,7 @@ export default function Deadlines() {
     load();
     loadOfficial();
   }, []);
+  usePageActivation('/deadlines', () => { load(); loadOfficial(); });
 
   const update = (field) => (e) => setForm({ ...form, [field]: e.target.value });
   const updateOfficial = (field) => (e) => setOfficialForm({ ...officialForm, [field]: e.target.value });

@@ -3,6 +3,7 @@ import { api } from '../api.js';
 import { useAuth } from '../auth.jsx';
 import { markActivityRead } from '../notifications.js';
 import { getOfflineTimetable, saveOfflineTimetable } from '../offline.js';
+import { usePageActivation } from '../components/usePageActivation.js';
 import Icon from '../components/Icon.jsx';
 import { DAYS, DAY_NAMES, timeRange, todayIndex } from '../format.js';
 
@@ -87,6 +88,7 @@ export default function Timetable() {
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [copying, setCopying] = useState(false);
+  const [reload, setReload] = useState(0);
 
   useEffect(() => {
     if (!user?.id) return undefined;
@@ -128,7 +130,8 @@ export default function Timetable() {
       });
 
     return () => { active = false; };
-  }, [user?.id, offlineMode]);
+  }, [user?.id, offlineMode, reload]);
+  usePageActivation('/timetable', () => setReload((current) => current + 1));
 
   const sortSlots = (list) => [...list].sort((a, b) => a.day - b.day || a.start_time.localeCompare(b.start_time));
 

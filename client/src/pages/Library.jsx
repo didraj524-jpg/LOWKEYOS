@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { api } from '../api.js';
 import Icon from '../components/Icon.jsx';
 import FilePreviewModal from '../components/FilePreviewModal.jsx';
+import { usePageActivation } from '../components/usePageActivation.js';
 import { fileSize } from '../format.js';
 import { markActivityRead } from '../notifications.js';
 
@@ -93,6 +94,7 @@ export default function Library() {
   const [previewingId, setPreviewingId] = useState(null);
 
   useEffect(() => { markActivityRead('files'); }, []);
+  usePageActivation('/library', () => setReload((current) => current + 1));
 
   useEffect(() => {
     api.get('/resources/folders').then((data) => {

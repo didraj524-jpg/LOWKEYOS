@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { api } from '../api.js';
+import { usePageActivation } from '../components/usePageActivation.js';
 
 const MAX_MESSAGE_LENGTH = 4000;
 
@@ -18,6 +19,7 @@ export default function Support() {
   useEffect(() => {
     refresh().catch((err) => setError(err.message));
   }, []);
+  usePageActivation('/support', () => refresh().catch((err) => setError(err.message)));
 
   const send = async (event) => {
     event.preventDefault();

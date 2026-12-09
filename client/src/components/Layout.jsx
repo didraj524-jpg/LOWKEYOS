@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react';
-import { NavLink, Outlet, useNavigate } from 'react-router-dom';
+import { NavLink, useNavigate } from 'react-router-dom';
 import { useAuth } from '../auth.jsx';
 import { api } from '../api.js';
 import Icon from './Icon.jsx';
 import CampusLogo from './CampusLogo.jsx';
 import AccountMenu, { ThemeToggleButton } from './AccountMenu.jsx';
 import InstallAppButton from './InstallAppButton.jsx';
+import KeepAliveOutlet from './KeepAliveOutlet.jsx';
 
 const NAV = [
   { to: '/', label: 'Dashboard', icon: 'dashboard', end: true },
@@ -126,7 +127,7 @@ export default function Layout() {
           <ThemeToggleButton theme={theme} onToggle={toggleTheme} />
           <AccountMenu user={user} onSignOut={signOut} />
         </div>
-        <Outlet />
+        <KeepAliveOutlet />
       </main>
     </div>
   );

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { api } from '../api.js';
 import { markActivityRead } from '../notifications.js';
+import { usePageActivation } from '../components/usePageActivation.js';
 
 export default function Admin() {
   const [section, setSection] = useState('students');
@@ -42,6 +43,18 @@ export default function Admin() {
     if (section === 'recovery') refreshRecoveryRequests().catch((err) => setError(err.message));
     else setRecoveryCode(null);
   }, [section]);
+
+  usePageActivation('/admin', () => {
+    refreshRoster().catch((err) => setError(err.message));
+    if (section === 'views') refreshViews().catch((err) => setError(err.message));
+    if (section === 'support') refreshSupport().catch((err) => setError(err.message));
+    if (section === 'recovery') refreshRecoveryRequests().catch((err) => setError(err.message));
+    if (section === 'support' && selectedSupportStudent) {
+      api.get(`/admin/support/threads/${selectedSupportStudent}`)
+        .then(setSupportConversation)
+        .catch((err) => setError(err.message));
+    }
+  });
 
   useEffect(() => {
     if (section !== 'support' || !selectedSupportStudent) {
