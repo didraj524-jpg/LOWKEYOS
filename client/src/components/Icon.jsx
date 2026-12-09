@@ -16,6 +16,7 @@ const PATHS = {
   chevronUp: 'M6 14l6-6 6 6',
   chevronDown: 'M6 10l6 6 6-6',
   chevronRight: 'M9 6l6 6-6 6',
+  refresh: 'M20 11a8.1 8.1 0 00-14.9-4L4 9m0 0V5m0 4h4m-4 4a8.1 8.1 0 0014.9 4L20 15m0 0v4m0-4h-4',
 };
 
 export default function Icon({ name, size = 20 }) {

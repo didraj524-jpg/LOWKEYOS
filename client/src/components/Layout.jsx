@@ -110,6 +110,10 @@ export default function Layout() {
         <div className="mobile-topbar">
           <div className="brand"><CampusLogo className="brand-lockup" dark={theme === 'dark'} /></div>
           <div className="topbar-actions">
+            <button className="app-refresh-button mobile-refresh-button" type="button" aria-label="Refresh CampusOS" title="Refresh CampusOS"
+              onClick={() => window.location.reload()}>
+              <Icon name="refresh" size={19} />
+            </button>
             {!offlineMode && <InstallAppButton location="topbar" />}
             <ThemeToggleButton theme={theme} onToggle={toggleTheme} />
             <AccountMenu user={user} onSignOut={signOut} />
@@ -133,6 +137,11 @@ export default function Layout() {
       </aside>
       <main className="main">
         <div className="desktop-app-toolbar">
+          <button className="ghost app-refresh-button" type="button" title="Reload CampusOS"
+            onClick={() => window.location.reload()}>
+            <Icon name="refresh" size={18} />
+            <span>Refresh</span>
+          </button>
           <ThemeToggleButton theme={theme} onToggle={toggleTheme} />
           <AccountMenu user={user} onSignOut={signOut} />
         </div>
