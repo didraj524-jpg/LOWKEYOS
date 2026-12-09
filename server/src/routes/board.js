@@ -255,6 +255,26 @@ router.put('/posts/:id/like', writeLimiter, asyncHandler(async (req, res) => {
   res.json({ likeCount: likes.like_count, likedByMe: likes.liked_by_me });
 }));
 
+router.get('/posts/:id/likes', asyncHandler(async (req, res) => {
+  const postId = parseId(req.params.id);
+  const [post] = await query(
+    `SELECT id FROM campus_posts
+      WHERE id = $1 AND (status <> 'hidden' OR $2::boolean OR user_id = $3)`,
+    [postId, isAdmin(req), req.userId],
+  );
+  if (!post) throw notFound('Post not found');
+
+  const likers = await query(
+    `SELECT u.name
+       FROM campus_post_likes pl
+       JOIN users u ON u.id = pl.user_id
+      WHERE pl.post_id = $1
+      ORDER BY pl.created_at ASC, lower(u.name) ASC`,
+    [postId],
+  );
+  res.json({ likers });
+}));
+
 router.delete('/posts/:id/like', writeLimiter, asyncHandler(async (req, res) => {
   const postId = parseId(req.params.id);
   const [post] = await query('SELECT status FROM campus_posts WHERE id = $1', [postId]);

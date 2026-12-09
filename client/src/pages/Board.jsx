@@ -42,6 +42,7 @@ export default function Board() {
   const [body, setBody] = useState('');
   const [file, setFile] = useState(null);
   const [commentDrafts, setCommentDrafts] = useState({});
+  const [postLikers, setPostLikers] = useState({});
   const [pendingLikes, setPendingLikes] = useState({});
   const pendingLikeKeys = useRef(new Set());
   const [error, setError] = useState('');
@@ -157,6 +158,33 @@ export default function Board() {
         delete next[key];
         return next;
       });
+    }
+  };
+
+  const togglePostLikers = async (post) => {
+    const key = String(post.id);
+    const current = postLikers[key];
+    if (current?.likers) {
+      setPostLikers((entries) => {
+        const next = { ...entries };
+        delete next[key];
+        return next;
+      });
+      return;
+    }
+    if (current?.loading) return;
+
+    setPostLikers((entries) => ({ ...entries, [key]: { loading: true } }));
+    try {
+      const result = await api.get(`/board/posts/${post.id}/likes`);
+      setPostLikers((entries) => ({ ...entries, [key]: { likers: result.likers } }));
+    } catch (err) {
+      setPostLikers((entries) => {
+        const next = { ...entries };
+        delete next[key];
+        return next;
+      });
+      setError(err.message);
     }
   };
 
@@ -301,12 +329,29 @@ export default function Board() {
                   <HeartIcon liked={post.liked_by_me} /><span>{post.like_count}</span>
                 </button>
               )}
+              {Number(post.like_count) > 0 && (
+                <button className="ghost board-likers-toggle" type="button"
+                  disabled={postLikers[String(post.id)]?.loading}
+                  aria-expanded={Boolean(postLikers[String(post.id)]?.likers)}
+                  aria-controls={`post-likers-${post.id}`}
+                  onClick={() => togglePostLikers(post)}>
+                  {postLikers[String(post.id)]?.loading
+                    ? 'Loading names…'
+                    : postLikers[String(post.id)]?.likers ? 'Hide names' : `Who liked this (${post.like_count})`}
+                </button>
+              )}
               {(post.is_mine || user?.isAdmin) && (
                 <button className="ghost danger" type="button" disabled={busy} onClick={() => deletePost(post)}>
                   Delete post
                 </button>
               )}
             </div>
+            {postLikers[String(post.id)]?.likers && (
+              <div className="board-liker-list" id={`post-likers-${post.id}`} role="status">
+                <span className="muted small">Liked by</span>
+                <span>{postLikers[String(post.id)].likers.map((liker) => liker.name).join(', ') || 'No likes yet.'}</span>
+              </div>
+            )}
             {user?.isAdmin && (
               <label className="field board-moderation">Admin status
                 <select className="in" value={post.status} disabled={busy} onChange={(event) => updateStatus(post.id, event.target.value)}>

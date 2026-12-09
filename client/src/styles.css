@@ -299,6 +299,8 @@ body, .sidebar, .main, .card, .dropzone, .library-tools, .subject-folder, .auth-
 .board-post { display: flex; flex-direction: column; gap: 14px; }
 .board-post-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
 .board-post-actions .ghost { min-height: 36px; }
+.board-likers-toggle { font-size: 13px; }
+.board-liker-list { display: flex; flex-wrap: wrap; gap: 6px 10px; margin-top: 8px; padding: 10px 12px; border-radius: 10px; background: var(--surface-soft); color: var(--text); font-size: 14px; line-height: 1.45; overflow-wrap: anywhere; }
 .board-like { display: inline-flex; align-items: center; justify-content: center; gap: 5px; min-width: 40px; min-height: 40px; padding: 4px 7px; border: 0; border-radius: 8px; background: transparent; color: var(--secondary); font-size: 14px; font-weight: 600; transition: color 140ms ease, transform 140ms ease; }
 .board-like:hover .heart-icon { transform: scale(1.08); }
 .board-like:active .heart-icon { transform: scale(.78); }
