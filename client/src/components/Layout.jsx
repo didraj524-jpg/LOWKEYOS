@@ -17,8 +17,6 @@ const NAV = [
   { to: '/support', label: 'Message admin', icon: 'message', studentOnly: true },
   { to: '/admin', label: 'Students', icon: 'dashboard', adminOnly: true, activityType: 'students' },
 ];
-const MOBILE_TABS = ['/', '/timetable', '/deadlines', '/board', '/polls'];
-
 export default function Layout() {
   const { user, logout, offlineMode } = useAuth();
   const navigate = useNavigate();
@@ -84,9 +82,11 @@ export default function Layout() {
     && (!item.adminOnly || user?.isAdmin) && (!item.studentOnly || !user?.isAdmin));
   const renderNavLink = (item, mobile = false) => (
     <NavLink key={`${mobile ? 'mobile' : 'desktop'}-${item.to}`} to={item.to} end={item.end}
-      className={`nav${mobile ? ' mobile-tab' : ''}`} onClick={() => setMobileMoreOpen(false)}>
+      className={`nav${mobile ? ' mobile-tab' : ''}`}
+      aria-label={mobile && item.to === '/library' ? 'Notes and PYQs' : undefined}
+      onClick={() => setMobileMoreOpen(false)}>
       <Icon name={item.icon} />
-      <span>{item.label}</span>
+      <span>{mobile ? ({ '/': 'Home', '/board': 'Board', '/library': 'PYQs', '/support': 'Support' }[item.to] || item.label) : item.label}</span>
       {item.activityType && Number(activityCounts[item.activityType]) > 0 && (
         <span className="notification-badge" aria-label={`${activityCounts[item.activityType]} new ${item.label.toLowerCase()} updates`}>
           {activityCounts[item.activityType] > 99 ? '99+' : activityCounts[item.activityType]}
@@ -107,7 +107,7 @@ export default function Layout() {
           <div className="brand"><CampusLogo className="brand-lockup" dark={theme === 'dark'} /></div>
           {!offlineMode && <button className="mobile-more-toggle" type="button" aria-expanded={mobileMoreOpen}
             aria-controls="mobile-more-panel" onClick={() => setMobileMoreOpen((open) => !open)}>
-            <Icon name="more" size={22} /><span>More</span>
+            <Icon name="more" size={22} /><span>Menu</span>
           </button>}
         </div>
         <nav className="desktop-nav" aria-label="Main">
@@ -127,8 +127,7 @@ export default function Layout() {
         </div>
         {mobileMoreOpen && (
           <div className="mobile-more-panel" id="mobile-more-panel" aria-label="More pages and settings">
-            <p className="mobile-menu-heading">More from CampusOS</p>
-            {visibleNav.filter((item) => !MOBILE_TABS.includes(item.to)).map((item) => renderNavLink(item))}
+            <p className="mobile-menu-heading">Install and account</p>
             <InstallAppButton />
             <button className="ghost theme-toggle" onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')} aria-pressed={theme === 'dark'}>
               <span aria-hidden="true">{theme === 'dark' ? '☀️' : '🌙'}</span>
@@ -143,11 +142,7 @@ export default function Layout() {
         )}
         {!offlineMode && (
           <nav className="mobile-tab-bar" aria-label="Main navigation">
-            {visibleNav.filter((item) => MOBILE_TABS.includes(item.to)).map((item) => renderNavLink(item, true))}
-            <button className={`nav mobile-tab${mobileMoreOpen ? ' active' : ''}`} type="button"
-              aria-expanded={mobileMoreOpen} aria-controls="mobile-more-panel" onClick={() => setMobileMoreOpen((open) => !open)}>
-              <Icon name="more" /><span>More</span>
-            </button>
+            {visibleNav.map((item) => renderNavLink(item, true))}
           </nav>
         )}
       </aside>
