@@ -12,6 +12,8 @@ const PATHS = {
   message: 'M20 11.5a7.5 7.5 0 01-7.5 7.5H7l-4 2v-5.5a7.5 7.5 0 117 3.5',
   more: 'M5 12h.01M12 12h.01M19 12h.01',
   user: 'M20 21a8 8 0 00-16 0M12 13a5 5 0 100-10 5 5 0 000 10z',
+  chevronUp: 'M6 14l6-6 6 6',
+  chevronDown: 'M6 10l6 6 6-6',
 };
 
 export default function Icon({ name, size = 20 }) {

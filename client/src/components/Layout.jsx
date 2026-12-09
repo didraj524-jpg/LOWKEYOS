@@ -26,6 +26,7 @@ export default function Layout() {
   const [theme, setTheme] = useState(() => document.documentElement.dataset.theme || 'light');
   const [supportUnreadCount, setSupportUnreadCount] = useState(0);
   const [activityCounts, setActivityCounts] = useState({});
+  const [mobileMenuExpanded, setMobileMenuExpanded] = useState(false);
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
@@ -86,6 +87,7 @@ export default function Layout() {
   const renderNavLink = (item, mobile = false) => (
     <NavLink key={`${mobile ? 'mobile' : 'desktop'}-${item.to}`} to={item.to} end={item.end}
       className={`nav${mobile ? ' mobile-tab' : ''}`}
+      onClick={mobile ? () => setMobileMenuExpanded(false) : undefined}
       aria-label={mobile && item.to === '/library' ? 'Notes and PYQs' : undefined}>
       <Icon name={item.icon} />
       <span>{mobile ? ({ '/': 'Home', '/board': 'Board', '/library': 'PYQs', '/support': 'Support' }[item.to] || item.label) : item.label}</span>
@@ -103,7 +105,7 @@ export default function Layout() {
   );
 
   return (
-    <div className="shell">
+    <div className={`shell${mobileMenuExpanded ? ' mobile-menu-expanded' : ''}`}>
       <aside className="sidebar">
         <div className="mobile-topbar">
           <div className="brand"><CampusLogo className="brand-lockup" dark={theme === 'dark'} /></div>
@@ -117,9 +119,17 @@ export default function Layout() {
           {visibleNav.map((item) => renderNavLink(item))}
         </nav>
         <div className="sidebar-spacer" />
-        <nav className="mobile-tab-bar" aria-label="Main navigation">
-          {visibleNav.map((item) => renderNavLink(item, true))}
-        </nav>
+        <div className={`mobile-navigation${mobileMenuExpanded ? ' expanded' : ''}`}>
+          <button className="mobile-navigation-toggle" type="button"
+            aria-label={mobileMenuExpanded ? 'Hide navigation options' : 'Show all navigation options'}
+            aria-expanded={mobileMenuExpanded} aria-controls="mobile-navigation-options"
+            onClick={() => setMobileMenuExpanded((expanded) => !expanded)}>
+            <Icon name={mobileMenuExpanded ? 'chevronDown' : 'chevronUp'} size={18} />
+          </button>
+          <nav id="mobile-navigation-options" className="mobile-tab-bar" aria-label="Main navigation">
+            {(mobileMenuExpanded ? visibleNav : visibleNav.slice(0, 4)).map((item) => renderNavLink(item, true))}
+          </nav>
+        </div>
       </aside>
       <main className="main">
         <div className="desktop-app-toolbar">
