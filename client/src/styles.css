@@ -566,6 +566,9 @@ body, .sidebar, .main, .card, .dropzone, .library-tools, .subject-folder, .auth-
 .syllabus-editor { display: flex; flex-direction: column; gap: 14px; scroll-margin-top: 16px; }
 .syllabus-editor h2 { font-size: 20px; }
 .syllabus-editor p { margin: 4px 0 0; }
+.syllabus-subject-picker { padding: 14px; border: 1px solid var(--accent); border-radius: 12px; background: var(--surface-soft); }
+.syllabus-subject-picker .field { display: flex; flex-direction: column; gap: 8px; }
+.syllabus-subject-title { color: var(--text); font-size: 18px; font-weight: 750; }
 .syllabus-editor-fields, .syllabus-filters { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; align-items: end; }
 .syllabus-editor-fields .field { flex: none; }
 .syllabus-editor textarea.in { min-height: 170px; }

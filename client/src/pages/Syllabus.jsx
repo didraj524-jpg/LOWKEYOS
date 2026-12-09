@@ -168,8 +168,10 @@ export default function Syllabus() {
             <h2>{editingId ? 'Edit syllabus' : 'Publish a syllabus'}</h2>
             <p className="muted small">Publish one text or image syllabus for each subject and exam period.</p>
           </div>
-          <div className="syllabus-editor-fields">
-            <label className="field">Subject
+          <div className="syllabus-subject-picker">
+            <label className="field">
+              <span className="syllabus-subject-title">Choose the subject name</span>
+              <span className="muted small">Select a subject from the list, or choose “Write a different subject…” to type your own.</span>
               <select className="in" value={subjectChoice} required
                 onChange={(event) => {
                   const choice = event.target.value;
@@ -186,6 +188,8 @@ export default function Syllabus() {
                   onChange={(event) => setSubject(event.target.value)} placeholder="Type the subject name" />
               )}
             </label>
+          </div>
+          <div className="syllabus-editor-fields">
             <label className="field">Exam period
               <select className="in" value={examType} onChange={(event) => setExamType(event.target.value)}>
                 <option value="midterm">Midterm</option>
