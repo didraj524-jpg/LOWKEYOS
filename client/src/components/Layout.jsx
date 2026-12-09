@@ -4,6 +4,7 @@ import { useAuth } from '../auth.jsx';
 import { api } from '../api.js';
 import Icon from './Icon.jsx';
 import CampusLogo from './CampusLogo.jsx';
+import InstallAppButton from './InstallAppButton.jsx';
 
 const NAV = [
   { to: '/', label: 'Dashboard', icon: 'dashboard', end: true },
@@ -81,6 +82,7 @@ export default function Layout() {
     <div className="shell">
       <aside className="sidebar">
         <div className="brand"><CampusLogo className="brand-lockup" dark={theme === 'dark'} /></div>
+        <InstallAppButton />
         <nav aria-label="Main" style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
           {NAV.filter((item) => (!offlineMode || item.to === '/timetable') && (!item.adminOnly || user?.isAdmin) && (!item.studentOnly || !user?.isAdmin)).map((item) => (
             <NavLink key={item.to} to={item.to} end={item.end} className="nav">

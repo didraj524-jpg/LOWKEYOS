@@ -1,0 +1,84 @@
+import { useEffect, useState } from 'react';
+
+const INSTALLED_QUERY = '(display-mode: standalone)';
+
+function isStandalone() {
+  return window.matchMedia(INSTALLED_QUERY).matches || navigator.standalone === true;
+}
+
+function isAppleMobile() {
+  return /iPhone|iPad|iPod/i.test(navigator.userAgent)
+    || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+}
+
+export default function InstallAppButton({ location = 'menu' }) {
+  const [installPrompt, setInstallPrompt] = useState(null);
+  const [showHelp, setShowHelp] = useState(false);
+  const [installed, setInstalled] = useState(isStandalone);
+  const appleMobile = isAppleMobile();
+
+  useEffect(() => {
+    const handleInstallPrompt = (event) => {
+      event.preventDefault();
+      setInstallPrompt(event);
+    };
+    const handleInstalled = () => {
+      setInstalled(true);
+      setInstallPrompt(null);
+      setShowHelp(false);
+    };
+
+    window.addEventListener('beforeinstallprompt', handleInstallPrompt);
+    window.addEventListener('appinstalled', handleInstalled);
+    return () => {
+      window.removeEventListener('beforeinstallprompt', handleInstallPrompt);
+      window.removeEventListener('appinstalled', handleInstalled);
+    };
+  }, []);
+
+  if (installed) return null;
+
+  const install = async () => {
+    if (!installPrompt) {
+      setShowHelp((current) => !current);
+      return;
+    }
+    await installPrompt.prompt();
+    const choice = await installPrompt.userChoice;
+    if (choice?.outcome === 'accepted') setInstalled(true);
+    setInstallPrompt(null);
+  };
+
+  const helpId = `install-help-${location}`;
+  return (
+    <div className={`install-app install-app-${location}`}>
+      <button
+        className="install-app-button"
+        type="button"
+        onClick={install}
+        aria-expanded={showHelp}
+        aria-controls={helpId}
+      >
+        <svg aria-hidden="true" viewBox="0 0 24 24" focusable="false">
+          <path d="M12 3v11m0 0 4-4m-4 4-4-4M5 16v4h14v-4" />
+        </svg>
+        <span>Install CampusOS</span>
+      </button>
+      {showHelp && (
+        <div className="install-app-help" id={helpId} role="status">
+          {appleMobile ? (
+            <>
+              <strong>Add CampusOS to your Home Screen</strong>
+              <span>In Safari, tap Share, then “Add to Home Screen”.</span>
+            </>
+          ) : (
+            <>
+              <strong>Install CampusOS on your phone</strong>
+              <span>In Chrome, open ⋮ and choose “Install app” or “Add to Home screen”.</span>
+            </>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}

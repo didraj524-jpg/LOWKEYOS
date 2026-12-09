@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../auth.jsx';
 import CampusLogo from '../components/CampusLogo.jsx';
+import InstallAppButton from '../components/InstallAppButton.jsx';
 
 // One shared layout for both screens; `mode` decides which fields and text to show.
 function AuthScreen({ mode }) {
@@ -42,6 +43,7 @@ function AuthScreen({ mode }) {
       <section className="auth-panel">
         <form className="card auth-card" onSubmit={submit}>
           <h2>{isRegister ? 'Create your account' : 'Sign in'}</h2>
+          <InstallAppButton location="auth" />
           {isRegister && (
             <label className="field">Name
               <input className="in" value={form.name} onChange={update('name')} autoComplete="name" required maxLength={80} />

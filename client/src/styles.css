@@ -91,6 +91,13 @@ button { cursor: pointer; }
 .sidebar-user { border-top: 1px solid var(--border-subtle); padding: 14px 12px 4px; display: flex; flex-direction: column; gap: 10px; }
 .main { flex: 999 1 560px; min-width: 0; padding: 32px; display: flex; flex-direction: column; gap: 24px; }
 .page-head { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; }
+.install-app { display: none; }
+.install-app-button { display: inline-flex; align-items: center; justify-content: center; gap: 9px; width: 100%; min-height: 42px; padding: 0 12px; border: 1px solid var(--border-control); border-radius: 10px; background: var(--surface-soft); color: var(--accent-text); font: inherit; font-size: 14px; font-weight: 650; text-align: left; }
+.install-app-button:hover { background: var(--hover-bg); }
+.install-app-button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.install-app-button svg { width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.install-app-help { display: flex; flex-direction: column; gap: 4px; margin: 7px 2px 2px; padding: 10px 11px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); color: var(--text); font-size: 13px; line-height: 1.4; }
+.install-app-help span { color: var(--muted); }
 
 /* ---------- Controls ---------- */
 .card { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 20px; min-width: 0; }
@@ -170,6 +177,12 @@ textarea.in { padding: 12px; line-height: 1.55; resize: vertical; }
   h1 { font-size: 30px; }
   .auth-hero { padding: 32px 24px; }
   .auth-hero h1 { font-size: 36px; }
+}
+
+@media (max-width: 760px) {
+  .install-app { display: block; }
+  .install-app-menu { padding: 4px 4px 8px; }
+  .install-app-auth { margin: -4px 0 2px; }
 }
 
 /* ---------- Shared library folders ---------- */
