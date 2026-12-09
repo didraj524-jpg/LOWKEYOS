@@ -95,6 +95,7 @@ button { cursor: pointer; }
 .topbar-actions { display: none; align-items: center; gap: 8px; }
 .mobile-tab-bar { display: none; }
 .desktop-app-toolbar { display: flex; align-items: center; justify-content: flex-end; gap: 10px; min-height: 44px; }
+.offline-app-banner { padding: 11px 14px; border: 1px solid var(--border); border-radius: 12px; background: var(--accent-soft); color: var(--text); font-size: 13px; line-height: 1.45; }
 .auth-toolbar { position: absolute; z-index: 30; top: 16px; right: 20px; display: flex; align-items: center; gap: 10px; }
 .theme-top-toggle { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 42px; padding: 0 12px; border: 1px solid var(--border-control); border-radius: 11px; background: var(--surface); color: var(--text); font: inherit; font-size: 13px; font-weight: 650; white-space: nowrap; }
 .theme-top-toggle:hover { background: var(--hover-bg); }

@@ -18,13 +18,22 @@ export function AuthProvider({ children }) {
   }, []);
 
   useEffect(() => {
-    const handleOnline = () => setOfflineMode(false);
+    const handleOnline = () => {
+      setOfflineMode(false);
+      window.dispatchEvent(new CustomEvent('campusos:page-activated', { detail: { pathname: window.location.pathname } }));
+    };
     const handleOffline = () => setOfflineMode(true);
+    const handleApiOnline = () => setOfflineMode(false);
+    const handleOfflineData = () => setOfflineMode(true);
     window.addEventListener('online', handleOnline);
     window.addEventListener('offline', handleOffline);
+    window.addEventListener('campusos:api-online', handleApiOnline);
+    window.addEventListener('campusos:offline-data', handleOfflineData);
     return () => {
       window.removeEventListener('online', handleOnline);
       window.removeEventListener('offline', handleOffline);
+      window.removeEventListener('campusos:api-online', handleApiOnline);
+      window.removeEventListener('campusos:offline-data', handleOfflineData);
     };
   }, []);
 

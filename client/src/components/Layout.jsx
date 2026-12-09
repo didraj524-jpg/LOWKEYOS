@@ -80,7 +80,7 @@ export default function Layout() {
   };
   const toggleTheme = () => setTheme((current) => current === 'dark' ? 'light' : 'dark');
 
-  const visibleNav = NAV.filter((item) => (!offlineMode || item.to === '/timetable')
+  const visibleNav = NAV.filter((item) => (!offlineMode || !item.adminOnly)
     && (!item.adminOnly || user?.isAdmin) && (!item.studentOnly || !user?.isAdmin));
   const renderNavLink = (item, mobile = false) => (
     <NavLink key={`${mobile ? 'mobile' : 'desktop'}-${item.to}`} to={item.to} end={item.end}
@@ -116,17 +116,20 @@ export default function Layout() {
           {visibleNav.map((item) => renderNavLink(item))}
         </nav>
         <div className="sidebar-spacer" />
-        {!offlineMode && (
-          <nav className="mobile-tab-bar" aria-label="Main navigation">
-            {visibleNav.map((item) => renderNavLink(item, true))}
-          </nav>
-        )}
+        <nav className="mobile-tab-bar" aria-label="Main navigation">
+          {visibleNav.map((item) => renderNavLink(item, true))}
+        </nav>
       </aside>
       <main className="main">
         <div className="desktop-app-toolbar">
           <ThemeToggleButton theme={theme} onToggle={toggleTheme} />
           <AccountMenu user={user} onSignOut={signOut} />
         </div>
+        {offlineMode && (
+          <div className="offline-app-banner" role="status">
+            You’re offline. Saved information on this device may be out of date; changes need an internet connection. My notes can still be edited on this device.
+          </div>
+        )}
         <KeepAliveOutlet />
       </main>
     </div>
