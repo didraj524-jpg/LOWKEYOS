@@ -1,0 +1,271 @@
+import { useEffect, useState } from 'react';
+import { api } from '../api.js';
+import { useAuth } from '../auth.jsx';
+import { usePageActivation } from '../components/usePageActivation.js';
+
+const formatBytes = (bytes) => `${Math.max(1, Math.ceil(Number(bytes || 0) / 1024))} KB`;
+const dateLabel = (value) => new Date(value).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+
+export default function Syllabus() {
+  const { user } = useAuth();
+  const [syllabi, setSyllabi] = useState(null);
+  const [subjects, setSubjects] = useState([]);
+  const [filterSubject, setFilterSubject] = useState('');
+  const [filterExam, setFilterExam] = useState('');
+  const [subject, setSubject] = useState('');
+  const [examType, setExamType] = useState('midterm');
+  const [format, setFormat] = useState('text');
+  const [contentText, setContentText] = useState('');
+  const [image, setImage] = useState(null);
+  const [editingId, setEditingId] = useState(null);
+  const [expandedImage, setExpandedImage] = useState(null);
+  const [openingImageId, setOpeningImageId] = useState(null);
+  const [busyId, setBusyId] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [success, setSuccess] = useState('');
+
+  const refresh = async () => {
+    const [list, subjectList] = await Promise.all([api.get('/syllabi'), api.get('/syllabi/subjects')]);
+    setSyllabi(list.syllabi);
+    setSubjects(subjectList.subjects);
+    setError('');
+  };
+
+  useEffect(() => {
+    refresh().catch((err) => setError(err.message));
+  }, []);
+  usePageActivation('/syllabus', () => refresh().catch((err) => setError(err.message)));
+
+  useEffect(() => {
+    if (!expandedImage) return undefined;
+    return () => URL.revokeObjectURL(expandedImage.url);
+  }, [expandedImage]);
+
+  const resetForm = () => {
+    setEditingId(null);
+    setSubject('');
+    setExamType('midterm');
+    setFormat('text');
+    setContentText('');
+    setImage(null);
+    const input = document.getElementById('syllabus-image');
+    if (input) input.value = '';
+  };
+
+  const editEntry = (entry) => {
+    setEditingId(entry.id);
+    setSubject(entry.subject);
+    setExamType(entry.exam_type);
+    setFormat(entry.has_image ? 'image' : 'text');
+    setContentText(entry.content_text || '');
+    setImage(null);
+    setSuccess('');
+    setError('');
+    const input = document.getElementById('syllabus-image');
+    if (input) input.value = '';
+    document.getElementById('syllabus-editor')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
+
+  const saveSyllabus = async (event) => {
+    event.preventDefault();
+    if (!subject.trim() || (format === 'text' && !contentText.trim()) || (format === 'image' && !image && !editingId)) return;
+    setBusy(true);
+    setError('');
+    setSuccess('');
+    try {
+      const form = new FormData();
+      form.append('subject', subject.trim());
+      form.append('exam_type', examType);
+      form.append('format', format);
+      if (format === 'text') form.append('content_text', contentText.trim());
+      if (format === 'image' && image) form.append('file', image);
+      if (editingId) await api.uploadPut(`/syllabi/${editingId}`, form);
+      else await api.upload('/syllabi', form);
+      setSuccess(editingId ? 'Syllabus updated.' : 'Syllabus published.');
+      resetForm();
+      await refresh();
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const deleteSyllabus = async (entry) => {
+    if (!window.confirm(`Delete the ${entry.exam_type} syllabus for ${entry.subject}?`)) return;
+    setBusyId(entry.id);
+    setError('');
+    setSuccess('');
+    try {
+      await api.del(`/syllabi/${entry.id}`);
+      if (editingId === entry.id) resetForm();
+      if (expandedImage?.id === entry.id) setExpandedImage(null);
+      setSuccess('Syllabus deleted.');
+      await refresh();
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const toggleImage = async (entry) => {
+    if (expandedImage?.id === entry.id) {
+      setExpandedImage(null);
+      return;
+    }
+    setOpeningImageId(entry.id);
+    setError('');
+    try {
+      const url = await api.previewBlobUrl(`/syllabi/${entry.id}/image`);
+      setExpandedImage({ id: entry.id, url, name: entry.file_name || `${entry.subject} syllabus` });
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setOpeningImageId(null);
+    }
+  };
+
+  const downloadSyllabus = async (entry) => {
+    const subjectSlug = entry.subject.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'subject';
+    const term = entry.exam_type === 'midterm' ? 'Midterm' : 'Endterm';
+    const filename = entry.has_image
+      ? entry.file_name
+      : `${subjectSlug}-${term}-Syllabus.txt`;
+    try {
+      await api.download(`/syllabi/${entry.id}/download`, filename);
+    } catch (err) {
+      setError(err.message);
+    }
+  };
+
+  const visibleSyllabi = (syllabi || []).filter((entry) =>
+    (!filterSubject || entry.subject === filterSubject)
+      && (!filterExam || entry.exam_type === filterExam));
+
+  return (
+    <section className="page syllabus-page">
+      <header className="page-header">
+        <div>
+          <p className="eyebrow">Course planning</p>
+          <h1>Syllabus</h1>
+          <p className="muted">Find the Midterm and Endterm syllabus by subject. Read it here or download a copy.</p>
+        </div>
+        <button className="ghost" type="button" onClick={() => refresh().catch((err) => setError(err.message))}>Refresh</button>
+      </header>
+
+      {error && <div className="notice error" role="alert">{error}</div>}
+      {success && <div className="notice success" role="status">{success}</div>}
+
+      {user?.isAdmin && (
+        <form id="syllabus-editor" className="card syllabus-editor" onSubmit={saveSyllabus}>
+          <div>
+            <h2>{editingId ? 'Edit syllabus' : 'Publish a syllabus'}</h2>
+            <p className="muted small">Publish one text or image syllabus for each subject and exam period.</p>
+          </div>
+          <div className="syllabus-editor-fields">
+            <label className="field">Subject
+              <input className="in" list="syllabus-subject-options" value={subject} maxLength={100} required
+                onChange={(event) => setSubject(event.target.value)} placeholder="Select or enter a subject" />
+              <datalist id="syllabus-subject-options">
+                {subjects.map((name) => <option key={name} value={name} />)}
+              </datalist>
+            </label>
+            <label className="field">Exam period
+              <select className="in" value={examType} onChange={(event) => setExamType(event.target.value)}>
+                <option value="midterm">Midterm</option>
+                <option value="endterm">Endterm</option>
+              </select>
+            </label>
+            <label className="field">Syllabus format
+              <select className="in" value={format} onChange={(event) => { setFormat(event.target.value); setImage(null); }}>
+                <option value="text">Text</option>
+                <option value="image">Image</option>
+              </select>
+            </label>
+          </div>
+          {format === 'text' ? (
+            <label className="field">Syllabus text
+              <textarea className="in" value={contentText} rows={8} maxLength={30000} required
+                onChange={(event) => setContentText(event.target.value)} placeholder="Enter units, topics, chapters, or other syllabus details…" />
+              <span className="muted small">{contentText.length}/30,000 characters</span>
+            </label>
+          ) : (
+            <label className="field">Syllabus image
+              <input id="syllabus-image" className="in" type="file" accept="image/png,image/jpeg,image/webp"
+                onChange={(event) => setImage(event.target.files?.[0] || null)} />
+              <span className="muted small">
+                PNG, JPG or WEBP, up to 15 MB. {editingId ? 'Leave this empty to keep the current image.' : 'The image is stored privately in B2.'}
+              </span>
+              {image && <span className="tag soon">Selected · {image.name} · {formatBytes(image.size)}</span>}
+            </label>
+          )}
+          <div className="syllabus-editor-actions">
+            {editingId && <button className="ghost" type="button" disabled={busy} onClick={resetForm}>Cancel edit</button>}
+            <button className="btn" disabled={busy || !subject.trim() || (format === 'text' && !contentText.trim()) || (format === 'image' && !image && !editingId)}>
+              {busy ? 'Saving…' : editingId ? 'Save changes' : 'Publish syllabus'}
+            </button>
+          </div>
+        </form>
+      )}
+
+      <section className="syllabus-feed" aria-label="Published syllabi">
+        <div className="syllabus-filters">
+          <label className="field">Subject
+            <select className="in" value={filterSubject} onChange={(event) => setFilterSubject(event.target.value)}>
+              <option value="">All subjects</option>
+              {subjects.map((name) => <option key={name} value={name}>{name}</option>)}
+            </select>
+          </label>
+          <label className="field">Exam period
+            <select className="in" value={filterExam} onChange={(event) => setFilterExam(event.target.value)}>
+              <option value="">Midterm and Endterm</option>
+              <option value="midterm">Midterm</option>
+              <option value="endterm">Endterm</option>
+            </select>
+          </label>
+        </div>
+        {syllabi === null && !error && <p className="muted">Loading syllabi…</p>}
+        {syllabi?.length === 0 && <div className="card empty">No syllabi have been published yet.</div>}
+        {syllabi?.length > 0 && visibleSyllabi.length === 0 && <div className="card empty">No syllabi match these filters.</div>}
+        {visibleSyllabi.map((entry) => (
+          <article className="card syllabus-entry" key={entry.id}>
+            <header className="syllabus-entry-header">
+              <div>
+                <span className="tag soon">{entry.exam_type === 'midterm' ? 'Midterm' : 'Endterm'}</span>
+                <h2>{entry.subject}</h2>
+                <p className="muted small">Updated {dateLabel(entry.updated_at)}</p>
+              </div>
+              <span className="tag">{entry.has_image ? 'Image syllabus' : 'Text syllabus'}</span>
+            </header>
+            {entry.has_image ? (
+              <>
+                <div className="syllabus-image-actions">
+                  <button className="ghost" type="button" disabled={openingImageId === entry.id} onClick={() => toggleImage(entry)}>
+                    {openingImageId === entry.id ? 'Opening…' : expandedImage?.id === entry.id ? 'Hide image' : 'View image'}
+                  </button>
+                  <span className="muted small">{entry.file_name} · {formatBytes(entry.file_bytes)}</span>
+                </div>
+                {expandedImage?.id === entry.id && (
+                  <div className="syllabus-image-preview">
+                    <img src={expandedImage.url} alt={expandedImage.name} />
+                  </div>
+                )}
+              </>
+            ) : <div className="syllabus-text">{entry.content_text}</div>}
+            <footer className="syllabus-entry-actions">
+              <button className="ghost" type="button" onClick={() => downloadSyllabus(entry)}>Download syllabus</button>
+              {user?.isAdmin && (
+                <div className="syllabus-admin-actions">
+                  <button className="ghost" type="button" disabled={busyId === entry.id} onClick={() => editEntry(entry)}>Edit</button>
+                  <button className="ghost danger" type="button" disabled={busyId === entry.id} onClick={() => deleteSyllabus(entry)}>Delete</button>
+                </div>
+              )}
+            </footer>
+          </article>
+        ))}
+      </section>
+    </section>
+  );
+}

@@ -2,7 +2,7 @@
 
 A student productivity and college management platform, built first for students at NIT Agartala.
 
-**Features:** accounts and login, admin-verified password recovery, dashboard, weekly timetable, assignment and deadline tracker, personal notes (autosave + search), shared notes and PYQs (file upload, search, filters), bookmarks, private text-only student support conversations with admins, a public Campus Board, and subject-based Course Q&A with answers and temporary diagrams.
+**Features:** accounts and login, admin-verified password recovery, dashboard, weekly timetable, assignment and deadline tracker, personal notes (autosave + search), shared notes and PYQs (file upload, search, filters), subject and exam-period syllabi (text in PostgreSQL, images in private B2 storage), bookmarks, private text-only student support conversations with admins, a public Campus Board, and subject-based Course Q&A with answers and temporary diagrams.
 
 **Stack:** React (Vite) · Node.js + Express · PostgreSQL · plain JavaScript.
 
@@ -105,6 +105,9 @@ All routes except register, login, and password reset need the header `Authoriza
 | `GET/POST /api/resources`, `DELETE /api/resources/:id` | shared notes and PYQs (`?q=&kind=&saved=true`) |
 | `GET /api/resources/:id/download` | download a file |
 | `PUT/DELETE /api/resources/:id/bookmark` | save or un-save a file |
+| `GET /api/syllabi`, `GET /api/syllabi/subjects` | browse syllabi and available subject names |
+| `GET /api/syllabi/:id/image`, `GET /api/syllabi/:id/download` | view or download a published syllabus |
+| `POST /api/syllabi`, `PUT/DELETE /api/syllabi/:id` | admin-only publish, edit, or delete; images use private B2 storage |
 | `GET /api/questions?subject=...`, `GET /api/questions/subjects` | browse Course Q&A by subject |
 | `POST /api/questions`, `POST /api/questions/:id/answers` | ask a question or answer one |
 | `GET /api/questions/:id/image` | view its temporary diagram inline |

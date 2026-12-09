@@ -298,3 +298,27 @@ CREATE TABLE IF NOT EXISTS course_question_answers (
 );
 CREATE INDEX IF NOT EXISTS course_question_answers_question_idx
   ON course_question_answers (question_id, created_at);
+
+-- Admin-published course syllabi. Text lives in Neon; image objects live in B2.
+CREATE TABLE IF NOT EXISTS syllabus_entries (
+  id          BIGSERIAL PRIMARY KEY,
+  subject     TEXT NOT NULL CHECK (char_length(btrim(subject)) BETWEEN 1 AND 100),
+  exam_type   TEXT NOT NULL CHECK (exam_type IN ('midterm', 'endterm')),
+  content_text TEXT,
+  file_key    TEXT,
+  file_name   TEXT,
+  file_type   TEXT CHECK (file_type IS NULL OR file_type IN ('image/png', 'image/jpeg', 'image/webp')),
+  file_bytes  INTEGER CHECK (file_bytes IS NULL OR file_bytes BETWEEN 1 AND 15728640),
+  created_by  INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  created_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
+  CHECK (
+    (content_text IS NOT NULL AND file_key IS NULL AND file_name IS NULL AND file_type IS NULL AND file_bytes IS NULL)
+    OR
+    (content_text IS NULL AND file_key IS NOT NULL AND file_name IS NOT NULL AND file_type IS NOT NULL AND file_bytes IS NOT NULL)
+  )
+);
+CREATE UNIQUE INDEX IF NOT EXISTS syllabus_entries_subject_exam_unique_idx
+  ON syllabus_entries (lower(subject), exam_type);
+CREATE INDEX IF NOT EXISTS syllabus_entries_subject_idx
+  ON syllabus_entries (lower(subject), exam_type, updated_at DESC);

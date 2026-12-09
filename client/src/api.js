@@ -79,6 +79,7 @@ export const api = {
   patch: (url, json) => request('PATCH', url, { json }),
   del: (url, headers) => request('DELETE', url, { headers }),
   upload: (url, form, headers) => request('POST', url, { form, headers }),
+  uploadPut: (url, form, headers) => request('PUT', url, { form, headers }),
 
   async previewBlobUrl(url) {
     const token = getToken();

@@ -20,6 +20,7 @@ import boardRoutes from './routes/board.js';
 import pollRoutes from './routes/polls.js';
 import notificationRoutes from './routes/notifications.js';
 import questionRoutes from './routes/questions.js';
+import syllabusRoutes from './routes/syllabi.js';
 import { requireAdmin } from './middleware/requireAdmin.js';
 
 export const app = express();
@@ -62,6 +63,7 @@ app.use('/api/resources', requireAuth, resourceRoutes);
 app.use('/api/support', requireAuth, supportRoutes);
 app.use('/api/board', requireAuth, boardRoutes);
 app.use('/api/questions', requireAuth, questionRoutes);
+app.use('/api/syllabi', requireAuth, syllabusRoutes);
 app.use('/api/polls', requireAuth, pollRoutes);
 app.use('/api/notifications', requireAuth, notificationRoutes);
 app.use('/api/admin', requireAuth, requireAdmin, adminRoutes);
