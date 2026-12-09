@@ -87,7 +87,6 @@ export default function Layout() {
   const renderNavLink = (item, mobile = false) => (
     <NavLink key={`${mobile ? 'mobile' : 'desktop'}-${item.to}`} to={item.to} end={item.end}
       className={`nav${mobile ? ' mobile-tab' : ''}`}
-      onClick={mobile ? () => setMobileMenuExpanded(false) : undefined}
       aria-label={mobile && item.to === '/library' ? 'Notes and PYQs' : undefined}>
       <Icon name={item.icon} />
       <span>{mobile ? ({ '/': 'Home', '/board': 'Board', '/library': 'PYQs', '/support': 'Support' }[item.to] || item.label) : item.label}</span>
