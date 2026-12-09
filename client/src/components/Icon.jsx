@@ -10,11 +10,12 @@ const PATHS = {
   trash: 'M5 7h14M10 4h4M8 7l1 13h6l1-13',
   edit: 'M4 20h4L19 9l-4-4L4 16z',
   message: 'M20 11.5a7.5 7.5 0 01-7.5 7.5H7l-4 2v-5.5a7.5 7.5 0 117 3.5',
+  more: 'M5 12h.01M12 12h.01M19 12h.01',
 };
 
 export default function Icon({ name, size = 20 }) {
   return (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={name === 'more' ? 4 : 2}
       strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
       <path d={PATHS[name]} />
     </svg>
