@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { api } from '../api.js';
 import { useAuth } from '../auth.jsx';
 import { compressQuestionImage } from '../imageCompression.js';
+import { usePageActivation } from '../components/usePageActivation.js';
 
 const MAX_IMAGE_BYTES = 500 * 1024;
 const MAX_QUESTION_LENGTH = 4000;
@@ -39,6 +40,7 @@ export default function CourseQuestions() {
   useEffect(() => {
     refresh().catch((err) => setError(err.message));
   }, [filterSubject]);
+  usePageActivation('/questions', () => refresh().catch((err) => setError(err.message)));
 
   useEffect(() => {
     if (!expandedDiagram) return undefined;

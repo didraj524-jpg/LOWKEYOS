@@ -8,6 +8,7 @@ export default function KeepAliveOutlet() {
   const { offlineMode } = useAuth();
   const pages = useRef(new Map());
   const previousPath = useRef(pathname);
+  const lastForegroundRefresh = useRef(Date.now());
   const pageWasVisited = pages.current.has(pathname);
 
   // Keep already-open pages mounted so their data and in-progress form state
@@ -22,6 +23,22 @@ export default function KeepAliveOutlet() {
       }
     }
   }, [pathname, pageWasVisited]);
+
+  useEffect(() => {
+    const refreshActivePage = () => {
+      if (offlineMode || document.visibilityState !== 'visible') return;
+      const now = Date.now();
+      if (now - lastForegroundRefresh.current < 1500) return;
+      lastForegroundRefresh.current = now;
+      window.dispatchEvent(new CustomEvent('campusos:page-activated', { detail: { pathname } }));
+    };
+    document.addEventListener('visibilitychange', refreshActivePage);
+    window.addEventListener('focus', refreshActivePage);
+    return () => {
+      document.removeEventListener('visibilitychange', refreshActivePage);
+      window.removeEventListener('focus', refreshActivePage);
+    };
+  }, [pathname, offlineMode]);
 
   return [...pages.current.entries()].map(([path, element]) => (
     <div key={path} inert={offlineMode && pathname !== '/notes' ? '' : undefined}
