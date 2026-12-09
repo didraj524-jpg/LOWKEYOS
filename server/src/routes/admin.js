@@ -16,9 +16,13 @@ const parseStudentId = (value) => {
 
 // GET /api/admin/students — roster and enrollment count, protected in app.js.
 router.get('/students', asyncHandler(async (req, res) => {
-  const students = await query(
+  const rows = await query(
     'SELECT id, name, email, banned_at, created_at FROM users ORDER BY lower(name), created_at',
   );
+  const students = rows.map((student) => ({
+    ...student,
+    is_admin: config.adminEmails.includes(String(student.email).toLowerCase()),
+  }));
   res.json({ count: students.length, students });
 }));
 

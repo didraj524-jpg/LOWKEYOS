@@ -204,7 +204,12 @@ export default function Admin() {
                       <tbody>
                         {roster.students.map((student) => (
                           <tr key={student.id} style={{ borderTop: '1px solid var(--line, #e5e7eb)' }}>
-                            <td style={{ padding: '10px 8px' }}>{student.name}</td>
+                            <td style={{ padding: '10px 8px' }}>
+                              <span className="student-name-cell">
+                                <span>{student.name}</span>
+                                {student.is_admin && <span className="tag admin-tag">Admin</span>}
+                              </span>
+                            </td>
                             <td style={{ padding: '10px 8px' }}>{student.email}</td>
                             <td style={{ padding: '10px 8px' }}>{student.banned_at ? 'Banned' : 'Active'}</td>
                             <td style={{ padding: '10px 8px', whiteSpace: 'nowrap' }}>

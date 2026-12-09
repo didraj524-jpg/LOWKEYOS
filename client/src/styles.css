@@ -179,6 +179,8 @@ textarea.in { padding: 12px; line-height: 1.55; resize: vertical; }
 .stat-value { font-family: 'Space Grotesk', sans-serif; font-size: 36px; font-weight: 700; color: var(--accent-text); }
 .stat-value.late { color: var(--late-text); }
 .two-col > .card { flex: 1 1 320px; }
+.student-name-cell { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.admin-tag { background: var(--accent-soft); color: var(--accent-text); }
 .first-use-guide { display: flex; flex-direction: column; gap: 14px; }
 .first-use-guide-heading { display: flex; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; gap: 10px; }
 .first-use-guide-heading h2 { margin: 0; }
