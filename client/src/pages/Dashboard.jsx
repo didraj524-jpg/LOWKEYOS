@@ -4,22 +4,36 @@ import { api } from '../api.js';
 import { useAuth } from '../auth.jsx';
 import { dueLabel, timeRange, todayIndex } from '../format.js';
 
+const dashboardCache = new Map();
+
 export default function Dashboard() {
   const { user } = useAuth();
-  const [data, setData] = useState(null);
+  const day = todayIndex();
+  const cacheKey = `${user.id}:${day}`;
+  const [data, setData] = useState(() => dashboardCache.get(cacheKey) || null);
   const [error, setError] = useState('');
   const guideKey = `campusos_quick_guide_${user.id}`;
   const [showGuide, setShowGuide] = useState(() => localStorage.getItem(guideKey) !== 'dismissed');
 
   useEffect(() => {
-    api.get(`/dashboard?day=${todayIndex()}`).then(setData).catch((e) => setError(e.message));
-  }, []);
+    let active = true;
+    api.get(`/dashboard?day=${day}`)
+      .then((freshData) => {
+        dashboardCache.set(cacheKey, freshData);
+        if (active) {
+          setData(freshData);
+          setError('');
+        }
+      })
+      .catch((e) => { if (active) setError(e.message); });
+    return () => { active = false; };
+  }, [cacheKey, day]);
 
   const hour = new Date().getHours();
   const greeting = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
   const dateText = new Date().toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long' });
 
-  if (error) return <p className="error" role="alert">{error}</p>;
+  if (error && !data) return <p className="error" role="alert">{error}</p>;
   if (!data) return <p className="muted">Loading…</p>;
 
   const { today_slots: slots, official_today_slots: officialSlots, next_deadlines: personalDeadlines, official_next_deadlines: officialDeadlines, counts } = data;
@@ -78,6 +92,8 @@ export default function Dashboard() {
           )}
         </section>
       )}
+
+      {error && <p className="muted small" role="status">Couldn’t refresh the dashboard. Showing the last loaded data.</p>}
 
       <div className="stats">
         {stats.map((s) => (
