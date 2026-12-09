@@ -5,6 +5,7 @@ import { api } from '../api.js';
 import Icon from './Icon.jsx';
 import CampusLogo from './CampusLogo.jsx';
 import AccountMenu, { ThemeToggleButton } from './AccountMenu.jsx';
+import InstallAppButton from './InstallAppButton.jsx';
 
 const NAV = [
   { to: '/', label: 'Dashboard', icon: 'dashboard', end: true },
