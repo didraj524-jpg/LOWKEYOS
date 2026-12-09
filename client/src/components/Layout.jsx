@@ -18,7 +18,7 @@ const NAV = [
 ];
 
 export default function Layout() {
-  const { user, logout } = useAuth();
+  const { user, logout, offlineMode } = useAuth();
   const navigate = useNavigate();
   const [theme, setTheme] = useState(() => document.documentElement.dataset.theme || 'light');
   const [supportUnreadCount, setSupportUnreadCount] = useState(0);
@@ -30,7 +30,7 @@ export default function Layout() {
   }, [theme]);
 
   useEffect(() => {
-    if (!user?.id) return undefined;
+    if (!user?.id || offlineMode) return undefined;
     let active = true;
     const refreshSupportUnread = () => {
       const endpoint = user.isAdmin ? '/admin/support/unread-count' : '/support/unread-count';
@@ -50,10 +50,10 @@ export default function Layout() {
       window.removeEventListener('focus', refreshSupportUnread);
       window.removeEventListener('campusos:support-read', refreshSupportUnread);
     };
-  }, [user?.id, user?.isAdmin]);
+  }, [user?.id, user?.isAdmin, offlineMode]);
 
   useEffect(() => {
-    if (!user?.id) return undefined;
+    if (!user?.id || offlineMode) return undefined;
     let active = true;
     const refreshActivity = () => {
       api.get('/notifications')
@@ -70,7 +70,7 @@ export default function Layout() {
       window.removeEventListener('focus', refreshActivity);
       window.removeEventListener('campusos:notifications-read', refreshActivity);
     };
-  }, [user?.id]);
+  }, [user?.id, offlineMode]);
 
   const signOut = () => {
     logout();
@@ -82,7 +82,7 @@ export default function Layout() {
       <aside className="sidebar">
         <div className="brand"><CampusLogo className="brand-lockup" dark={theme === 'dark'} /></div>
         <nav aria-label="Main" style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-          {NAV.filter((item) => (!item.adminOnly || user?.isAdmin) && (!item.studentOnly || !user?.isAdmin)).map((item) => (
+          {NAV.filter((item) => (!offlineMode || item.to === '/timetable') && (!item.adminOnly || user?.isAdmin) && (!item.studentOnly || !user?.isAdmin)).map((item) => (
             <NavLink key={item.to} to={item.to} end={item.end} className="nav">
               <Icon name={item.icon} />
               <span>{item.label}</span>

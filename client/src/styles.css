@@ -271,6 +271,7 @@ body, .sidebar, .main, .card, .dropzone, .library-tools, .subject-folder, .auth-
 .board-reply-form .in { min-width: 0; }
 .timetable-header-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
 .timetable-empty { display: flex; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; gap: 12px; }
+.offline-notice { margin: 0 0 12px; padding: 12px 14px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface-soft); color: var(--text); font-size: 14px; }
 .file-preview-backdrop { position: fixed; z-index: 1000; inset: 0; display: grid; place-items: center; padding: 20px; background: rgb(0 0 0 / 72%); }
 .file-preview-dialog { display: flex; flex-direction: column; width: min(100%, 1040px); height: min(90vh, 900px); overflow: hidden; border: 1px solid var(--border); border-radius: 16px; background: var(--surface); color: var(--text); box-shadow: 0 24px 80px rgb(0 0 0 / 35%); }
 .file-preview-header, .file-preview-footer { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 18px; }

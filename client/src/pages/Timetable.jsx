@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { api } from '../api.js';
 import { useAuth } from '../auth.jsx';
 import { markActivityRead } from '../notifications.js';
+import { getOfflineTimetable, saveOfflineTimetable } from '../offline.js';
 import Icon from '../components/Icon.jsx';
 import { DAYS, DAY_NAMES, timeRange, todayIndex } from '../format.js';
 
@@ -75,9 +76,11 @@ function SlotForm({ slot, defaultDay, official, onSaved, onCancel }) {
 }
 
 export default function Timetable() {
-  const { user } = useAuth();
+  const { user, offlineMode } = useAuth();
   const [personalSlots, setPersonalSlots] = useState(null);
   const [officialSlots, setOfficialSlots] = useState(null);
+  const [usingSavedSchedule, setUsingSavedSchedule] = useState(false);
+  const [scheduleNotice, setScheduleNotice] = useState('');
   const [section, setSection] = useState('personal');
   const [day, setDay] = useState(todayIndex());
   const [editing, setEditing] = useState(null); // null | 'new' | a slot object
@@ -86,17 +89,59 @@ export default function Timetable() {
   const [copying, setCopying] = useState(false);
 
   useEffect(() => {
-    api.get('/timetable').then((d) => setPersonalSlots(d.slots)).catch((e) => setError(e.message));
-    api.get('/timetable/official').then((d) => setOfficialSlots(d.slots)).catch((e) => setError(e.message));
-  }, []);
+    if (!user?.id) return undefined;
+    let active = true;
+    const restoreSavedSchedule = () => {
+      const cached = getOfflineTimetable(user.id);
+      if (cached) {
+        setPersonalSlots(cached.personalSlots);
+        setOfficialSlots(cached.officialSlots);
+        setScheduleNotice(`Showing the read-only timetable saved on this device${cached.savedAt ? ` on ${new Date(cached.savedAt).toLocaleString()}` : ''}. It may be out of date.`);
+      } else {
+        setPersonalSlots((previous) => previous || []);
+        setOfficialSlots((previous) => previous || []);
+        setScheduleNotice('No timetable is saved on this device yet. Connect to the internet and open this page once to make it available offline.');
+      }
+      setUsingSavedSchedule(true);
+      setError('');
+    };
+
+    if (offlineMode) {
+      restoreSavedSchedule();
+      return () => { active = false; };
+    }
+
+    setError('');
+    Promise.all([api.get('/timetable'), api.get('/timetable/official')])
+      .then(([personal, official]) => {
+        if (!active) return;
+        setPersonalSlots(personal.slots);
+        setOfficialSlots(official.slots);
+        setUsingSavedSchedule(false);
+        setScheduleNotice('');
+        saveOfflineTimetable(user.id, personal.slots, official.slots);
+      })
+      .catch((err) => {
+        if (!active) return;
+        if (getOfflineTimetable(user.id)) restoreSavedSchedule();
+        else setError(err.message);
+      });
+
+    return () => { active = false; };
+  }, [user?.id, offlineMode]);
 
   const sortSlots = (list) => [...list].sort((a, b) => a.day - b.day || a.start_time.localeCompare(b.start_time));
 
   const slots = section === 'official' ? officialSlots : personalSlots;
+  const readOnly = offlineMode || usingSavedSchedule;
 
   const handleSaved = (saved) => {
-    const setter = section === 'official' ? setOfficialSlots : setPersonalSlots;
-    setter((prev) => sortSlots([...prev.filter((s) => s.id !== saved.id), saved]));
+    const updated = sortSlots([...slots.filter((s) => s.id !== saved.id), saved]);
+    const nextPersonal = section === 'personal' ? updated : personalSlots;
+    const nextOfficial = section === 'official' ? updated : officialSlots;
+    setPersonalSlots(nextPersonal);
+    setOfficialSlots(nextOfficial);
+    saveOfflineTimetable(user.id, nextPersonal, nextOfficial);
     setDay(saved.day);
     setEditing(null);
   };
@@ -108,6 +153,7 @@ export default function Timetable() {
     try {
       const result = await api.post('/timetable/clone-official', {});
       setPersonalSlots(result.slots);
+      saveOfflineTimetable(user.id, result.slots, officialSlots);
       setSection('personal');
       setEditing(null);
       setNotice(result.addedCount > 0
@@ -125,8 +171,12 @@ export default function Timetable() {
     try {
       const base = section === 'official' ? '/timetable/official' : '/timetable';
       await api.del(`${base}/${slot.id}`);
-      const setter = section === 'official' ? setOfficialSlots : setPersonalSlots;
-      setter((prev) => prev.filter((s) => s.id !== slot.id));
+      const updated = slots.filter((s) => s.id !== slot.id);
+      const nextPersonal = section === 'personal' ? updated : personalSlots;
+      const nextOfficial = section === 'official' ? updated : officialSlots;
+      setPersonalSlots(nextPersonal);
+      setOfficialSlots(nextOfficial);
+      saveOfflineTimetable(user.id, nextPersonal, nextOfficial);
     } catch (err) {
       setError(err.message);
     }
@@ -144,15 +194,16 @@ export default function Timetable() {
           <p className="muted">Switch between your own schedule and the official class schedule.</p>
         </div>
         <div className="timetable-header-actions">
-          {section === 'official' && officialSlots.length > 0 && (
+          {section === 'official' && officialSlots.length > 0 && !readOnly && (
             <button className="ghost" type="button" onClick={copyOfficialSchedule} disabled={copying}>
               {copying ? 'Copying…' : 'Copy to my timetable'}
             </button>
           )}
-          {(section === 'personal' || user?.isAdmin) && <button className="btn" onClick={() => setEditing('new')}>Add a class</button>}
+          {!readOnly && (section === 'personal' || user?.isAdmin) && <button className="btn" onClick={() => setEditing('new')}>Add a class</button>}
         </div>
       </div>
 
+      {scheduleNotice && <p className="offline-notice" role="status">{scheduleNotice}</p>}
       {notice && <p className="success" role="status">{notice}</p>}
       {error && <p className="error" role="alert">{error}</p>}
 
@@ -163,7 +214,7 @@ export default function Timetable() {
 
       {section === 'official' && !user?.isAdmin && <p className="muted small">This is the shared schedule managed by admins.</p>}
 
-      {editing && (
+      {editing && !readOnly && (
         <SlotForm
           key={editing === 'new' ? 'new' : editing.id}
           slot={editing === 'new' ? null : editing}
@@ -189,7 +240,7 @@ export default function Timetable() {
         {todays.length === 0 && (
           <div className="timetable-empty">
             <p className="empty">No {section === 'official' ? 'official' : 'personal'} classes on {DAY_NAMES[day]}.</p>
-            {section === 'personal' && personalSlots.length === 0 && officialSlots.length > 0 && (
+            {section === 'personal' && personalSlots.length === 0 && officialSlots.length > 0 && !readOnly && (
               <button className="ghost" type="button" onClick={copyOfficialSchedule} disabled={copying}>
                 {copying ? 'Copying…' : 'Copy official schedule to my timetable'}
               </button>
@@ -204,7 +255,7 @@ export default function Timetable() {
               {c.room && <div className="muted small">Room {c.room}</div>}
             </div>
             <span className="tag">{c.kind}</span>
-            {(section === 'personal' || user?.isAdmin) && (
+            {!readOnly && (section === 'personal' || user?.isAdmin) && (
               <>
                 <button className="icon-btn" aria-label={`Edit ${c.subject}`} onClick={() => setEditing(c)}><Icon name="edit" /></button>
                 <button className="icon-btn" aria-label={`Remove ${c.subject}`} onClick={() => remove(c)}><Icon name="trash" /></button>

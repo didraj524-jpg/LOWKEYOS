@@ -1,4 +1,4 @@
-import { Navigate, Route, Routes } from 'react-router-dom';
+import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { useAuth } from './auth.jsx';
 import Layout from './components/Layout.jsx';
 import { Login, Register } from './pages/Auth.jsx';
@@ -15,8 +15,10 @@ import { ForgotPassword, ResetPassword } from './pages/PasswordReset.jsx';
 
 // Pages that need a logged-in user are wrapped in this guard.
 function RequireAuth({ children }) {
-  const { user, loading } = useAuth();
+  const { user, loading, offlineMode } = useAuth();
+  const location = useLocation();
   if (loading) return <p className="center-note">Loading…</p>;
+  if (user && offlineMode && location.pathname !== '/timetable') return <Navigate to="/timetable" replace />;
   return user ? children : <Navigate to="/login" replace />;
 }
 

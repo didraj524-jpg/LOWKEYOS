@@ -1,0 +1,94 @@
+const SHELL_CACHE = 'campusos-shell-v1';
+
+self.addEventListener('install', (event) => {
+  event.waitUntil((async () => {
+    const cache = await caches.open(SHELL_CACHE);
+    const response = await fetch('/');
+    if (!response.ok) throw new Error('Could not cache the CampusOS app shell.');
+    const html = await response.clone().text();
+    await cache.put('/', response.clone());
+    await cache.put('/index.html', response.clone());
+
+    const assets = [...html.matchAll(/(?:src|href)=["']([^"']+)["']/g)]
+      .map((match) => match[1])
+      .filter((url) => url.startsWith('/') && !url.startsWith('//') && !url.startsWith('/api/'));
+    await Promise.all(assets.map(async (url) => {
+      try {
+        const asset = await fetch(url);
+        if (asset.ok) await cache.put(url, asset);
+      } catch {
+        // The rest of the shell can still be cached if one optional asset fails.
+      }
+    }));
+
+    await Promise.all([
+      '/manifest.webmanifest',
+      '/campusos-icon.svg',
+      '/campusos-icon-192.png',
+      '/campusos-icon-512.png',
+    ].map(async (url) => {
+      try {
+        const asset = await fetch(url);
+        if (asset.ok) await cache.put(url, asset);
+      } catch {
+        // Icons and the manifest can be fetched again when the network is available.
+      }
+    }));
+    await self.skipWaiting();
+  })());
+});
+
+self.addEventListener('activate', (event) => {
+  event.waitUntil((async () => {
+    const cacheNames = await caches.keys();
+    await Promise.all(cacheNames
+      .filter((name) => name.startsWith('campusos-shell-') && name !== SHELL_CACHE)
+      .map((name) => caches.delete(name)));
+    await self.clients.claim();
+  })());
+});
+
+self.addEventListener('fetch', (event) => {
+  const request = event.request;
+  const url = new URL(request.url);
+  if (request.method !== 'GET' || url.origin !== self.location.origin || url.pathname.startsWith('/api/')) return;
+
+  if (request.mode === 'navigate') {
+    event.respondWith((async () => {
+      try {
+        const response = await fetch(request);
+        if (response.ok && (response.headers.get('content-type') || '').includes('text/html')) {
+          const cache = await caches.open(SHELL_CACHE);
+          await cache.put('/', response.clone());
+          await cache.put('/index.html', response.clone());
+        }
+        return response;
+      } catch {
+        const cache = await caches.open(SHELL_CACHE);
+        return await cache.match(request) || await cache.match('/') || new Response(
+          'Open CampusOS once while connected to prepare it for offline use.',
+          { status: 503, headers: { 'Content-Type': 'text/plain; charset=utf-8' } },
+        );
+      }
+    })());
+    return;
+  }
+
+  if (!url.pathname.startsWith('/assets/')
+    && !url.pathname.startsWith('/campusos-icon')
+    && url.pathname !== '/manifest.webmanifest') return;
+
+  event.respondWith((async () => {
+    const cache = await caches.open(SHELL_CACHE);
+    const cached = await cache.match(request);
+    if (cached) {
+      fetch(request).then((response) => {
+        if (response.ok) cache.put(request, response.clone());
+      }).catch(() => {});
+      return cached;
+    }
+    const response = await fetch(request);
+    if (response.ok) await cache.put(request, response.clone());
+    return response;
+  })());
+});

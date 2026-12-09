@@ -70,6 +70,10 @@ npm run dev               # website on http://localhost:5173
 
 Open the live [CampusOS app](https://lowkeyos.onrender.com), create an account, and start using it.
 
+### Install on a phone and use the timetable offline
+
+Open CampusOS in Android Chrome and choose **⋮ → Install app** (or **Add to Home screen**). On iPhone, open it in Safari and choose **Share → Add to Home Screen**. Sign in while connected, then open **Timetable** once so this device saves the latest personal and official schedules. When offline, CampusOS opens the saved timetable in read-only mode; other live-data pages need a connection. Signing out clears the saved timetable from that device.
+
 ## Run the tests
 
 ```bash
