@@ -115,6 +115,10 @@ button { cursor: pointer; }
 .account-sign-out, .account-sign-in { width: 100%; }
 .account-create-link { align-self: center; min-height: 40px; padding: 8px 10px; color: var(--accent-text); font-size: 14px; font-weight: 600; }
 .install-app { display: none; }
+.topbar-actions .install-app, .desktop-app-toolbar .install-app, .auth-toolbar .install-app { display: block; }
+.install-app-topbar { position: relative; }
+.install-app-topbar .install-app-button { width: auto; min-height: 42px; gap: 5px; padding: 0 9px; font-size: 13px; white-space: nowrap; }
+.install-app-topbar .install-app-help { position: absolute; z-index: 90; top: calc(100% + 8px); right: 0; width: min(280px, calc(100vw - 20px)); }
 .install-app-button { display: inline-flex; align-items: center; justify-content: center; gap: 9px; width: 100%; min-height: 42px; padding: 0 12px; border: 1px solid var(--border-control); border-radius: 10px; background: var(--surface-soft); color: var(--accent-text); font: inherit; font-size: 14px; font-weight: 650; text-align: left; }
 .install-app-button:hover { background: var(--hover-bg); }
 .install-app-button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
@@ -394,7 +398,7 @@ body, .sidebar, .main, .card, .dropzone, .library-tools, .subject-folder, .auth-
   .auth-hero > div:last-of-type { display: none; }
   .auth-hero h1 { font-size: 23px; line-height: 1.15; }
   .auth-hero p { max-width: 440px; margin: 5px 0 0; color: var(--auth-muted); font-size: 14px; line-height: 1.4; }
-  .auth-hero .auth-brand-lockup { width: min(100%, 140px); }
+  .auth-hero .auth-brand-lockup { width: min(100%, 110px); }
   .auth-panel { flex: 1 0 auto; width: 100%; align-items: flex-start; padding: 14px 16px calc(28px + env(safe-area-inset-bottom)); }
   .auth-card { max-width: 440px; padding: 22px; border-radius: 16px; gap: 16px; }
   .auth-card h2 { font-size: 26px; }
@@ -402,12 +406,20 @@ body, .sidebar, .main, .card, .dropzone, .library-tools, .subject-folder, .auth-
 
 @media (max-width: 380px) {
   .main { padding-right: 12px; padding-left: 12px; }
+  .mobile-topbar .brand-lockup { width: min(100%, 112px); }
+  .auth-hero .auth-brand-lockup { width: min(100%, 112px); }
   .auth-hero { padding-right: 12px; padding-left: 12px; }
   .auth-panel { padding-right: 12px; padding-left: 12px; }
   .auth-card { padding: 17px; }
   .mobile-tab-bar { padding-right: 4px; padding-left: 4px; }
   .mobile-tab { font-size: 9px; }
   .mobile-tab svg { width: 18px; height: 18px; }
+}
+@media (max-width: 340px) {
+  .mobile-topbar .brand-lockup, .auth-hero .auth-brand-lockup { width: min(100%, 90px); }
+  .topbar-actions { gap: 4px; }
+  .install-app-topbar .install-app-button { padding-right: 7px; padding-left: 7px; }
+  .theme-top-toggle { padding-right: 6px; padding-left: 6px; font-size: 11px; }
 }
 .campus-polls { display: flex; flex-direction: column; gap: 16px; width: 100%; max-width: 900px; margin: 0 auto; }
 .campus-polls .page-header { display: flex; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; gap: 12px; }

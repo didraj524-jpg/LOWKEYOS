@@ -19,6 +19,7 @@ export default function InstallAppButton({ location = 'menu' }) {
 
   useEffect(() => {
     const handleInstallPrompt = () => setInstallPrompt(window.campusOsInstallPrompt || null);
+    const handlePromptConsumed = () => setInstallPrompt(null);
     const handleInstalled = () => {
       setInstalled(true);
       setInstallPrompt(null);
@@ -26,9 +27,11 @@ export default function InstallAppButton({ location = 'menu' }) {
     };
 
     window.addEventListener('campusos:install-prompt-ready', handleInstallPrompt);
+    window.addEventListener('campusos:install-prompt-consumed', handlePromptConsumed);
     window.addEventListener('appinstalled', handleInstalled);
     return () => {
       window.removeEventListener('campusos:install-prompt-ready', handleInstallPrompt);
+      window.removeEventListener('campusos:install-prompt-consumed', handlePromptConsumed);
       window.removeEventListener('appinstalled', handleInstalled);
     };
   }, []);
@@ -40,10 +43,17 @@ export default function InstallAppButton({ location = 'menu' }) {
       setShowHelp(true);
       return;
     }
-    await installPrompt.prompt();
-    const choice = await installPrompt.userChoice;
-    if (choice?.outcome === 'accepted') setInstalled(true);
+    const promptEvent = installPrompt;
+    window.campusOsInstallPrompt = null;
     setInstallPrompt(null);
+    window.dispatchEvent(new Event('campusos:install-prompt-consumed'));
+    try {
+      await promptEvent.prompt();
+      const choice = await promptEvent.userChoice;
+      if (choice?.outcome === 'accepted') setInstalled(true);
+    } catch {
+      setShowHelp(true);
+    }
   };
 
   const helpId = `install-help-${location}`;
@@ -59,7 +69,7 @@ export default function InstallAppButton({ location = 'menu' }) {
         <svg aria-hidden="true" viewBox="0 0 24 24" focusable="false">
           <path d="M12 3v11m0 0 4-4m-4 4-4-4M5 16v4h14v-4" />
         </svg>
-        <span>Install CampusOS</span>
+        <span>{location === 'topbar' ? 'Install' : 'Install CampusOS'}</span>
       </button>
       {showHelp && (
         <div className="install-app-help" id={helpId} role="status">

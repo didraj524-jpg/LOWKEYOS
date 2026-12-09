@@ -105,6 +105,7 @@ export default function Layout() {
         <div className="mobile-topbar">
           <div className="brand"><CampusLogo className="brand-lockup" dark={theme === 'dark'} /></div>
           <div className="topbar-actions">
+            {!offlineMode && <InstallAppButton location="topbar" />}
             <ThemeToggleButton theme={theme} onToggle={toggleTheme} />
             <AccountMenu user={user} onSignOut={signOut} />
           </div>
@@ -121,6 +122,7 @@ export default function Layout() {
       </aside>
       <main className="main">
         <div className="desktop-app-toolbar">
+          {!offlineMode && <InstallAppButton location="topbar" />}
           <ThemeToggleButton theme={theme} onToggle={toggleTheme} />
           <AccountMenu user={user} onSignOut={signOut} />
         </div>

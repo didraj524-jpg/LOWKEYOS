@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import InstallAppButton from './InstallAppButton.jsx';
 import Icon from './Icon.jsx';
 
 const avatarKey = (user) => user?.id ? `campusos_avatar_${user.id}` : null;
@@ -129,7 +128,6 @@ export default function AccountMenu({ user, onSignOut }) {
               </div>
               <p className="account-local-note">Photo stays in this browser on this device. It isn’t uploaded or synced.</p>
               {photoError && <p className="error account-photo-error" role="alert">{photoError}</p>}
-              <InstallAppButton location="menu" />
               <button className="ghost danger account-sign-out" type="button" onClick={() => { setOpen(false); onSignOut?.(); }}>Sign out</button>
             </>
           ) : (

@@ -39,6 +39,7 @@ function AuthScreen({ mode }) {
   return (
     <div className="auth">
       <div className="auth-toolbar">
+        <InstallAppButton location="topbar" />
         <ThemeToggleButton theme={theme} onToggle={() => setTheme((current) => current === 'dark' ? 'light' : 'dark')} />
         <AccountMenu user={null} />
       </div>
@@ -54,7 +55,6 @@ function AuthScreen({ mode }) {
       <section className="auth-panel">
         <form className="card auth-card" onSubmit={submit}>
           <h2>{isRegister ? 'Create your account' : 'Sign in'}</h2>
-          <InstallAppButton location="auth" />
           {isRegister && (
             <label className="field">Name
               <input className="in" value={form.name} onChange={update('name')} autoComplete="name" required maxLength={80} />
