@@ -125,6 +125,9 @@ button { cursor: pointer; }
 .install-app-button svg { width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .install-app-help { display: flex; flex-direction: column; gap: 4px; margin: 7px 2px 2px; padding: 10px 11px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); color: var(--text); font-size: 13px; line-height: 1.4; }
 .install-app-help span { color: var(--muted); }
+@media (max-width: 760px) {
+  .install-app-topbar .install-app-help { position: fixed; top: calc(env(safe-area-inset-top) + 12px); right: 12px; left: auto; box-sizing: border-box; width: min(360px, calc(100vw - 24px)); max-height: min(40vh, 220px); overflow: auto; margin: 0; overflow-wrap: anywhere; }
+}
 
 /* ---------- Controls ---------- */
 .card { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 20px; min-width: 0; }

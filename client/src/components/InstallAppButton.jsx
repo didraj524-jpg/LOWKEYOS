@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 const INSTALLED_QUERY = '(display-mode: standalone)';
 
@@ -20,6 +20,7 @@ export default function InstallAppButton({ location = 'menu' }) {
   const [showHelp, setShowHelp] = useState(false);
   const [installed, setInstalled] = useState(isStandalone);
   const appleMobile = isAppleMobile();
+  const helpRef = useRef(null);
 
   useEffect(() => {
     const handleInstallPrompt = () => setInstallPrompt(window.campusOsInstallPrompt || null);
@@ -39,6 +40,26 @@ export default function InstallAppButton({ location = 'menu' }) {
       window.removeEventListener('appinstalled', handleInstalled);
     };
   }, []);
+
+  useEffect(() => {
+    if (!showHelp) return undefined;
+
+    const dismiss = () => setShowHelp(false);
+    const dismissOutside = (event) => {
+      if (!helpRef.current?.contains(event.target)) dismiss();
+    };
+    const dismissOnEscape = (event) => {
+      if (event.key === 'Escape') dismiss();
+    };
+    const timeoutId = window.setTimeout(dismiss, 7000);
+    document.addEventListener('pointerdown', dismissOutside);
+    document.addEventListener('keydown', dismissOnEscape);
+    return () => {
+      window.clearTimeout(timeoutId);
+      document.removeEventListener('pointerdown', dismissOutside);
+      document.removeEventListener('keydown', dismissOnEscape);
+    };
+  }, [showHelp]);
 
   if (installed) return null;
 
@@ -89,7 +110,7 @@ export default function InstallAppButton({ location = 'menu' }) {
         <span>{location === 'topbar' ? 'Install' : 'Install CampusOS'}</span>
       </button>
       {showHelp && (
-        <div className="install-app-help" id={helpId} role="status">
+        <div className="install-app-help" id={helpId} role="status" ref={helpRef}>
           {appleMobile ? (
             <>
               <strong>Add CampusOS to your Home Screen</strong>
