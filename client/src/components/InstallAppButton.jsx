@@ -18,22 +18,12 @@ function supportsWebInstall() {
 export default function InstallAppButton({ location = 'menu' }) {
   const [installPrompt, setInstallPrompt] = useState(() => window.campusOsInstallPrompt || null);
   const [showHelp, setShowHelp] = useState(false);
-  const appleMobile = isAppleMobile();
-  const [canInstall, setCanInstall] = useState(() => supportsWebInstall() || Boolean(window.campusOsInstallPrompt) || appleMobile);
-  const [helpMessage, setHelpMessage] = useState('');
   const [installed, setInstalled] = useState(isStandalone);
+  const appleMobile = isAppleMobile();
 
   useEffect(() => {
-    const handleInstallPrompt = () => {
-      setInstallPrompt(window.campusOsInstallPrompt || null);
-      setCanInstall(true);
-      setShowHelp(false);
-      setHelpMessage('');
-    };
-    const handlePromptConsumed = () => {
-      setInstallPrompt(null);
-      setCanInstall(supportsWebInstall() || appleMobile);
-    };
+    const handleInstallPrompt = () => setInstallPrompt(window.campusOsInstallPrompt || null);
+    const handlePromptConsumed = () => setInstallPrompt(null);
     const handleInstalled = () => {
       setInstalled(true);
       setInstallPrompt(null);
@@ -50,7 +40,7 @@ export default function InstallAppButton({ location = 'menu' }) {
     };
   }, []);
 
-  if (installed || (!canInstall && !showHelp)) return null;
+  if (installed) return null;
 
   const install = async () => {
     if (supportsWebInstall()) {
@@ -60,16 +50,12 @@ export default function InstallAppButton({ location = 'menu' }) {
         setShowHelp(false);
       } catch (error) {
         if (error?.name === 'AbortError') return;
-        setHelpMessage('Your browser could not start installation. Please try again later.');
         setShowHelp(true);
       }
       return;
     }
 
     if (!installPrompt) {
-      setHelpMessage(appleMobile
-        ? 'On iPhone or iPad, open CampusOS in Safari and use Share → Add to Home Screen.'
-        : 'Your browser has not offered an install prompt for CampusOS yet.');
       setShowHelp(true);
       return;
     }
@@ -81,13 +67,8 @@ export default function InstallAppButton({ location = 'menu' }) {
       await promptEvent.prompt();
       const choice = await promptEvent.userChoice;
       if (choice?.outcome === 'accepted') setInstalled(true);
-      else {
-        setCanInstall(appleMobile);
-        setHelpMessage('Installation was cancelled. Your browser may offer it again later.');
-        setShowHelp(true);
-      }
+      else setShowHelp(true);
     } catch {
-      setHelpMessage('Your browser could not start installation. Please try again later.');
       setShowHelp(true);
     }
   };
@@ -95,22 +76,31 @@ export default function InstallAppButton({ location = 'menu' }) {
   const helpId = `install-help-${location}`;
   return (
     <div className={`install-app install-app-${location}`}>
-      {canInstall && <button
+      <button
         className="install-app-button"
         type="button"
         onClick={install}
         aria-expanded={showHelp}
         aria-controls={helpId}
-        aria-label="Install CampusOS"
       >
         <svg aria-hidden="true" viewBox="0 0 24 24" focusable="false">
           <path d="M12 3v11m0 0 4-4m-4 4-4-4M5 16v4h14v-4" />
         </svg>
         <span>{location === 'topbar' ? 'Install' : 'Install CampusOS'}</span>
-      </button>}
+      </button>
       {showHelp && (
         <div className="install-app-help" id={helpId} role="status">
-          <span>{helpMessage}</span>
+          {appleMobile ? (
+            <>
+              <strong>Add CampusOS to your Home Screen</strong>
+              <span>In Safari, tap Share, then “Add to Home Screen”.</span>
+            </>
+          ) : (
+            <>
+              <strong>Can’t start installation here</strong>
+              <span>If CampusOS is already installed, open it from your Home Screen. Otherwise, open this page in Chrome and try again.</span>
+            </>
+          )}
         </div>
       )}
     </div>
