@@ -1,0 +1,62 @@
+const MAX_IMAGE_BYTES = 500 * 1024;
+const MAX_DIMENSION = 2200;
+
+function canvasBlob(canvas, type, quality) {
+  return new Promise((resolve, reject) => {
+    canvas.toBlob((blob) => {
+      if (blob) resolve(blob);
+      else reject(new Error('This browser could not compress the image. Try another image.'));
+    }, type, quality);
+  });
+}
+
+// Every selected image is re-encoded and resized before it can be submitted.
+export async function compressQuestionImage(file) {
+  if (!file?.type?.startsWith('image/')) throw new Error('Choose an image file.');
+  let bitmap;
+  try {
+    bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' });
+  } catch {
+    throw new Error('This image could not be read. Try saving it as JPG or PNG first.');
+  }
+
+  try {
+    const canvas = document.createElement('canvas');
+    const initialScale = Math.min(1, MAX_DIMENSION / Math.max(bitmap.width, bitmap.height));
+    let scale = initialScale;
+    const qualities = [0.92, 0.84, 0.76, 0.68, 0.60, 0.52, 0.44, 0.36, 0.30];
+    let bestBlob = null;
+
+    for (let dimensionPass = 0; dimensionPass < 14; dimensionPass += 1) {
+      canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+      canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+      const context = canvas.getContext('2d', { alpha: false });
+      if (!context) throw new Error('This browser could not compress the image.');
+      context.fillStyle = '#fff';
+      context.fillRect(0, 0, canvas.width, canvas.height);
+      context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+
+      for (const quality of qualities) {
+        let blob = await canvasBlob(canvas, 'image/webp', quality);
+        if (blob.type !== 'image/webp') blob = await canvasBlob(canvas, 'image/jpeg', quality);
+        bestBlob = blob;
+        if (blob.size <= MAX_IMAGE_BYTES) {
+          const extension = blob.type === 'image/webp' ? 'webp' : 'jpg';
+          return new File([blob], `question-diagram.${extension}`, {
+            type: blob.type,
+            lastModified: Date.now(),
+          });
+        }
+      }
+      scale *= 0.82;
+    }
+
+    if (bestBlob?.size <= MAX_IMAGE_BYTES) {
+      const extension = bestBlob.type === 'image/webp' ? 'webp' : 'jpg';
+      return new File([bestBlob], `question-diagram.${extension}`, { type: bestBlob.type });
+    }
+    throw new Error('This image could not be reduced below 500 KB. Try a smaller or simpler image.');
+  } finally {
+    bitmap.close();
+  }
+}

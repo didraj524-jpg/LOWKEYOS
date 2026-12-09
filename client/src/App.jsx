@@ -10,6 +10,7 @@ import Library from './pages/Library.jsx';
 import Support from './pages/Support.jsx';
 import Admin from './pages/Admin.jsx';
 import Board from './pages/Board.jsx';
+import CourseQuestions from './pages/CourseQuestions.jsx';
 import Polls from './pages/Polls.jsx';
 import { ForgotPassword, ResetPassword } from './pages/PasswordReset.jsx';
 
@@ -43,6 +44,7 @@ export default function App() {
       <Route path="/" element={<RequireAuth><Layout /></RequireAuth>}>
         <Route index element={<Dashboard />} />
         <Route path="board" element={<Board />} />
+        <Route path="questions" element={<CourseQuestions />} />
         <Route path="polls" element={<Polls />} />
         <Route path="timetable" element={<Timetable />} />
         <Route path="deadlines" element={<Deadlines />} />

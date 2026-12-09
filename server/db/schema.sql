@@ -270,3 +270,31 @@ SELECT u.id, kinds.activity_type
   FROM users u
  CROSS JOIN unnest(ARRAY['files', 'timetable', 'polls', 'board', 'deadlines', 'students']::text[]) AS kinds(activity_type)
 ON CONFLICT (user_id, activity_type) DO NOTHING;
+
+-- Subject-based Course Q&A with optional, short-lived diagrams in object storage.
+CREATE TABLE IF NOT EXISTS course_questions (
+  id               BIGSERIAL PRIMARY KEY,
+  user_id          INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  subject          TEXT NOT NULL CHECK (char_length(btrim(subject)) BETWEEN 1 AND 100),
+  body             TEXT NOT NULL CHECK (char_length(btrim(body)) BETWEEN 1 AND 4000),
+  status           TEXT NOT NULL DEFAULT 'open' CHECK (status IN ('open', 'resolved', 'deleted')),
+  resolved_at      TIMESTAMPTZ,
+  image_key        TEXT,
+  image_name       TEXT,
+  image_type       TEXT CHECK (image_type IS NULL OR image_type IN ('image/webp', 'image/jpeg')),
+  image_bytes      INTEGER CHECK (image_bytes IS NULL OR image_bytes BETWEEN 1 AND 512000),
+  created_at       TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS course_questions_feed_idx ON course_questions (subject, status, created_at DESC);
+CREATE INDEX IF NOT EXISTS course_questions_image_expiry_idx ON course_questions (created_at)
+  WHERE image_key IS NOT NULL;
+
+CREATE TABLE IF NOT EXISTS course_question_answers (
+  id          BIGSERIAL PRIMARY KEY,
+  question_id BIGINT NOT NULL REFERENCES course_questions(id) ON DELETE CASCADE,
+  user_id     INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  body        TEXT NOT NULL CHECK (char_length(btrim(body)) BETWEEN 1 AND 2000),
+  created_at  TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS course_question_answers_question_idx
+  ON course_question_answers (question_id, created_at);

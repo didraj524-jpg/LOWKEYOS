@@ -494,6 +494,51 @@ body, .sidebar, .main, .card, .dropzone, .library-tools, .subject-folder, .auth-
 @media (max-width: 760px) { .support-admin-grid { grid-template-columns: 1fr; } .support-thread-list { max-height: 32vh; } }
 .support-back-button { display: none; }
 
+/* ---------- Course question board ---------- */
+.course-questions { display: flex; flex-direction: column; gap: 16px; width: 100%; max-width: 980px; margin: 0 auto; }
+.course-questions .page-header { display: flex; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; gap: 12px; }
+.course-questions .eyebrow { margin: 0 0 6px; color: var(--accent-text); font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
+.course-questions .page-header .muted { margin: 8px 0 0; }
+.course-questions .notice { padding: 10px 14px; border-radius: 10px; }
+.question-compose { display: flex; flex-direction: column; gap: 14px; }
+.question-compose h2, .question-feed-heading h2 { font-size: 20px; }
+.question-compose .field { flex: none; }
+.question-compose-actions, .question-feed-heading, .question-card-header, .question-diagram-row, .question-controls, .question-status-actions { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.question-feed { display: flex; flex-direction: column; gap: 12px; }
+.question-feed-heading { align-items: end; padding: 0 2px; }
+.question-filter { width: min(100%, 280px); flex: 0 1 280px; }
+.question-card { display: flex; flex-direction: column; gap: 14px; }
+.question-card-header { align-items: flex-start; }
+.question-author { display: flex; align-items: center; flex-wrap: wrap; gap: 7px; margin-top: 8px; font-weight: 600; }
+.question-author .muted { font-weight: 400; }
+.question-body { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.question-state { background: var(--accent-soft); color: var(--accent-text); }
+.question-state.resolved { background: var(--tag-bg); color: var(--tag-text); }
+.question-resolved { opacity: .88; }
+.question-diagram-row { justify-content: flex-start; flex-wrap: wrap; }
+.question-image-size { align-self: flex-start; }
+.question-answers { display: flex; flex-direction: column; gap: 10px; padding-top: 14px; border-top: 1px solid var(--border-subtle); }
+.question-answers h3 { font-size: 15px; }
+.question-answer { padding: 10px 12px; border-radius: 10px; background: var(--surface-soft); }
+.question-answer .question-author { margin: 0; }
+.question-answer p { margin: 5px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.question-answer-form { display: flex; align-items: center; gap: 8px; }
+.question-answer-form .in { min-width: 0; }
+.question-controls { justify-content: flex-end; padding-top: 10px; border-top: 1px solid var(--border-subtle); }
+.question-image-backdrop { position: fixed; inset: 0; z-index: 1000; display: grid; place-items: center; padding: 20px; background: rgb(0 0 0 / 72%); }
+.question-image-dialog { width: min(100%, 1000px); max-height: min(92vh, 900px); overflow: auto; padding: 14px; border: 1px solid var(--border); border-radius: 16px; background: var(--surface); color: var(--text); }
+.question-image-dialog header { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
+.question-image-dialog h2 { min-width: 0; overflow-wrap: anywhere; font-size: 18px; }
+.question-image-dialog img { display: block; max-width: 100%; max-height: calc(92vh - 100px); margin: 0 auto; object-fit: contain; }
+@media (max-width: 640px) {
+  .question-compose-actions, .question-feed-heading, .question-card-header { align-items: stretch; flex-direction: column; }
+  .question-compose-actions .btn { width: 100%; }
+  .question-filter { width: 100%; max-width: none; flex: none; }
+  .question-answer-form { align-items: stretch; }
+  .question-status-actions { width: 100%; flex-wrap: wrap; }
+  .question-image-backdrop { padding: 10px; }
+}
+
 @media (max-width: 760px) {
   .campus-board .page-header, .campus-polls .page-header { flex-direction: column; }
   .campus-polls .poll-card-header { flex-direction: column; }
