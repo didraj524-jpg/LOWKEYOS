@@ -1,8 +1,9 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../auth.jsx';
 import CampusLogo from '../components/CampusLogo.jsx';
 import InstallAppButton from '../components/InstallAppButton.jsx';
+import AccountMenu, { ThemeToggleButton } from '../components/AccountMenu.jsx';
 
 // One shared layout for both screens; `mode` decides which fields and text to show.
 function AuthScreen({ mode }) {
@@ -12,6 +13,12 @@ function AuthScreen({ mode }) {
   const [form, setForm] = useState({ name: '', email: '', password: '' });
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [theme, setTheme] = useState(() => document.documentElement.dataset.theme || 'light');
+
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme;
+    localStorage.setItem('lowkeyos_theme', theme);
+  }, [theme]);
 
   const update = (field) => (e) => setForm({ ...form, [field]: e.target.value });
 
@@ -31,8 +38,12 @@ function AuthScreen({ mode }) {
 
   return (
     <div className="auth">
+      <div className="auth-toolbar">
+        <ThemeToggleButton theme={theme} onToggle={() => setTheme((current) => current === 'dark' ? 'light' : 'dark')} />
+        <AccountMenu user={null} />
+      </div>
       <section className="auth-hero">
-        <CampusLogo className="brand-lockup auth-brand-lockup" dark={document.documentElement.dataset.theme === 'dark'} />
+        <CampusLogo className="brand-lockup auth-brand-lockup" dark={theme === 'dark'} />
         <div>
           <h1>Your whole semester, in one place.</h1>
           <p>Timetable, deadlines, notes and previous year questions, built for students at NIT Agartala.</p>

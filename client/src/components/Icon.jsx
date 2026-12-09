@@ -11,6 +11,7 @@ const PATHS = {
   edit: 'M4 20h4L19 9l-4-4L4 16z',
   message: 'M20 11.5a7.5 7.5 0 01-7.5 7.5H7l-4 2v-5.5a7.5 7.5 0 117 3.5',
   more: 'M5 12h.01M12 12h.01M19 12h.01',
+  user: 'M20 21a8 8 0 00-16 0M12 13a5 5 0 100-10 5 5 0 000 10z',
 };
 
 export default function Icon({ name, size = 20 }) {

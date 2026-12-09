@@ -4,7 +4,7 @@ import { useAuth } from '../auth.jsx';
 import { api } from '../api.js';
 import Icon from './Icon.jsx';
 import CampusLogo from './CampusLogo.jsx';
-import InstallAppButton from './InstallAppButton.jsx';
+import AccountMenu, { ThemeToggleButton } from './AccountMenu.jsx';
 
 const NAV = [
   { to: '/', label: 'Dashboard', icon: 'dashboard', end: true },
@@ -23,7 +23,6 @@ export default function Layout() {
   const [theme, setTheme] = useState(() => document.documentElement.dataset.theme || 'light');
   const [supportUnreadCount, setSupportUnreadCount] = useState(0);
   const [activityCounts, setActivityCounts] = useState({});
-  const [mobileMoreOpen, setMobileMoreOpen] = useState(false);
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
@@ -77,14 +76,14 @@ export default function Layout() {
     logout();
     navigate('/login');
   };
+  const toggleTheme = () => setTheme((current) => current === 'dark' ? 'light' : 'dark');
 
   const visibleNav = NAV.filter((item) => (!offlineMode || item.to === '/timetable')
     && (!item.adminOnly || user?.isAdmin) && (!item.studentOnly || !user?.isAdmin));
   const renderNavLink = (item, mobile = false) => (
     <NavLink key={`${mobile ? 'mobile' : 'desktop'}-${item.to}`} to={item.to} end={item.end}
       className={`nav${mobile ? ' mobile-tab' : ''}`}
-      aria-label={mobile && item.to === '/library' ? 'Notes and PYQs' : undefined}
-      onClick={() => setMobileMoreOpen(false)}>
+      aria-label={mobile && item.to === '/library' ? 'Notes and PYQs' : undefined}>
       <Icon name={item.icon} />
       <span>{mobile ? ({ '/': 'Home', '/board': 'Board', '/library': 'PYQs', '/support': 'Support' }[item.to] || item.label) : item.label}</span>
       {item.activityType && Number(activityCounts[item.activityType]) > 0 && (
@@ -105,41 +104,15 @@ export default function Layout() {
       <aside className="sidebar">
         <div className="mobile-topbar">
           <div className="brand"><CampusLogo className="brand-lockup" dark={theme === 'dark'} /></div>
-          {!offlineMode && <button className="mobile-more-toggle" type="button" aria-expanded={mobileMoreOpen}
-            aria-controls="mobile-more-panel" onClick={() => setMobileMoreOpen((open) => !open)}>
-            <Icon name="more" size={22} /><span>Menu</span>
-          </button>}
+          <div className="topbar-actions">
+            <ThemeToggleButton theme={theme} onToggle={toggleTheme} />
+            <AccountMenu user={user} onSignOut={signOut} />
+          </div>
         </div>
         <nav className="desktop-nav" aria-label="Main">
           {visibleNav.map((item) => renderNavLink(item))}
         </nav>
         <div className="sidebar-spacer" />
-        <button className="ghost theme-toggle" onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')} aria-pressed={theme === 'dark'}>
-          <span aria-hidden="true">{theme === 'dark' ? '☀️' : '🌙'}</span>
-          {theme === 'dark' ? 'Light mode' : 'Dark mode'}
-        </button>
-        <div className="sidebar-user">
-          <div>
-            <div style={{ fontWeight: 600 }}>{user.name}</div>
-            <div className="muted small" style={{ overflowWrap: 'anywhere' }}>{user.email}</div>
-          </div>
-          <button className="ghost" onClick={signOut}>Sign out</button>
-        </div>
-        {mobileMoreOpen && (
-          <div className="mobile-more-panel" id="mobile-more-panel" aria-label="More pages and settings">
-            <p className="mobile-menu-heading">Install and account</p>
-            <InstallAppButton />
-            <button className="ghost theme-toggle" onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')} aria-pressed={theme === 'dark'}>
-              <span aria-hidden="true">{theme === 'dark' ? '☀️' : '🌙'}</span>
-              {theme === 'dark' ? 'Light mode' : 'Dark mode'}
-            </button>
-            <div className="mobile-account">
-              <span className="muted small">Signed in as</span>
-              <strong>{user.name}</strong>
-              <button className="ghost" onClick={signOut}>Sign out</button>
-            </div>
-          </div>
-        )}
         {!offlineMode && (
           <nav className="mobile-tab-bar" aria-label="Main navigation">
             {visibleNav.map((item) => renderNavLink(item, true))}
@@ -147,6 +120,10 @@ export default function Layout() {
         )}
       </aside>
       <main className="main">
+        <div className="desktop-app-toolbar">
+          <ThemeToggleButton theme={theme} onToggle={toggleTheme} />
+          <AccountMenu user={user} onSignOut={signOut} />
+        </div>
         <Outlet />
       </main>
     </div>
