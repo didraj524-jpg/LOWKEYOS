@@ -575,6 +575,14 @@ body, .sidebar, .main, .card, .dropzone, .library-tools, .subject-folder, .auth-
 .syllabus-editor-actions, .syllabus-entry-header, .syllabus-entry-actions, .syllabus-image-actions, .syllabus-admin-actions { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .syllabus-feed { display: flex; flex-direction: column; gap: 12px; }
 .syllabus-filters { margin-bottom: 4px; }
+.syllabus-folder { overflow: hidden; border: 1px solid var(--border); border-radius: 14px; background: var(--surface); }
+.syllabus-folder-toggle { display: flex; align-items: center; gap: 14px; width: 100%; padding: 16px; border: 0; color: var(--text); background: var(--surface-soft); text-align: left; cursor: pointer; }
+.syllabus-folder-toggle > svg:first-child { flex: 0 0 auto; color: var(--accent-text); }
+.syllabus-folder-toggle > svg:last-child { flex: 0 0 auto; margin-left: auto; }
+.syllabus-folder-toggle:focus-visible { outline: 2px solid var(--accent); outline-offset: -3px; }
+.syllabus-folder-heading { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.syllabus-folder-heading strong { overflow-wrap: anywhere; font-size: 17px; }
+.syllabus-folder-contents { display: flex; flex-direction: column; gap: 12px; padding: 12px; }
 .syllabus-entry { display: flex; flex-direction: column; gap: 14px; }
 .syllabus-entry-header { align-items: flex-start; }
 .syllabus-entry-header h2 { margin-top: 8px; font-size: 21px; }

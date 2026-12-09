@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { api } from '../api.js';
 import { useAuth } from '../auth.jsx';
 import { usePageActivation } from '../components/usePageActivation.js';
+import Icon from '../components/Icon.jsx';
 import { compressSyllabusImage } from '../imageCompression.js';
 
 const MAX_SYLLABUS_IMAGE_BYTES = 300 * 1024;
@@ -15,6 +16,7 @@ export default function Syllabus() {
   const [subjects, setSubjects] = useState([]);
   const [filterSubject, setFilterSubject] = useState('');
   const [filterExam, setFilterExam] = useState('');
+  const [openSubjects, setOpenSubjects] = useState(() => new Set());
   const [subject, setSubject] = useState('');
   const [subjectChoice, setSubjectChoice] = useState('');
   const [examType, setExamType] = useState('midterm');
@@ -108,6 +110,7 @@ export default function Syllabus() {
       if (editingId) await api.uploadPut(`/syllabi/${editingId}`, form);
       else await api.upload('/syllabi', form);
       setSuccess(editingId ? 'Syllabus updated.' : 'Syllabus published.');
+      setOpenSubjects((current) => new Set(current).add(subject.trim()));
       resetForm();
       await refresh();
     } catch (err) {
@@ -168,6 +171,20 @@ export default function Syllabus() {
   const visibleSyllabi = (syllabi || []).filter((entry) =>
     (!filterSubject || entry.subject === filterSubject)
       && (!filterExam || entry.exam_type === filterExam));
+  const syllabusGroups = visibleSyllabi.reduce((groups, entry) => {
+    if (!groups[entry.subject]) groups[entry.subject] = [];
+    groups[entry.subject].push(entry);
+    return groups;
+  }, {});
+
+  const toggleSubjectFolder = (folderSubject) => {
+    setOpenSubjects((current) => {
+      const next = new Set(current);
+      if (next.has(folderSubject)) next.delete(folderSubject);
+      else next.add(folderSubject);
+      return next;
+    });
+  };
 
   return (
     <section className="page syllabus-page">
@@ -269,7 +286,20 @@ export default function Syllabus() {
         {syllabi === null && !error && <p className="muted">Loading syllabi…</p>}
         {syllabi?.length === 0 && <div className="card empty">No syllabi have been published yet.</div>}
         {syllabi?.length > 0 && visibleSyllabi.length === 0 && <div className="card empty">No syllabi match these filters.</div>}
-        {visibleSyllabi.map((entry) => (
+        {Object.entries(syllabusGroups).map(([folderSubject, entries]) => {
+          const isOpen = openSubjects.has(folderSubject);
+          return (
+          <section className={`syllabus-folder${isOpen ? ' is-open' : ''}`} key={folderSubject}>
+            <button className="syllabus-folder-toggle" type="button" aria-expanded={isOpen}
+              onClick={() => toggleSubjectFolder(folderSubject)}>
+              <Icon name="folder" size={24} />
+              <span className="syllabus-folder-heading">
+                <strong>{folderSubject}</strong>
+                <span className="muted small">{entries.length} {entries.length === 1 ? 'syllabus' : 'syllabi'}</span>
+              </span>
+              <Icon name={isOpen ? 'chevronDown' : 'chevronRight'} size={20} />
+            </button>
+            {isOpen && <div className="syllabus-folder-contents">{entries.map((entry) => (
           <article className="card syllabus-entry" key={entry.id}>
             <header className="syllabus-entry-header">
               <div>
@@ -304,7 +334,10 @@ export default function Syllabus() {
               )}
             </footer>
           </article>
-        ))}
+            ))}</div>}
+          </section>
+          );
+        })}
       </section>
     </section>
   );
