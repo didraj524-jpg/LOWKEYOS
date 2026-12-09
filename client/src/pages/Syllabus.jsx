@@ -2,7 +2,9 @@ import { useEffect, useState } from 'react';
 import { api } from '../api.js';
 import { useAuth } from '../auth.jsx';
 import { usePageActivation } from '../components/usePageActivation.js';
+import { compressSyllabusImage } from '../imageCompression.js';
 
+const MAX_SYLLABUS_IMAGE_BYTES = 300 * 1024;
 const formatBytes = (bytes) => `${Math.max(1, Math.ceil(Number(bytes || 0) / 1024))} KB`;
 const dateLabel = (value) => new Date(value).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
 const CUSTOM_SUBJECT = '__custom_subject__';
@@ -24,6 +26,7 @@ export default function Syllabus() {
   const [openingImageId, setOpeningImageId] = useState(null);
   const [busyId, setBusyId] = useState(null);
   const [busy, setBusy] = useState(false);
+  const [compressing, setCompressing] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
 
@@ -71,9 +74,27 @@ export default function Syllabus() {
     document.getElementById('syllabus-editor')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
 
+  const selectImage = async (event) => {
+    const selected = event.target.files?.[0];
+    setImage(null);
+    setError('');
+    if (!selected) return;
+    setCompressing(true);
+    try {
+      const compressed = await compressSyllabusImage(selected);
+      if (compressed.size > MAX_SYLLABUS_IMAGE_BYTES) throw new Error('The compressed image must be 300 KB or smaller.');
+      setImage(compressed);
+    } catch (err) {
+      setError(err.message);
+      event.target.value = '';
+    } finally {
+      setCompressing(false);
+    }
+  };
+
   const saveSyllabus = async (event) => {
     event.preventDefault();
-    if (!subject.trim() || (format === 'text' && !contentText.trim()) || (format === 'image' && !image && !editingId)) return;
+    if (!subject.trim() || compressing || (format === 'text' && !contentText.trim()) || (format === 'image' && !image && !editingId)) return;
     setBusy(true);
     setError('');
     setSuccess('');
@@ -212,17 +233,18 @@ export default function Syllabus() {
           ) : (
             <label className="field">Syllabus image
               <input id="syllabus-image" className="in" type="file" accept="image/png,image/jpeg,image/webp"
-                onChange={(event) => setImage(event.target.files?.[0] || null)} />
+                disabled={compressing} onChange={selectImage} />
               <span className="muted small">
-                PNG, JPG or WEBP, up to 15 MB. {editingId ? 'Leave this empty to keep the current image.' : 'The image is stored privately in B2.'}
+                Images are automatically compressed on this device to 300 KB or less before upload. {editingId ? 'Leave this empty to keep the current image.' : 'Compressed images are stored privately in B2.'}
               </span>
-              {image && <span className="tag soon">Selected · {image.name} · {formatBytes(image.size)}</span>}
+              {compressing && <span className="muted small" role="status">Compressing image on this device…</span>}
+              {image && <span className="tag soon">Ready to upload · {formatBytes(image.size)} after compression</span>}
             </label>
           )}
           <div className="syllabus-editor-actions">
             {editingId && <button className="ghost" type="button" disabled={busy} onClick={resetForm}>Cancel edit</button>}
-            <button className="btn" disabled={busy || !subject.trim() || (format === 'text' && !contentText.trim()) || (format === 'image' && !image && !editingId)}>
-              {busy ? 'Saving…' : editingId ? 'Save changes' : 'Publish syllabus'}
+            <button className="btn" disabled={busy || compressing || !subject.trim() || (format === 'text' && !contentText.trim()) || (format === 'image' && !image && !editingId)}>
+              {compressing ? 'Compressing image…' : busy ? 'Saving…' : editingId ? 'Save changes' : 'Publish syllabus'}
             </button>
           </div>
         </form>

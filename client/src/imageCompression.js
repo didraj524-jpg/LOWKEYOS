@@ -1,4 +1,5 @@
-const MAX_IMAGE_BYTES = 500 * 1024;
+const QUESTION_MAX_IMAGE_BYTES = 500 * 1024;
+const SYLLABUS_MAX_IMAGE_BYTES = 300 * 1024;
 const MAX_DIMENSION = 2200;
 
 function canvasBlob(canvas, type, quality) {
@@ -11,7 +12,7 @@ function canvasBlob(canvas, type, quality) {
 }
 
 // Every selected image is re-encoded and resized before it can be submitted.
-export async function compressQuestionImage(file) {
+async function compressImage(file, { maxBytes, filename, sizeLabel }) {
   if (!file?.type?.startsWith('image/')) throw new Error('Choose an image file.');
   let bitmap;
   try {
@@ -40,9 +41,9 @@ export async function compressQuestionImage(file) {
         let blob = await canvasBlob(canvas, 'image/webp', quality);
         if (blob.type !== 'image/webp') blob = await canvasBlob(canvas, 'image/jpeg', quality);
         bestBlob = blob;
-        if (blob.size <= MAX_IMAGE_BYTES) {
+        if (blob.size <= maxBytes) {
           const extension = blob.type === 'image/webp' ? 'webp' : 'jpg';
-          return new File([blob], `question-diagram.${extension}`, {
+          return new File([blob], `${filename}.${extension}`, {
             type: blob.type,
             lastModified: Date.now(),
           });
@@ -51,12 +52,28 @@ export async function compressQuestionImage(file) {
       scale *= 0.82;
     }
 
-    if (bestBlob?.size <= MAX_IMAGE_BYTES) {
+    if (bestBlob?.size <= maxBytes) {
       const extension = bestBlob.type === 'image/webp' ? 'webp' : 'jpg';
-      return new File([bestBlob], `question-diagram.${extension}`, { type: bestBlob.type });
+      return new File([bestBlob], `${filename}.${extension}`, { type: bestBlob.type });
     }
-    throw new Error('This image could not be reduced below 500 KB. Try a smaller or simpler image.');
+    throw new Error(`This image could not be reduced below ${sizeLabel}. Try a smaller or simpler image.`);
   } finally {
     bitmap.close();
   }
+}
+
+export function compressQuestionImage(file) {
+  return compressImage(file, {
+    maxBytes: QUESTION_MAX_IMAGE_BYTES,
+    filename: 'question-diagram',
+    sizeLabel: '500 KB',
+  });
+}
+
+export function compressSyllabusImage(file) {
+  return compressImage(file, {
+    maxBytes: SYLLABUS_MAX_IMAGE_BYTES,
+    filename: 'syllabus-image',
+    sizeLabel: '300 KB',
+  });
 }

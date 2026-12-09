@@ -115,6 +115,8 @@ All routes except register, login, and password reset need the header `Authoriza
 
 Course Q&A images are always re-encoded and resized in the browser before upload, then capped at 500 KB by the server. On Render, images are stored as private B2 objects under the `course-questions/` prefix. They are deleted when resolved or after seven days; question text and answers remain after image deletion. The app retries cleanup while its server process is running. A B2 lifecycle rule scoped only to `course-questions/` can serve as a cleanup safety net while Render's free web service is asleep; B2 processes lifecycle rules periodically, so physical deletion may happen after the seven-day mark.
 
+Syllabus images are re-encoded and resized in the browser before upload and capped at 300 KB by the server. New syllabus images are stored in B2 under `syllabi/`; replacing or deleting a syllabus removes its old image. Syllabus pages load image metadata only; the image bytes are fetched when a student chooses to view or download an image. Syllabi already uploaded before this size limit was introduced keep their existing size until an admin replaces them.
+
 ## Deploy it without keeping your Mac on
 
 The app can run as one Docker web service (React UI + Express API), use the existing Neon PostgreSQL database, and store shared uploads in Backblaze B2 through its Native API. Render's free web service can sleep when idle, so the first visit after inactivity may take longer. Its local disk is temporary; keep `UPLOAD_STORAGE=b2` so uploaded files survive restarts.

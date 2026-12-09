@@ -11,7 +11,7 @@ import { asyncHandler, HttpError, badRequest, notFound, parseId, requiredText } 
 import { requireAdmin } from '../middleware/requireAdmin.js';
 
 const router = Router();
-const MAX_IMAGE_BYTES = 15 * 1024 * 1024;
+const MAX_IMAGE_BYTES = 300 * 1024;
 const uploadDir = path.resolve(config.uploadDir);
 const imageDir = path.join(uploadDir, 'syllabi');
 await fs.mkdir(imageDir, { recursive: true });
@@ -31,7 +31,7 @@ const upload = multer({
   },
 });
 const parseSyllabusImage = (req, res, next) => upload.single('file')(req, res, (err) => {
-  if (err?.code === 'LIMIT_FILE_SIZE') return next(new HttpError(413, 'Syllabus images must be 15 MB or smaller.'));
+  if (err?.code === 'LIMIT_FILE_SIZE') return next(new HttpError(413, 'Syllabus images must be compressed to 300 KB or smaller before upload.'));
   next(err);
 });
 
