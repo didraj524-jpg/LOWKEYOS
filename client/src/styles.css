@@ -517,6 +517,12 @@ body, .sidebar, .main, .card, .dropzone, .library-tools, .subject-folder, .auth-
 .question-resolved { opacity: .88; }
 .question-diagram-row { justify-content: flex-start; flex-wrap: wrap; }
 .question-image-size { align-self: flex-start; }
+.question-main { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-items: start; }
+.question-main.has-diagram { grid-template-columns: minmax(0, 1.15fr) minmax(250px, .85fr); }
+.question-copy { display: flex; flex-direction: column; align-items: flex-start; gap: 14px; min-width: 0; }
+.question-inline-diagram { min-width: 0; padding: 10px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface-soft); }
+.question-inline-diagram-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
+.question-inline-diagram img { display: block; width: 100%; max-height: 480px; object-fit: contain; border-radius: 8px; }
 .question-answers { display: flex; flex-direction: column; gap: 10px; padding-top: 14px; border-top: 1px solid var(--border-subtle); }
 .question-answers h3 { font-size: 15px; }
 .question-answer { padding: 10px 12px; border-radius: 10px; background: var(--surface-soft); }
@@ -525,19 +531,14 @@ body, .sidebar, .main, .card, .dropzone, .library-tools, .subject-folder, .auth-
 .question-answer-form { display: flex; align-items: center; gap: 8px; }
 .question-answer-form .in { min-width: 0; }
 .question-controls { justify-content: flex-end; padding-top: 10px; border-top: 1px solid var(--border-subtle); }
-.question-image-backdrop { position: fixed; inset: 0; z-index: 1000; display: grid; place-items: center; padding: 20px; background: rgb(0 0 0 / 72%); }
-.question-image-dialog { width: min(100%, 1000px); max-height: min(92vh, 900px); overflow: auto; padding: 14px; border: 1px solid var(--border); border-radius: 16px; background: var(--surface); color: var(--text); }
-.question-image-dialog header { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
-.question-image-dialog h2 { min-width: 0; overflow-wrap: anywhere; font-size: 18px; }
-.question-image-dialog img { display: block; max-width: 100%; max-height: calc(92vh - 100px); margin: 0 auto; object-fit: contain; }
 @media (max-width: 640px) {
   .question-compose-actions, .question-feed-heading, .question-card-header { align-items: stretch; flex-direction: column; }
   .question-compose-actions .btn { width: 100%; }
   .question-filter { width: 100%; max-width: none; flex: none; }
   .question-answer-form { align-items: stretch; }
   .question-status-actions { width: 100%; flex-wrap: wrap; }
-  .question-image-backdrop { padding: 10px; }
 }
+@media (max-width: 760px) { .question-main.has-diagram { grid-template-columns: minmax(0, 1fr); } }
 
 @media (max-width: 760px) {
   .campus-board .page-header, .campus-polls .page-header { flex-direction: column; }

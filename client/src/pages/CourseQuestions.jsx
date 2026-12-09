@@ -21,7 +21,7 @@ export default function CourseQuestions() {
   const [answerDrafts, setAnswerDrafts] = useState({});
   const [busyId, setBusyId] = useState(null);
   const [openingImageId, setOpeningImageId] = useState(null);
-  const [preview, setPreview] = useState(null);
+  const [expandedDiagram, setExpandedDiagram] = useState(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
 
@@ -41,14 +41,15 @@ export default function CourseQuestions() {
   }, [filterSubject]);
 
   useEffect(() => {
-    if (!preview) return undefined;
-    const closeOnEscape = (event) => { if (event.key === 'Escape') setPreview(null); };
-    window.addEventListener('keydown', closeOnEscape);
-    return () => {
-      window.removeEventListener('keydown', closeOnEscape);
-      URL.revokeObjectURL(preview.url);
-    };
-  }, [preview]);
+    if (!expandedDiagram) return undefined;
+    return () => URL.revokeObjectURL(expandedDiagram.url);
+  }, [expandedDiagram]);
+
+  useEffect(() => {
+    if (expandedDiagram && questions?.some((question) => question.id === expandedDiagram.questionId && !question.has_image)) {
+      setExpandedDiagram(null);
+    }
+  }, [questions, expandedDiagram]);
 
   const selectImage = async (event) => {
     const selected = event.target.files?.[0];
@@ -137,11 +138,15 @@ export default function CourseQuestions() {
   };
 
   const openImage = async (question) => {
+    if (expandedDiagram?.questionId === question.id) {
+      setExpandedDiagram(null);
+      return;
+    }
     setOpeningImageId(question.id);
     setError('');
     try {
       const url = await api.previewBlobUrl(`/questions/${question.id}/image`);
-      setPreview({ name: question.image_name || 'Question diagram', url });
+      setExpandedDiagram({ questionId: question.id, name: question.image_name || 'Question diagram', url });
     } catch (err) {
       setError(err.message);
       refresh().catch(() => {});
@@ -219,15 +224,29 @@ export default function CourseQuestions() {
                 </div>
                 <span className={`tag question-state ${question.status}`}>{question.status === 'resolved' ? 'Resolved' : 'Open'}</span>
               </header>
-              <p className="question-body">{question.body}</p>
-              {question.has_image && (
-                <div className="question-diagram-row">
-                  <button className="ghost" type="button" disabled={openingImageId === question.id} onClick={() => openImage(question)}>
-                    {openingImageId === question.id ? 'Opening…' : 'View diagram'}
-                  </button>
-                  <span className="muted small">{question.image_name} · {formatBytes(Number(question.image_bytes) || 0)}</span>
+              <div className={`question-main${expandedDiagram?.questionId === question.id ? ' has-diagram' : ''}`}>
+                <div className="question-copy">
+                  <p className="question-body">{question.body}</p>
+                  {question.has_image && (
+                    <div className="question-diagram-row">
+                      <button className="ghost" type="button" aria-expanded={expandedDiagram?.questionId === question.id}
+                        aria-controls={`question-diagram-${question.id}`} disabled={openingImageId === question.id} onClick={() => openImage(question)}>
+                        {openingImageId === question.id ? 'Opening…' : expandedDiagram?.questionId === question.id ? 'Hide diagram' : 'View diagram'}
+                      </button>
+                      <span className="muted small">{question.image_name} · {formatBytes(Number(question.image_bytes) || 0)}</span>
+                    </div>
+                  )}
                 </div>
-              )}
+                {question.has_image && expandedDiagram?.questionId === question.id && (
+                  <aside className="question-inline-diagram" id={`question-diagram-${question.id}`}>
+                    <div className="question-inline-diagram-heading">
+                      <span className="muted small">Diagram</span>
+                      <button className="link-btn" type="button" onClick={() => setExpandedDiagram(null)}>Hide</button>
+                    </div>
+                    <img src={expandedDiagram.url} alt={expandedDiagram.name} />
+                  </aside>
+                )}
+              </div>
               <section className="question-answers">
                 <h3>Answers <span className="muted small">({question.answers.length})</span></h3>
                 {question.answers.map((answer) => (
@@ -268,17 +287,6 @@ export default function CourseQuestions() {
         })}
       </section>
 
-      {preview && (
-        <div className="question-image-backdrop" role="presentation" onClick={(event) => { if (event.target === event.currentTarget) setPreview(null); }}>
-          <section className="question-image-dialog" role="dialog" aria-modal="true" aria-label={preview.name}>
-            <header>
-              <h2>{preview.name}</h2>
-              <button className="ghost" type="button" autoFocus onClick={() => setPreview(null)}>Close</button>
-            </header>
-            <img src={preview.url} alt={preview.name} />
-          </section>
-        </div>
-      )}
     </section>
   );
 }
