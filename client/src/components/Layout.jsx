@@ -148,7 +148,7 @@ export default function Layout() {
         </div>
       </aside>
       <main className="main">
-        <video className="main-live-wallpaper" autoPlay muted loop playsInline preload="metadata"
+        <video className="main-live-wallpaper" autoPlay muted loop playsInline preload="auto"
           aria-hidden="true" tabIndex={-1}>
           <source src="/dashboard-wallpaper.mp4" type="video/mp4" />
         </video>
