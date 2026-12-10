@@ -289,7 +289,7 @@ body, .sidebar, .main, .card, .dropzone, .library-tools, .subject-folder, .auth-
 .dashboard-heading p { margin: 4px 0 0; }
 .dashboard-day-summary { display: inline-flex; align-items: center; gap: 8px; padding: 8px 14px; border-radius: 999px; background: var(--success-bg); color: var(--success-text); font-size: 13px; font-weight: 650; white-space: nowrap; }
 .dashboard-overview-grid { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(280px, .8fr); gap: 18px; align-items: stretch; }
-.dashboard-next-class { position: relative; display: flex; flex-direction: column; align-items: flex-start; min-height: 194px; overflow: hidden; padding: 22px 24px; border: 1px solid var(--border); border-radius: 16px; background: var(--selected-bg); color: var(--selected-text); }
+.dashboard-next-class { position: relative; display: flex; flex-direction: column; align-items: flex-start; min-height: 194px; overflow: hidden; padding: 22px 24px; border: 1px solid color-mix(in srgb, var(--accent) 32%, var(--border)); border-radius: 16px; background: linear-gradient(135deg, color-mix(in srgb, var(--selected-bg) 94%, transparent), color-mix(in srgb, var(--selected-bg) 84%, transparent)); box-shadow: inset 0 1px 0 color-mix(in srgb, #fff 18%, transparent), 0 12px 32px color-mix(in srgb, var(--selected-bg) 12%, transparent); color: var(--selected-text); -webkit-backdrop-filter: blur(18px) saturate(145%); backdrop-filter: blur(18px) saturate(145%); }
 .dashboard-next-class::before { position: absolute; inset: 0 auto 0 0; width: 4px; background: var(--accent); content: ''; }
 .dashboard-eyebrow { color: var(--accent-text); font-size: 11px; font-weight: 700; letter-spacing: .08em; }
 .dashboard-next-class h2 { margin-top: 9px; font-size: 24px; }
@@ -299,7 +299,7 @@ body, .sidebar, .main, .card, .dropzone, .library-tools, .subject-folder, .auth-
 .dashboard-class-kind { padding: 4px 10px; border-radius: 999px; background: var(--tag-bg); color: var(--tag-text); font-size: 11px; font-weight: 650; text-transform: uppercase; }
 .dashboard-next-class > p { margin: 9px 0 0; color: color-mix(in srgb, var(--selected-text) 72%, transparent); font-size: 12px; }
 .dashboard-next-class .btn { align-self: flex-end; min-height: 38px; margin-top: auto; padding: 7px 16px; border: 0; border-radius: 10px; background: var(--accent); color: var(--app-bg); font-size: 13px; font-weight: 700; text-decoration: none; }
-.dashboard-deadlines, .dashboard-schedule, .dashboard-activity { min-width: 0; }
+.dashboard-deadlines, .dashboard-schedule, .dashboard-activity { min-width: 0; border-color: color-mix(in srgb, var(--accent) 16%, var(--border)); background: linear-gradient(145deg, color-mix(in srgb, var(--surface) 92%, transparent), color-mix(in srgb, var(--surface-soft) 82%, transparent)); box-shadow: inset 0 1px 0 color-mix(in srgb, #fff 40%, transparent), 0 10px 28px color-mix(in srgb, var(--text) 5%, transparent); -webkit-backdrop-filter: blur(16px) saturate(140%); backdrop-filter: blur(16px) saturate(140%); }
 .dashboard-section-heading { align-items: flex-start; margin-bottom: 12px; }
 .dashboard-section-heading h2 { font-size: 17px; }
 .dashboard-section-heading p { margin: 3px 0 0; }
@@ -315,8 +315,8 @@ body, .sidebar, .main, .card, .dropzone, .library-tools, .subject-folder, .auth-
 .dashboard-tools { display: flex; flex-direction: column; gap: 10px; }
 .dashboard-tools-heading { margin-bottom: 0; }
 .dashboard-tool-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
-.dashboard-tool { display: flex; align-items: center; gap: 10px; min-width: 0; min-height: 68px; padding: 12px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); color: var(--text); text-decoration: none; transition: background-color 140ms ease, border-color 140ms ease, transform 140ms ease; }
-.dashboard-tool:hover { transform: translateY(-1px); border-color: var(--accent); background: var(--surface-soft); }
+.dashboard-tool { display: flex; align-items: center; gap: 10px; min-width: 0; min-height: 68px; padding: 12px; border: 1px solid color-mix(in srgb, var(--accent) 14%, var(--border)); border-radius: 12px; background: linear-gradient(145deg, color-mix(in srgb, var(--surface) 90%, transparent), color-mix(in srgb, var(--surface-soft) 80%, transparent)); box-shadow: inset 0 1px 0 color-mix(in srgb, #fff 36%, transparent); color: var(--text); text-decoration: none; -webkit-backdrop-filter: blur(14px) saturate(140%); backdrop-filter: blur(14px) saturate(140%); transition: background-color 140ms ease, border-color 140ms ease, transform 140ms ease, box-shadow 140ms ease; }
+.dashboard-tool:hover { transform: translateY(-1px); border-color: var(--accent); background: linear-gradient(145deg, color-mix(in srgb, var(--surface) 94%, transparent), color-mix(in srgb, var(--accent-soft) 68%, transparent)); box-shadow: inset 0 1px 0 color-mix(in srgb, #fff 48%, transparent), 0 8px 22px color-mix(in srgb, var(--accent) 10%, transparent); }
 .dashboard-tool-icon { display: inline-flex; flex: 0 0 30px; align-items: center; justify-content: center; width: 30px; height: 30px; border-radius: 9px; background: var(--accent-soft); color: var(--accent-text); }
 .dashboard-tool-copy { flex: 1; }
 .dashboard-tool-copy strong, .dashboard-activity-link strong { font-size: 12px; }
@@ -330,6 +330,8 @@ body, .sidebar, .main, .card, .dropzone, .library-tools, .subject-folder, .auth-
 .dashboard-activity-link > span:nth-child(2) { display: flex; flex: 1; flex-direction: column; min-width: 0; }
 .dashboard-activity-link > span:last-child { color: var(--accent-text); }
 .dashboard-activity-link:hover strong { color: var(--accent-text); }
+.first-use-guide { border-color: color-mix(in srgb, var(--accent) 14%, var(--border)); background: linear-gradient(145deg, color-mix(in srgb, var(--surface) 92%, transparent), color-mix(in srgb, var(--surface-soft) 82%, transparent)); box-shadow: inset 0 1px 0 color-mix(in srgb, #fff 38%, transparent), 0 10px 28px color-mix(in srgb, var(--text) 5%, transparent); -webkit-backdrop-filter: blur(16px) saturate(140%); backdrop-filter: blur(16px) saturate(140%); }
+.first-use-guide-link { border-color: color-mix(in srgb, var(--accent) 13%, var(--border)); background: color-mix(in srgb, var(--surface) 74%, transparent); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
 
 @media (max-width: 980px) {
   .dashboard-overview-grid, .dashboard-lower-grid { grid-template-columns: minmax(0, 1fr); }
