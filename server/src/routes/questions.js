@@ -129,7 +129,7 @@ router.get('/', asyncHandler(async (req, res) => {
             ), '[]'::json) AS answers
        FROM course_questions q
        JOIN users u ON u.id = q.user_id
-      WHERE q.status <> 'deleted' AND ($3::text IS NULL OR lower(btrim(q.subject)) = lower(btrim($3)))
+      WHERE q.status <> 'deleted' AND ($3::text IS NULL OR q.subject = $3)
       ORDER BY CASE WHEN q.status = 'open' THEN 0 ELSE 1 END, q.created_at DESC
       LIMIT 100`,
     [req.userId, config.adminEmails, subject],

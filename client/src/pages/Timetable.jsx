@@ -5,7 +5,6 @@ import { markActivityRead } from '../notifications.js';
 import { getOfflineTimetable, saveOfflineTimetable } from '../offline.js';
 import { usePageActivation } from '../components/usePageActivation.js';
 import Icon from '../components/Icon.jsx';
-import { useLocation, useSearchParams } from 'react-router-dom';
 import { DAYS, DAY_NAMES, timeRange, todayIndex } from '../format.js';
 
 const KINDS = ['Lecture', 'Lab', 'Tutorial'];
@@ -79,8 +78,6 @@ function SlotForm({ slot, defaultDay, official, onSaved, onCancel }) {
 
 export default function Timetable() {
   const { user, offlineMode } = useAuth();
-  const location = useLocation();
-  const [searchParams] = useSearchParams();
   const [personalSlots, setPersonalSlots] = useState(null);
   const [officialSlots, setOfficialSlots] = useState(null);
   const [usingSavedSchedule, setUsingSavedSchedule] = useState(false);
@@ -92,14 +89,6 @@ export default function Timetable() {
   const [notice, setNotice] = useState('');
   const [copying, setCopying] = useState(false);
   const [reload, setReload] = useState(0);
-
-  useEffect(() => {
-    const sectionParam = searchParams.get('section');
-    const rawDay = searchParams.get('day');
-    const dayParam = rawDay === null ? NaN : Number(rawDay);
-    if (sectionParam === 'official' || sectionParam === 'personal') setSection(sectionParam);
-    if (Number.isInteger(dayParam) && dayParam >= 0 && dayParam < DAY_NAMES.length) setDay(dayParam);
-  }, [searchParams]);
 
   useEffect(() => {
     if (!user?.id) return undefined;
@@ -148,12 +137,6 @@ export default function Timetable() {
 
   const slots = section === 'official' ? officialSlots : personalSlots;
   const readOnly = offlineMode || usingSavedSchedule;
-
-  useEffect(() => {
-    if (!location.hash || !slots) return undefined;
-    const timer = window.setTimeout(() => document.querySelector(location.hash)?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 80);
-    return () => window.clearTimeout(timer);
-  }, [location.hash, slots, section, day]);
 
   const handleSaved = (saved) => {
     const updated = sortSlots([...slots.filter((s) => s.id !== saved.id), saved]);
@@ -268,7 +251,7 @@ export default function Timetable() {
           </div>
         )}
         {todays.map((c) => (
-          <div className="row" key={c.id} id={`timetable-slot-${c.id}`}>
+          <div className="row" key={c.id}>
             <div className="row-time">{timeRange(c.start_time, c.end_time)}</div>
             <div className="row-main">
               <div className="row-title" style={{ fontSize: 17 }}>{c.subject}</div>

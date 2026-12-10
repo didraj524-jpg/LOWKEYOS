@@ -5,7 +5,6 @@ import FilePreviewModal from '../components/FilePreviewModal.jsx';
 import { usePageActivation } from '../components/usePageActivation.js';
 import { fileSize } from '../format.js';
 import { markActivityRead } from '../notifications.js';
-import { useSearchParams } from 'react-router-dom';
 
 const FILTERS = [['all', 'All'], ['Notes', 'Notes'], ['PYQ', 'PYQs'], ['saved', 'Saved']];
 const EMPTY_FORM = { title: '', subject: '', chapter: '', kind: 'PYQ', year: '' };
@@ -80,7 +79,6 @@ function UploadForm({ onDone, onCancel, folders }) {
 }
 
 export default function Library() {
-  const [searchParams] = useSearchParams();
   const [items, setItems] = useState(null);
   const [folders, setFolders] = useState([]);
   const [years, setYears] = useState([]);
@@ -94,13 +92,6 @@ export default function Library() {
   const [error, setError] = useState('');
   const [preview, setPreview] = useState(null);
   const [previewingId, setPreviewingId] = useState(null);
-
-  useEffect(() => {
-    const subjectParam = searchParams.get('subject');
-    const kindParam = searchParams.get('kind');
-    if (subjectParam !== null) setSubject(subjectParam);
-    if (kindParam === 'PYQ' || kindParam === 'Notes') setFilter(kindParam);
-  }, [searchParams]);
 
   useEffect(() => { markActivityRead('files'); }, []);
   usePageActivation('/library', () => setReload((current) => current + 1));
@@ -161,19 +152,13 @@ export default function Library() {
       const blobUrl = await api.previewBlobUrl(`/resources/${item.id}/download?inline=true`, {
         version: `${item.created_at}:${item.size_bytes}:${item.file_name}`,
       });
-      setPreview({ resourceId: item.id, blobUrl, name: item.file_name, contentType: item.mime_type, download: () => api.download(`/resources/${item.id}/download`, item.file_name) });
+      setPreview({ blobUrl, name: item.file_name, contentType: item.mime_type, download: () => api.download(`/resources/${item.id}/download`, item.file_name) });
     } catch (err) {
       setError(err.message);
     } finally {
       setPreviewingId(null);
     }
   };
-
-  useEffect(() => {
-    const resourceId = searchParams.get('open');
-    const item = items?.find((resource) => String(resource.id) === resourceId);
-    if (item && previewingId !== item.id && preview?.resourceId !== item.id) previewFile(item);
-  }, [searchParams, items]);
 
   const remove = async (item) => {
     if (!window.confirm(`Delete "${item.title}" for everyone?`)) return;

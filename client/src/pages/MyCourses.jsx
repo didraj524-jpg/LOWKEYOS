@@ -1,14 +1,10 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
 import { api } from '../api.js';
 import { useAuth } from '../auth.jsx';
 import { DAY_NAMES, timeRange, dueLabel } from '../format.js';
 import { saveMyCourses, useMyCourses, normalizeSubject } from '../myCourses.js';
-
-function subjectQuery(subject, extra = {}) {
-  const params = new URLSearchParams({ subject, ...extra });
-  return `?${params.toString()}`;
-}
+import FilePreviewModal from '../components/FilePreviewModal.jsx';
+import CourseDetailModal from '../components/CourseDetailModal.jsx';
 
 function isSameSubject(item, selected) {
   return normalizeSubject(item) === normalizeSubject(selected);
@@ -38,6 +34,9 @@ export default function MyCourses() {
   const [error, setError] = useState('');
   const [contentError, setContentError] = useState('');
   const [reload, setReload] = useState(0);
+  const [detail, setDetail] = useState(null);
+  const [filePreview, setFilePreview] = useState(null);
+  const [openingItemId, setOpeningItemId] = useState('');
 
   useEffect(() => {
     setSelectedSubject((current) => current === (savedCourses[0] || '') ? current : (savedCourses[0] || ''));
@@ -137,6 +136,64 @@ export default function MyCourses() {
     saveMyCourses(user?.id, value ? [value] : []);
   };
 
+  const openFilePreview = async (kind, item) => {
+    const itemId = `${kind}-${item.id}`;
+    setOpeningItemId(itemId);
+    setContentError('');
+    try {
+      let url;
+      let version;
+      let name;
+      let contentType;
+      let download;
+      if (kind === 'resource') {
+        url = `/resources/${item.id}/download?inline=true`;
+        version = `${item.created_at}:${item.size_bytes}:${item.file_name}`;
+        name = item.file_name;
+        contentType = item.mime_type;
+        download = () => api.download(`/resources/${item.id}/download`, item.file_name);
+      } else {
+        url = `/syllabi/${item.id}/image`;
+        version = item.updated_at;
+        name = item.file_name || `${item.subject} syllabus`;
+        contentType = item.file_type || 'image/png';
+        const subjectSlug = item.subject.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'subject';
+        const term = item.exam_type === 'midterm' ? 'Midterm' : 'Endterm';
+        download = () => api.download(`/syllabi/${item.id}/download`, item.file_name || `${subjectSlug}-${term}-Syllabus.png`);
+      }
+      const blobUrl = await api.previewBlobUrl(url, { version });
+      setDetail(null);
+      setFilePreview({ blobUrl, name, contentType, download });
+    } catch (err) {
+      setContentError(err.message || 'Could not open this file.');
+    } finally {
+      setOpeningItemId('');
+    }
+  };
+
+  const openItem = async (kind, item) => {
+    if (kind === 'resource') return openFilePreview('resource', item);
+    if (kind === 'syllabus' && item.has_image) return openFilePreview('syllabus', item);
+    if (kind === 'question' && item.has_image) {
+      const itemId = `question-${item.id}`;
+      setOpeningItemId(itemId);
+      setContentError('');
+      try {
+        const diagramUrl = await api.previewBlobUrl(`/questions/${item.id}/image`, {
+          version: `${item.created_at}:${item.image_bytes || ''}`,
+        });
+        setDetail({ kind, item, diagramUrl });
+      } catch (err) {
+        setContentError(err.message || 'Could not open this question diagram.');
+        setDetail({ kind, item });
+      } finally {
+        setOpeningItemId('');
+      }
+      return;
+    }
+    setDetail({ kind, item });
+  };
+
   const refresh = async () => {
     setLoadingSubjects(true);
     try {
@@ -157,7 +214,6 @@ export default function MyCourses() {
     if (selectedSubject) setReload((current) => current + 1);
   };
 
-  const subjectParam = selectedSubject ? encodeURIComponent(selectedSubject) : '';
   const total = visible ? visible.schedule.length + visible.syllabi.length + visible.resources.length
     + visible.questions.length + visible.deadlines.length : 0;
 
@@ -198,37 +254,39 @@ export default function MyCourses() {
 
           <SummarySection title="Timetable" count={visible.schedule.length} emptyText="No timetable entries for this subject yet.">
             {visible.schedule.map((slot) => (
-              <Link className="course-finder-item" key={`${slot.schedule}-${slot.id}`} to={`/timetable?section=${slot.schedule}&day=${slot.day}#timetable-slot-${slot.id}`}>
+              <button className="course-finder-item" type="button" key={`${slot.schedule}-${slot.id}`} onClick={() => openItem('schedule', slot)} disabled={Boolean(openingItemId)}>
                 <span className="course-finder-item-title">{DAY_NAMES[slot.day]} · {timeRange(slot.start_time, slot.end_time)}</span>
                 <span className="muted small">{slot.kind}{slot.room ? ` · ${slot.room}` : ''} · {slot.schedule === 'official' ? 'Official timetable' : 'My timetable'}</span>
-              </Link>
+              </button>
             ))}
           </SummarySection>
 
           <SummarySection title="Syllabus" count={visible.syllabi.length} emptyText="No syllabus has been published for this subject yet.">
             {visible.syllabi.map((entry) => (
-              <Link className="course-finder-item" key={entry.id} to={`/syllabus${subjectQuery(selectedSubject, { entry: entry.id })}`}>
+              <button className="course-finder-item" type="button" key={entry.id} onClick={() => openItem('syllabus', entry)} disabled={Boolean(openingItemId)}>
                 <span className="course-finder-item-title">{entry.exam_type === 'midterm' ? 'Midterm' : 'Endterm'} syllabus</span>
                 <span className="muted small">{entry.has_image ? entry.file_name || 'Image syllabus' : 'Text syllabus'} · Updated {new Date(entry.updated_at).toLocaleDateString()}</span>
-              </Link>
+              </button>
             ))}
           </SummarySection>
 
           <SummarySection title="Notes and PYQs" count={visible.resources.length} emptyText="No shared notes or PYQs for this subject yet.">
             {visible.resources.map((resource) => (
-              <Link className="course-finder-item" key={resource.id} to={`/library${subjectQuery(selectedSubject, { kind: resource.kind, open: resource.id })}`}>
+              <button className="course-finder-item" type="button" key={resource.id} onClick={() => openItem('resource', resource)} disabled={Boolean(openingItemId)}>
                 <span className="course-finder-item-title">{resource.title}</span>
                 <span className="muted small">{resource.kind}{resource.chapter ? ` · ${resource.chapter}` : ''}{resource.year ? ` · ${resource.year}` : ''} · {resource.file_name}</span>
-              </Link>
+                {openingItemId === `resource-${resource.id}` && <span className="muted small" role="status">Opening preview…</span>}
+              </button>
             ))}
           </SummarySection>
 
           <SummarySection title="Course Q&A" count={visible.questions.length} emptyText="No questions for this subject yet.">
             {visible.questions.map((question) => (
-              <Link className="course-finder-item" key={question.id} to={`/questions${subjectQuery(selectedSubject)}#question-${question.id}`}>
+              <button className="course-finder-item" type="button" key={question.id} onClick={() => openItem('question', question)} disabled={Boolean(openingItemId)}>
                 <span className="course-finder-item-title">{question.body}</span>
                 <span className="muted small">{question.status === 'resolved' ? 'Resolved' : 'Open'} · {question.answers?.length || 0} {(question.answers?.length || 0) === 1 ? 'answer' : 'answers'} · {question.author_name}</span>
-              </Link>
+                {openingItemId === `question-${question.id}` && <span className="muted small" role="status">Opening question…</span>}
+              </button>
             ))}
           </SummarySection>
 
@@ -236,15 +294,17 @@ export default function MyCourses() {
             {visible.deadlines.map((deadline) => {
               const due = dueLabel(deadline.due_date, deadline.done);
               return (
-                <Link className="course-finder-item" key={`${deadline.scope}-${deadline.id}`} to={`/deadlines?scope=${deadline.scope}&subject=${subjectParam}#deadline-${deadline.id}`}>
+                <button className="course-finder-item" type="button" key={`${deadline.scope}-${deadline.id}`} onClick={() => openItem('deadline', deadline)} disabled={Boolean(openingItemId)}>
                   <span className="course-finder-item-title">{deadline.title}</span>
                   <span className="muted small">{deadline.scope === 'official' ? 'Official' : 'Personal'} · {due.text}{deadline.done ? ' · Done' : ''}</span>
-                </Link>
+                </button>
               );
             })}
           </SummarySection>
         </>
       )}
+      {detail && <CourseDetailModal detail={detail} onClose={() => setDetail(null)} />}
+      {filePreview && <FilePreviewModal file={filePreview} onClose={() => setFilePreview(null)} onDownload={filePreview.download} />}
     </section>
   );
 }

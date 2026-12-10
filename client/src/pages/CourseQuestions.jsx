@@ -3,7 +3,6 @@ import { api } from '../api.js';
 import { useAuth } from '../auth.jsx';
 import { compressQuestionImage } from '../imageCompression.js';
 import { usePageActivation } from '../components/usePageActivation.js';
-import { useLocation, useSearchParams } from 'react-router-dom';
 
 const MAX_IMAGE_BYTES = 500 * 1024;
 const MAX_QUESTION_LENGTH = 4000;
@@ -13,8 +12,6 @@ const dateLabel = (value) => new Date(value).toLocaleString(undefined, { dateSty
 
 export default function CourseQuestions() {
   const { user } = useAuth();
-  const location = useLocation();
-  const [searchParams] = useSearchParams();
   const [questions, setQuestions] = useState(null);
   const [subjects, setSubjects] = useState([]);
   const [filterSubject, setFilterSubject] = useState('');
@@ -28,11 +25,6 @@ export default function CourseQuestions() {
   const [expandedDiagram, setExpandedDiagram] = useState(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
-
-  useEffect(() => {
-    const subjectParam = searchParams.get('subject');
-    if (subjectParam !== null) setFilterSubject(subjectParam);
-  }, [searchParams]);
 
   const refresh = async () => {
     const suffix = filterSubject ? `?subject=${encodeURIComponent(filterSubject)}` : '';
@@ -49,12 +41,6 @@ export default function CourseQuestions() {
     refresh().catch((err) => setError(err.message));
   }, [filterSubject]);
   usePageActivation('/questions', () => refresh().catch((err) => setError(err.message)));
-
-  useEffect(() => {
-    if (!location.hash || !questions) return undefined;
-    const timer = window.setTimeout(() => document.querySelector(location.hash)?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 100);
-    return () => window.clearTimeout(timer);
-  }, [location.hash, questions]);
 
   useEffect(() => {
     if (!expandedDiagram) return undefined;
@@ -242,7 +228,7 @@ export default function CourseQuestions() {
         {questions?.map((question) => {
           const canManage = question.is_mine || user?.isAdmin;
           return (
-            <article className={`card question-card${question.status === 'resolved' ? ' question-resolved' : ''}`} key={question.id} id={`question-${question.id}`}>
+            <article className={`card question-card${question.status === 'resolved' ? ' question-resolved' : ''}`} key={question.id}>
               <header className="question-card-header">
                 <div>
                   <span className="tag soon">{question.subject}</span>
