@@ -10,6 +10,7 @@
   --border-subtle: #EEECE5;
   --border-control: #D4D1C7;
   --accent: #3D3DD8;
+  --accent-on-solid: #FFFFFF;
   --accent-hover: #3030B8;
   --accent-soft: #E8E8FB;
   --accent-text: #2B2BB0;
@@ -44,6 +45,7 @@
   --border-subtle: #2B303A;
   --border-control: #454B58;
   --accent: #A5A2FF;
+  --accent-on-solid: #171821;
   --accent-hover: #BDBAFF;
   --accent-soft: #302F4C;
   --accent-text: #C9C7FF;
@@ -157,7 +159,7 @@ textarea.in { padding: 12px; line-height: 1.55; resize: vertical; }
 .field { display: flex; flex-direction: column; gap: 6px; font-size: 14px; font-weight: 600; flex: 1 1 160px; min-width: 0; }
 .form-row { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; }
 .composer-disclosure { padding: 0; overflow: hidden; }
-.composer-disclosure > summary { display: flex; align-items: center; justify-content: space-between; gap: 14px; min-height: 64px; padding: 12px 18px; border-radius: 13px; background: var(--accent); color: var(--selected-text); cursor: pointer; list-style: none; transition: background-color 140ms ease; }
+.composer-disclosure > summary { display: flex; align-items: center; justify-content: space-between; gap: 14px; min-height: 64px; padding: 12px 18px; border-radius: 13px; background: var(--accent); color: var(--accent-on-solid); cursor: pointer; list-style: none; transition: background-color 140ms ease; }
 .composer-disclosure > summary::-webkit-details-marker { display: none; }
 .composer-disclosure > summary:focus-visible { outline: 2px solid var(--accent); outline-offset: -3px; }
 .composer-disclosure > summary:hover { background: var(--accent-hover); }
@@ -165,6 +167,7 @@ textarea.in { padding: 12px; line-height: 1.55; resize: vertical; }
 .composer-disclosure-copy { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .composer-disclosure-copy strong { font-size: 18px; }
 .composer-disclosure-copy > span { line-height: 1.35; opacity: .86; }
+.composer-disclosure-copy > .muted { color: var(--accent-on-solid); }
 .composer-disclosure-chevron { flex: 0 0 10px; width: 10px; height: 10px; margin-right: 3px; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: rotate(45deg) translateY(-2px); transition: transform 140ms ease; }
 .composer-disclosure[open] > summary .composer-disclosure-chevron { transform: rotate(225deg) translateY(-1px); }
 .composer-disclosure > form { padding: 14px 18px 18px; }
