@@ -108,7 +108,7 @@ export default function Dashboard() {
         <section className="card">
           <h2>My classes today</h2>
           {slots.length === 0 && (
-            <p className="empty">No classes today. <Link to="/timetable" style={{ color: 'var(--accent-text)', fontWeight: 500 }}>Set up your timetable</Link></p>
+            <p className="empty">No classes today. <Link to="/timetable" style={{ color: 'var(--accent)', fontWeight: 600 }}>Set up your timetable</Link></p>
           )}
           {slots.map((c) => (
             <div className="row" key={c.id}>
@@ -124,7 +124,7 @@ export default function Dashboard() {
 
         <section className="card">
           <h2>Official classes today</h2>
-          {officialSlots.length === 0 && <p className="empty">No official classes scheduled today. <Link to="/timetable" style={{ color: 'var(--accent-text)', fontWeight: 500 }}>View official timetable</Link></p>}
+          {officialSlots.length === 0 && <p className="empty">No official classes scheduled today. <Link to="/timetable" style={{ color: 'var(--accent)', fontWeight: 600 }}>View official timetable</Link></p>}
           {officialSlots.map((c) => (
             <div className="row" key={c.id}>
               <div className="row-time">{timeRange(c.start_time, c.end_time)}</div>

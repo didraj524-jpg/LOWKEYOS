@@ -46,10 +46,10 @@ function AuthScreen({ mode }) {
       <section className="auth-hero">
         <CampusLogo className="brand-lockup auth-brand-lockup" dark={theme === 'dark'} />
         <div>
-          <h1>Your semester, in one place.</h1>
-          <p>Timetable, deadlines and PYQs for NIT Agartala.</p>
+          <h1>Your whole semester, in one place.</h1>
+          <p>Timetable, deadlines, notes and previous year questions, built for students at NIT Agartala.</p>
         </div>
-        <div style={{ color: 'var(--auth-muted)', fontSize: 15 }}>Made by students, for students</div>
+        <div style={{ color: '#B4B4CA', fontSize: 14 }}>Made by students, for students</div>
       </section>
 
       <section className="auth-panel">
@@ -70,16 +70,16 @@ function AuthScreen({ mode }) {
           </label>
           {!isRegister && (
             <div style={{ textAlign: 'right', marginTop: -8 }}>
-              <Link to="/forgot-password" state={{ email: form.email }} style={{ color: 'var(--accent-text)', fontWeight: 500, fontSize: 15 }}>
+              <Link to="/forgot-password" state={{ email: form.email }} style={{ color: 'var(--accent)', fontWeight: 600, fontSize: 14 }}>
                 Forgot password?
               </Link>
             </div>
           )}
           {error && <p className="error" role="alert">{error}</p>}
           <button className="btn" disabled={busy}>{busy ? 'Please wait…' : isRegister ? 'Create account' : 'Sign in'}</button>
-          <div className="muted" style={{ textAlign: 'center', fontSize: 15 }}>
+          <div className="muted" style={{ textAlign: 'center', fontSize: 14 }}>
             {isRegister ? 'Already have an account?' : 'New to CampusOS?'}{' '}
-            <Link to={isRegister ? '/login' : '/register'} style={{ color: 'var(--accent-text)', fontWeight: 500 }}>
+            <Link to={isRegister ? '/login' : '/register'} style={{ color: 'var(--accent)', fontWeight: 600 }}>
               {isRegister ? 'Sign in' : 'Create an account'}
             </Link>
           </div>

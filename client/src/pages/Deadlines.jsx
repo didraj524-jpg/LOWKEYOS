@@ -160,7 +160,7 @@ export default function Deadlines() {
               <button className={`cb${d.done ? ' on' : ''}`} onClick={() => toggle(d, section === 'official')}
                 aria-label={`${d.done ? 'Mark not done' : 'Mark done'}: ${d.title}`}>
                 <span>
-                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--button-text)" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12l4 4 10-10" /></svg>
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12l4 4 10-10" /></svg>
                 </span>
               </button>
               <div className="row-main">
