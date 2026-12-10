@@ -86,7 +86,7 @@ export default function Dashboard() {
   ];
 
   return (
-    <>
+    <div className="dashboard-page">
       <header className="dashboard-heading">
         <div>
           <h1>{greeting}, {user.name.split(' ')[0]}</h1>
@@ -205,6 +205,6 @@ export default function Dashboard() {
           <Link className="dashboard-activity-link" to={user.isAdmin ? '/admin' : '/support'}><span className="dashboard-tool-icon"><Icon name="support" size={18} /></span><span><strong>{user.isAdmin ? 'Student support' : 'Message admin'}</strong><small>Get help or respond to students</small></span><span aria-hidden="true">→</span></Link>
         </section>
       </div>
-    </>
+    </div>
   );
 }
