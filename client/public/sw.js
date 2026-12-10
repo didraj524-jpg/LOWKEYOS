@@ -1,4 +1,4 @@
-const SHELL_CACHE = 'campusos-shell-v5';
+const SHELL_CACHE = 'campusos-shell-v6';
 
 self.addEventListener('install', (event) => {
   event.waitUntil((async () => {
@@ -26,6 +26,7 @@ self.addEventListener('install', (event) => {
       '/campusos-icon.svg',
       '/campusos-icon-192.png',
       '/campusos-icon-512.png',
+      '/dashboard-stars.webp',
     ].map(async (url) => {
       try {
         const asset = await fetch(url);
@@ -76,6 +77,7 @@ self.addEventListener('fetch', (event) => {
 
   if (!url.pathname.startsWith('/assets/')
     && !url.pathname.startsWith('/campusos-icon')
+    && url.pathname !== '/dashboard-stars.webp'
     && url.pathname !== '/manifest.webmanifest') return;
 
   event.respondWith((async () => {
