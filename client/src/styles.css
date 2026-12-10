@@ -143,12 +143,16 @@ button { cursor: pointer; }
 
 /* ---------- Controls ---------- */
 .card { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 20px; min-width: 0; box-shadow: var(--card-shadow); }
-.btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; background: var(--accent); color: var(--button-text); border: 0; border-radius: 999px; min-height: 44px; padding: 0 20px; font-weight: 700; text-decoration: none; transition: background-color 150ms ease; }
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 9px; background: var(--accent); color: var(--button-text); border: 1px solid var(--accent); border-radius: 10px; min-height: 46px; padding: 0 18px; font-weight: 650; text-decoration: none; transition: background-color 140ms ease, border-color 140ms ease, transform 100ms ease; }
 .btn:hover { background: var(--accent-hover); }
-.btn:disabled { background: var(--disabled-bg); cursor: not-allowed; }
-.ghost { display: inline-flex; align-items: center; justify-content: center; gap: 8px; background: var(--surface); color: var(--text); border: 1px solid var(--border-control); border-radius: 999px; min-height: 44px; padding: 0 17px; font-weight: 550; text-decoration: none; transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease; }
-.ghost:hover { background: var(--hover-bg); border-color: var(--accent); }
+.btn:active { transform: translateY(1px); }
+.btn:disabled { background: var(--disabled-bg); border-color: var(--disabled-bg); color: var(--text); cursor: not-allowed; opacity: .72; }
+.ghost { display: inline-flex; align-items: center; justify-content: center; gap: 8px; background: var(--surface); color: var(--text); border: 1px solid var(--border-control); border-radius: 10px; min-height: 46px; padding: 0 16px; font-weight: 550; text-decoration: none; transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease, transform 100ms ease; }
+.ghost:hover { background: var(--hover-bg); border-color: var(--accent); color: var(--accent-text); }
+.ghost:active { transform: translateY(1px); }
+.ghost:disabled { color: var(--muted); cursor: not-allowed; opacity: .7; }
 .ghost.danger { color: var(--late-text); }
+.ghost.danger:hover { border-color: var(--late-text); background: var(--danger-bg); color: var(--late-text); }
 .link-btn { border: 0; background: none; color: var(--accent); font-weight: 600; text-decoration: underline; min-height: 44px; padding: 0 6px; }
 .nav { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 44px; padding: 0 12px; border: 0; border-radius: 10px; background: transparent; color: var(--secondary); font-weight: 500; text-align: left; text-decoration: none; }
 .nav:hover { background: var(--hover-bg); }
@@ -183,8 +187,9 @@ button:focus-visible, a:focus-visible { outline: 2px solid var(--accent); outlin
 .cb svg { display: none; }
 .cb.on svg { display: block; }
 .cb.on span { background: var(--accent); border-color: var(--accent); }
-.icon-btn { width: 44px; height: 44px; border: 0; background: transparent; color: var(--secondary); border-radius: 10px; display: inline-flex; align-items: center; justify-content: center; }
-.icon-btn:hover { background: var(--hover-bg); }
+.icon-btn { width: 44px; height: 44px; border: 1px solid transparent; background: transparent; color: var(--secondary); border-radius: 11px; display: inline-flex; align-items: center; justify-content: center; transition: color 140ms ease, background-color 140ms ease, border-color 140ms ease, transform 100ms ease; }
+.icon-btn:hover { background: var(--hover-bg); border-color: var(--border); color: var(--text); }
+.icon-btn:active { transform: scale(.96); }
 .icon-btn.on { color: var(--accent); }
 .icon-btn.on path { fill: currentColor; }
 
