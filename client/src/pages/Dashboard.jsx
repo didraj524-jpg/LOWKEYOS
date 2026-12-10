@@ -4,6 +4,7 @@ import { api } from '../api.js';
 import { useAuth } from '../auth.jsx';
 import { dueLabel, timeRange, todayIndex } from '../format.js';
 import { usePageActivation } from '../components/usePageActivation.js';
+import Icon from '../components/Icon.jsx';
 
 const dashboardCache = new Map();
 
@@ -42,21 +43,28 @@ export default function Dashboard() {
     ...officialDeadlines.map((d) => ({ ...d, source: 'Official' })),
   ].sort((a, b) => (a.due_date || '9999-12-31').localeCompare(b.due_date || '9999-12-31')).slice(0, 5);
   const totalOpenDeadlines = counts.open_deadlines + counts.official_open_deadlines;
-  const stats = [
-    { label: 'My classes today', value: slots.length },
-    { label: 'Official classes', value: officialSlots.length },
-    { label: 'My open deadlines', value: counts.open_deadlines },
-    { label: 'Overdue', value: counts.overdue, late: counts.overdue > 0 },
-    { label: 'Notes', value: counts.notes },
-    { label: 'Saved files', value: counts.saved },
+  const todaySlots = slots.length ? slots : officialSlots;
+  const nextClass = todaySlots[0];
+  const quickTools = [
+    { to: '/notes', icon: 'notes', title: 'My notes', detail: `${counts.notes} saved on this device` },
+    { to: '/library', icon: 'library', title: 'PYQs', detail: 'Past papers and shared notes' },
+    { to: '/questions', icon: 'question', title: 'Course Q&A', detail: 'Ask or explain a problem' },
+    { to: '/courses', icon: 'courses', title: 'My courses', detail: 'Find resources by subject' },
   ];
 
   return (
     <>
-      <div>
-        <h1>{greeting}, {user.name.split(' ')[0]}</h1>
-        <div className="muted">{dateText}</div>
-      </div>
+      <header className="dashboard-heading">
+        <div>
+          <h1>{greeting}, {user.name.split(' ')[0]}</h1>
+          <p className="muted">{dateText} <span aria-hidden="true">·</span> Here’s your day at a glance.</p>
+        </div>
+        <div className="dashboard-day-summary" aria-label={`${todaySlots.length} classes and ${totalOpenDeadlines} open deadlines`}>
+          <span>{todaySlots.length} {todaySlots.length === 1 ? 'class' : 'classes'}</span>
+          <span aria-hidden="true">·</span>
+          <span>{totalOpenDeadlines} {totalOpenDeadlines === 1 ? 'deadline' : 'deadlines'}</span>
+        </div>
+      </header>
 
       {!user.isAdmin && (
         <section className="card first-use-guide" aria-labelledby="quick-guide-title">
@@ -95,66 +103,73 @@ export default function Dashboard() {
 
       {error && <p className="muted small" role="status">Couldn’t refresh the dashboard. Showing the last loaded data.</p>}
 
-      <div className="stats">
-        {stats.map((s) => (
-          <div className="card stat" key={s.label}>
-            <div className={`stat-value${s.late ? ' late' : ''}`}>{s.value}</div>
-            <div className="muted small">{s.label}</div>
+      <div className="dashboard-overview-grid">
+        <section className="dashboard-next-class" aria-labelledby="next-class-title">
+          {nextClass ? <>
+            <div className="dashboard-eyebrow">UP NEXT <span aria-hidden="true">·</span> TODAY</div>
+            <h2 id="next-class-title">{nextClass.subject}</h2>
+            <div className="dashboard-class-meta">
+              <span className="dashboard-class-time"><Icon name="timetable" size={17} />{timeRange(nextClass.start_time, nextClass.end_time)}</span>
+              {nextClass.room && <span>{nextClass.room}</span>}
+              {nextClass.kind && <span className="dashboard-class-kind">{nextClass.kind}</span>}
+            </div>
+            <p>{slots.length ? 'Your personal timetable' : 'From the official timetable'}</p>
+            <Link className="btn" to="/timetable">Open timetable <span aria-hidden="true">→</span></Link>
+          </> : <>
+            <div className="dashboard-eyebrow">TODAY</div>
+            <h2 id="next-class-title">No classes scheduled</h2>
+            <p>Use the quiet time to review notes or plan your week.</p>
+            <Link className="btn" to="/timetable">View timetable <span aria-hidden="true">→</span></Link>
+          </>}
+        </section>
+
+        <section className="card dashboard-deadlines" aria-labelledby="dashboard-deadlines-title">
+          <div className="dashboard-section-heading">
+            <div><h2 id="dashboard-deadlines-title">Due next</h2><p className="muted small">A clear heads-up, without the clutter.</p></div>
+            <Link className="text-link" to="/deadlines">See all <span aria-hidden="true">→</span></Link>
           </div>
-        ))}
+          {deadlines.length === 0 ? <p className="empty">Nothing due soon. Enjoy it while it lasts.</p> : deadlines.slice(0, 3).map((d) => {
+            const due = dueLabel(d.due_date);
+            return <div className="dashboard-deadline-row" key={d.id}>
+              <span className={`dashboard-deadline-dot ${due.tone || ''}`} aria-hidden="true" />
+              <div className="dashboard-deadline-copy"><strong>{d.title}</strong><span>{d.subject || d.source} · {due.text}</span></div>
+            </div>;
+          })}
+        </section>
       </div>
 
-      <div className="two-col">
-        <section className="card">
-          <h2>My classes today</h2>
-          {slots.length === 0 && (
-            <p className="empty">No classes today. <Link to="/timetable" style={{ color: 'var(--accent)', fontWeight: 600 }}>Set up your timetable</Link></p>
-          )}
-          {slots.map((c) => (
-            <div className="row" key={c.id}>
-              <div className="row-time">{timeRange(c.start_time, c.end_time)}</div>
-              <div className="row-main">
-                <div className="row-title">{c.subject}</div>
-                {c.room && <div className="muted small">{c.room}</div>}
-              </div>
-              <span className="tag">{c.kind}</span>
-            </div>
-          ))}
+      <section className="dashboard-tools" aria-labelledby="study-tools-title">
+        <div className="dashboard-section-heading dashboard-tools-heading">
+          <div><h2 id="study-tools-title">Your study tools</h2><p className="muted small">Pick up where you left off</p></div>
+        </div>
+        <div className="dashboard-tool-grid">
+          {quickTools.map((tool) => <Link className="dashboard-tool" to={tool.to} key={tool.to}>
+            <span className="dashboard-tool-icon"><Icon name={tool.icon} size={19} /></span>
+            <span className="dashboard-tool-copy"><strong>{tool.title}</strong><small>{tool.detail}</small></span>
+            <span className="dashboard-tool-arrow" aria-hidden="true">↗</span>
+          </Link>)}
+        </div>
+      </section>
+
+      <div className="dashboard-lower-grid">
+        <section className="card dashboard-schedule" aria-labelledby="dashboard-schedule-title">
+          <div className="dashboard-section-heading">
+            <div><h2 id="dashboard-schedule-title">Next in your timetable</h2><p className="muted small">Your classes today</p></div>
+            <Link className="text-link" to="/timetable">Full timetable <span aria-hidden="true">→</span></Link>
+          </div>
+          {todaySlots.length === 0 ? <p className="empty">No classes are on today’s timetable.</p> : todaySlots.slice(0, 4).map((c) => <div className="dashboard-class-row" key={`${c.id}-${c.start_time}`}>
+            <span className="dashboard-calendar-icon"><Icon name="timetable" size={16} /></span>
+            <span className="dashboard-row-time">{timeRange(c.start_time, c.end_time)}</span>
+            <span className="dashboard-row-subject"><strong>{c.subject}</strong><small>{c.room || (slots.length ? 'My timetable' : 'Official timetable')}</small></span>
+            {c.kind && <span className="dashboard-class-kind">{c.kind}</span>}
+          </div>)}
         </section>
 
-        <section className="card">
-          <h2>Official classes today</h2>
-          {officialSlots.length === 0 && <p className="empty">No official classes scheduled today. <Link to="/timetable" style={{ color: 'var(--accent)', fontWeight: 600 }}>View official timetable</Link></p>}
-          {officialSlots.map((c) => (
-            <div className="row" key={c.id}>
-              <div className="row-time">{timeRange(c.start_time, c.end_time)}</div>
-              <div className="row-main">
-                <div className="row-title">{c.subject}</div>
-                {c.room && <div className="muted small">{c.room}</div>}
-              </div>
-              <span className="tag">{c.kind}</span>
-            </div>
-          ))}
-          <div style={{ paddingTop: 14 }}><Link className="ghost" to="/timetable">Open timetable</Link></div>
-        </section>
-
-        <section className="card">
-          <h2>Next deadlines <span className="muted small">({totalOpenDeadlines} open total)</span></h2>
-          {deadlines.length === 0 && <p className="empty">Nothing due. Enjoy it while it lasts.</p>}
-          {deadlines.map((d) => {
-            const due = dueLabel(d.due_date);
-            return (
-              <div className="row" key={d.id}>
-                <div className="row-main">
-                  <div className="row-title">{d.title}</div>
-                  {d.subject && <div className="muted small">{d.subject}</div>}
-                </div>
-                <span className="tag">{d.source}</span>
-                <span className={`tag ${due.tone}`}>{due.text}</span>
-              </div>
-            );
-          })}
-          <div style={{ paddingTop: 14 }}><Link className="ghost" to="/deadlines">See all deadlines</Link></div>
+        <section className="card dashboard-activity" aria-labelledby="dashboard-activity-title">
+          <div className="dashboard-section-heading"><div><h2 id="dashboard-activity-title">Campus shortcuts</h2><p className="muted small">Stay close to what’s happening</p></div></div>
+          <Link className="dashboard-activity-link" to="/board"><span className="dashboard-tool-icon"><Icon name="board" size={18} /></span><span><strong>Campus board</strong><small>Posts and student discussions</small></span><span aria-hidden="true">→</span></Link>
+          <Link className="dashboard-activity-link" to="/polls"><span className="dashboard-tool-icon"><Icon name="polls" size={18} /></span><span><strong>Polls</strong><small>Share your vote</small></span><span aria-hidden="true">→</span></Link>
+          <Link className="dashboard-activity-link" to={user.isAdmin ? '/admin' : '/support'}><span className="dashboard-tool-icon"><Icon name="support" size={18} /></span><span><strong>{user.isAdmin ? 'Student support' : 'Message admin'}</strong><small>Get help or respond to students</small></span><span aria-hidden="true">→</span></Link>
         </section>
       </div>
     </>
