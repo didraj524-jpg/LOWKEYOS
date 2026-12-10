@@ -22,6 +22,11 @@ const NAV = [
   { to: '/support', label: 'Message admin', icon: 'support', studentOnly: true },
   { to: '/admin', label: 'Students', icon: 'students', adminOnly: true, activityType: 'students' },
 ];
+const DESKTOP_NAV_GROUPS = [
+  { label: 'Learning', routes: ['/', '/timetable', '/deadlines', '/courses', '/syllabus', '/library'] },
+  { label: 'Campus', routes: ['/board', '/questions', '/polls'] },
+  { label: 'Account', routes: ['/support', '/admin'] },
+];
 export default function Layout() {
   const { user, logout, offlineMode } = useAuth();
   const navigate = useNavigate();
@@ -121,7 +126,13 @@ export default function Layout() {
           </div>
         </div>
         <nav className="desktop-nav" aria-label="Main">
-          {visibleNav.map((item) => renderNavLink(item))}
+          {DESKTOP_NAV_GROUPS.map((group) => {
+            const items = group.routes.map((route) => visibleNav.find((item) => item.to === route)).filter(Boolean);
+            return items.length ? <section className="nav-group" key={group.label} aria-label={group.label}>
+              <h2 className="nav-group-label">{group.label}</h2>
+              {items.map((item) => renderNavLink(item))}
+            </section> : null;
+          })}
         </nav>
         <div className="sidebar-spacer" />
         <div className={`mobile-navigation${mobileMenuExpanded ? ' expanded' : ''}`}>

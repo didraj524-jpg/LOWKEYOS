@@ -174,7 +174,7 @@ export default function Admin() {
   const unreadSupportCount = supportThreads?.reduce((total, thread) => total + Number(thread.unread_count || 0), 0) || 0;
 
   return (
-    <section className="page">
+    <section className={`page admin-page admin-page-${section}`}>
       <header className="page-header">
         <div>
           <p className="eyebrow">Admin</p>
