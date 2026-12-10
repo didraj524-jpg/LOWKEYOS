@@ -14,7 +14,7 @@ window.addEventListener('beforeinstallprompt', (event) => {
   window.dispatchEvent(new Event('campusos:install-prompt-ready'));
 });
 
-const savedTheme = localStorage.getItem('lowkeyos_theme') || 'light';
+const savedTheme = localStorage.getItem('lowkeyos_theme') || 'dark';
 document.documentElement.dataset.theme = savedTheme;
 
 ReactDOM.createRoot(document.getElementById('root')).render(
