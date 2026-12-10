@@ -14,7 +14,7 @@ import { asyncHandler, HttpError, badRequest, notFound, parseId, requiredText } 
 const router = Router();
 const execFileAsync = promisify(execFile);
 const MONTHLY_STUDENT_UPLOAD_BYTES = 5 * 1024 * 1024;
-const MAX_ATTACHMENT_BYTES = 150 * 1024;
+const MAX_ATTACHMENT_BYTES = 300 * 1024;
 const CATEGORIES = new Set(['thought', 'question', 'idea', 'issue']);
 const STATUSES = new Set(['open', 'in_progress', 'resolved', 'hidden']);
 const uploadDir = path.resolve(config.uploadDir);
@@ -76,8 +76,9 @@ async function checkSignature(file) {
   }
 }
 
-async function compressBoardPdf(file) {
+async function compressBoardPdf(file, { bestEffort = false } = {}) {
   if (file.size <= MAX_ATTACHMENT_BYTES) return;
+  const originalSize = file.size;
   const optimizedPath = `${file.path}.compressed.pdf`;
   for (const profile of ['/ebook', '/screen']) {
     try {
@@ -87,7 +88,8 @@ async function compressBoardPdf(file) {
         `-sOutputFile=${optimizedPath}`, file.path,
       ], { timeout: 120_000, maxBuffer: 1024 * 1024 });
       const optimized = await fs.stat(optimizedPath);
-      if (optimized.size > 0 && optimized.size <= MAX_ATTACHMENT_BYTES) {
+      if (optimized.size > 0 && (optimized.size <= MAX_ATTACHMENT_BYTES
+        || (bestEffort && optimized.size < originalSize))) {
         await fs.rename(optimizedPath, file.path);
         file.size = optimized.size;
         return;
@@ -98,7 +100,8 @@ async function compressBoardPdf(file) {
       await fs.unlink(optimizedPath).catch(() => {});
     }
   }
-  throw new HttpError(413, 'This PDF could not be compressed to 150 KB. Try a smaller PDF or fewer pages.');
+  if (bestEffort) return;
+  throw new HttpError(413, 'This PDF is too large after compression. Try a smaller PDF or fewer pages.');
 }
 
 async function reserveStudentUpload(userId, bytes) {
@@ -197,15 +200,18 @@ router.post('/posts', writeLimiter, upload.single('attachment'), asyncHandler(as
   try {
     const body = requiredText(req.body?.body, 'Post', 4000);
     const category = req.body?.category;
+    const adminUpload = isAdmin(req);
     if (!CATEGORIES.has(category)) throw badRequest('Choose a valid post category');
 
     if (file) {
       await checkSignature(file);
-      if (path.extname(file.originalname).toLowerCase() === '.pdf') await compressBoardPdf(file);
-      if (file.size > MAX_ATTACHMENT_BYTES) {
-        throw new HttpError(413, 'Campus Board attachments must be 150 KB or smaller after compression.');
+      if (path.extname(file.originalname).toLowerCase() === '.pdf') {
+        await compressBoardPdf(file, { bestEffort: adminUpload });
       }
-      if (!isAdmin(req)) {
+      if (!adminUpload && file.size > MAX_ATTACHMENT_BYTES) {
+        throw new HttpError(413, 'This attachment is too large after compression. Try a smaller file.');
+      }
+      if (!adminUpload) {
         monthStart = await reserveStudentUpload(req.userId, file.size);
         reserved = true;
       }

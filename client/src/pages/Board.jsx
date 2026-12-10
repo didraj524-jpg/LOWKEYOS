@@ -20,7 +20,7 @@ const STATUSES = [
   ['hidden', 'Hidden from students'],
 ];
 const MAX_POST_LENGTH = 4000;
-const MAX_ATTACHMENT_BYTES = 150 * 1024;
+const MAX_ATTACHMENT_BYTES = 300 * 1024;
 const formatBytes = (bytes) => bytes >= 1024 * 1024
   ? `${(bytes / (1024 * 1024)).toFixed(1)} MB`
   : `${Math.ceil(bytes / 1024)} KB`;
@@ -74,10 +74,13 @@ export default function Board() {
     setError('');
     if (!selected) return;
     if (/\.(png|jpe?g|webp)$/i.test(selected.name) || selected.type.startsWith('image/')) {
+      const adminUpload = Boolean(user?.isAdmin);
       setCompressingAttachment(true);
       try {
-        const compressed = await compressBoardImage(selected);
-        if (compressed.size > MAX_ATTACHMENT_BYTES) throw new Error('The compressed image must be 150 KB or smaller.');
+        const compressed = await compressBoardImage(selected, { bestEffort: adminUpload });
+        if (!adminUpload && compressed.size > MAX_ATTACHMENT_BYTES) {
+          throw new Error('This image is too large after compression. Try a smaller image.');
+        }
         setFile(compressed);
       } catch (err) {
         setError(err.message);
@@ -296,7 +299,7 @@ export default function Board() {
         <div className="board-compose-heading">
           <h2>Start a conversation</h2>
           {quota?.exempt
-            ? <span className="pill">Admin uploads are unlimited</span>
+            ? <span className="pill">Admins are exempt from student upload limits</span>
             : quota && <span className="muted small">Monthly compressed attachment use: {formatBytes(quota.usedBytes)} / 5 MB</span>}
         </div>
         {!quota?.exempt && quota && (
@@ -318,9 +321,9 @@ export default function Board() {
           <label className="field board-attachment-field">Optional attachment
             <input id="board-attachment" className="in" type="file" accept=".pdf,.png,.jpg,.jpeg,.webp"
               disabled={busy || compressingAttachment} onChange={selectAttachment} />
-            <span className="muted small">PDF or image. Images are compressed on this device; PDFs are compressed on the server. Attachments must be 150 KB or smaller. Students share 5 MB per calendar month; admins are exempt.</span>
+            <span className="muted small">PDF or image. Images are optimized on this device; PDFs are optimized on the server. Students share 5 MB per calendar month; admins are exempt from student upload limits.</span>
             {compressingAttachment && <span className="muted small" role="status">Compressing image on this device…</span>}
-            {file && <span className="tag soon">Selected · {file.name} · {formatBytes(file.size)}{isPdfAttachment ? ' before PDF compression' : ' after compression'}</span>}
+            {file && <span className="tag soon">Selected · {file.name} · {formatBytes(file.size)}{isPdfAttachment ? ' before server optimization' : ' after image optimization'}</span>}
           </label>
           <div className="board-compose-actions">
             <span className="muted small">{body.length}/{MAX_POST_LENGTH}</span>

@@ -1,6 +1,6 @@
 const QUESTION_MAX_IMAGE_BYTES = 500 * 1024;
 const SYLLABUS_MAX_IMAGE_BYTES = 300 * 1024;
-const BOARD_MAX_IMAGE_BYTES = 150 * 1024;
+const BOARD_MAX_IMAGE_BYTES = 300 * 1024;
 const MAX_DIMENSION = 2200;
 
 function canvasBlob(canvas, type, quality) {
@@ -13,7 +13,7 @@ function canvasBlob(canvas, type, quality) {
 }
 
 // Every selected image is re-encoded and resized before it can be submitted.
-async function compressImage(file, { maxBytes, filename, sizeLabel, maxDimension = MAX_DIMENSION }) {
+async function compressImage(file, { maxBytes, filename, sizeLabel, maxDimension = MAX_DIMENSION, bestEffort = false }) {
   if (!file?.type?.startsWith('image/')) throw new Error('Choose an image file.');
   let bitmap;
   try {
@@ -26,10 +26,13 @@ async function compressImage(file, { maxBytes, filename, sizeLabel, maxDimension
     const canvas = document.createElement('canvas');
     const initialScale = Math.min(1, maxDimension / Math.max(bitmap.width, bitmap.height));
     let scale = initialScale;
-    const qualities = [0.92, 0.84, 0.76, 0.68, 0.60, 0.52, 0.44, 0.36, 0.30];
+    const qualities = bestEffort
+      ? [0.82, 0.62, 0.42, 0.28]
+      : [0.92, 0.84, 0.76, 0.68, 0.60, 0.52, 0.44, 0.36, 0.30];
     let bestBlob = null;
 
-    for (let dimensionPass = 0; dimensionPass < 14; dimensionPass += 1) {
+    const dimensionPasses = bestEffort ? 6 : 14;
+    for (let dimensionPass = 0; dimensionPass < dimensionPasses; dimensionPass += 1) {
       canvas.width = Math.max(1, Math.round(bitmap.width * scale));
       canvas.height = Math.max(1, Math.round(bitmap.height * scale));
       const context = canvas.getContext('2d', { alpha: false });
@@ -41,8 +44,9 @@ async function compressImage(file, { maxBytes, filename, sizeLabel, maxDimension
       for (const quality of qualities) {
         let blob = await canvasBlob(canvas, 'image/webp', quality);
         if (blob.type !== 'image/webp') blob = await canvasBlob(canvas, 'image/jpeg', quality);
-        bestBlob = blob;
+        if (!bestBlob || blob.size < bestBlob.size) bestBlob = blob;
         if (blob.size <= maxBytes) {
+          if (bestEffort && blob.size >= file.size) continue;
           const extension = blob.type === 'image/webp' ? 'webp' : 'jpg';
           return new File([blob], `${filename}.${extension}`, {
             type: blob.type,
@@ -51,6 +55,11 @@ async function compressImage(file, { maxBytes, filename, sizeLabel, maxDimension
         }
       }
       scale *= 0.82;
+    }
+
+    if (bestEffort && bestBlob?.size < file.size) {
+      const extension = bestBlob.type === 'image/webp' ? 'webp' : 'jpg';
+      return new File([bestBlob], `${filename}.${extension}`, { type: bestBlob.type });
     }
 
     if (bestBlob?.size <= maxBytes) {
@@ -79,11 +88,12 @@ export function compressSyllabusImage(file) {
   });
 }
 
-export function compressBoardImage(file) {
+export function compressBoardImage(file, { bestEffort = false } = {}) {
   return compressImage(file, {
     maxBytes: BOARD_MAX_IMAGE_BYTES,
     filename: 'campus-board-attachment',
-    sizeLabel: '150 KB',
+    sizeLabel: 'the allowed upload size',
     maxDimension: 1800,
+    bestEffort,
   });
 }
