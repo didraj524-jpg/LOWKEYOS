@@ -18,6 +18,7 @@ export default function Deadlines() {
   const [form, setForm] = useState(EMPTY_FORM);
   const [officialForm, setOfficialForm] = useState(EMPTY_FORM);
   const [editingOfficial, setEditingOfficial] = useState(null);
+  const [officialComposerOpen, setOfficialComposerOpen] = useState(false);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
 
@@ -57,6 +58,7 @@ export default function Deadlines() {
       else await api.post('/deadlines/official', body);
       setOfficialForm(EMPTY_FORM);
       setEditingOfficial(null);
+      setOfficialComposerOpen(false);
       await loadOfficial();
     } catch (err) {
       setError(err.message);
@@ -67,6 +69,7 @@ export default function Deadlines() {
 
   const editOfficial = (d) => {
     setEditingOfficial(d);
+    setOfficialComposerOpen(true);
     setOfficialForm({ title: d.title, subject: d.subject || '', due_date: d.due_date || '' });
   };
 
@@ -109,7 +112,15 @@ export default function Deadlines() {
       </div>
 
       {section === 'personal' && (
-        <form className="card form-row" onSubmit={add}>
+        <details className="card composer-disclosure deadline-compose-disclosure">
+          <summary>
+            <span className="composer-disclosure-copy">
+              <strong>Add a personal deadline</strong>
+              <span className="muted small">Keep track of an assignment or due date</span>
+            </span>
+            <span className="composer-disclosure-chevron" aria-hidden="true" />
+          </summary>
+        <form className="form-row deadline-compose-form" onSubmit={add}>
           <label className="field" style={{ flexBasis: 260 }}>What is due?
             <input className="in" value={form.title} onChange={update('title')} required maxLength={150} placeholder="e.g. Linked list problem set" />
           </label>
@@ -121,10 +132,19 @@ export default function Deadlines() {
           </label>
           <button className="btn" disabled={busy}>Add personal deadline</button>
         </form>
+        </details>
       )}
 
       {section === 'official' && user?.isAdmin && (
-        <form className="card form-row" onSubmit={saveOfficial}>
+        <details className="card composer-disclosure deadline-compose-disclosure" open={officialComposerOpen} onToggle={(event) => setOfficialComposerOpen(event.currentTarget.open)}>
+          <summary>
+            <span className="composer-disclosure-copy">
+              <strong>{editingOfficial ? 'Edit official deadline' : 'Publish an official deadline'}</strong>
+              <span className="muted small">Add a due date for students to see</span>
+            </span>
+            <span className="composer-disclosure-chevron" aria-hidden="true" />
+          </summary>
+        <form className="form-row deadline-compose-form" onSubmit={saveOfficial}>
           <label className="field" style={{ flexBasis: 260 }}>What is due?
             <input className="in" value={officialForm.title} onChange={updateOfficial('title')} required maxLength={150} placeholder="e.g. Lab report submission" />
           </label>
@@ -135,8 +155,9 @@ export default function Deadlines() {
             <input className="in" type="date" value={officialForm.due_date} onChange={updateOfficial('due_date')} />
           </label>
           <button className="btn" disabled={busy}>{editingOfficial ? 'Save changes' : 'Publish to class'}</button>
-          {editingOfficial && <button type="button" className="ghost" onClick={() => { setEditingOfficial(null); setOfficialForm(EMPTY_FORM); }}>Cancel edit</button>}
+          {editingOfficial && <button type="button" className="ghost" onClick={() => { setEditingOfficial(null); setOfficialForm(EMPTY_FORM); setOfficialComposerOpen(false); }}>Cancel edit</button>}
         </form>
+        </details>
       )}
 
       {section === 'official' && !user?.isAdmin && <p className="muted small">Official deadlines are published by admins. You can mark them done for your own account.</p>}
