@@ -148,6 +148,10 @@ export default function Layout() {
         </div>
       </aside>
       <main className="main">
+        <video className="main-live-wallpaper" autoPlay muted loop playsInline preload="metadata"
+          aria-hidden="true" tabIndex={-1}>
+          <source src="/dashboard-wallpaper.mp4" type="video/mp4" />
+        </video>
         <div className="desktop-app-toolbar">
           <button className="ghost app-refresh-button" type="button" title="Reload CampusOS"
             onClick={() => window.location.reload()}>
