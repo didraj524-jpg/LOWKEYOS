@@ -34,6 +34,7 @@ app.use(helmet({
     directives: {
       'img-src': ["'self'", 'data:', 'blob:'],
       'frame-src': ["'self'", 'blob:'],
+      'media-src': ["'self'", 'blob:'],
     },
   },
 }));

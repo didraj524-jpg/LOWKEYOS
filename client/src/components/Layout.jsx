@@ -27,6 +27,22 @@ const DESKTOP_NAV_GROUPS = [
   { label: 'Campus', routes: ['/board', '/questions', '/polls'] },
   { label: 'Account', routes: ['/support', '/admin'] },
 ];
+let wallpaperBlobPromise;
+function loadWallpaperBlob() {
+  if (!wallpaperBlobPromise) {
+    wallpaperBlobPromise = fetch('/dashboard-wallpaper.mp4')
+      .then((response) => {
+        if (!response.ok) throw new Error('Could not load the wallpaper video.');
+        return response.blob();
+      })
+      .catch((error) => {
+        wallpaperBlobPromise = null;
+        throw error;
+      });
+  }
+  return wallpaperBlobPromise;
+}
+
 export default function Layout() {
   const { user, logout, offlineMode } = useAuth();
   const navigate = useNavigate();
@@ -34,6 +50,23 @@ export default function Layout() {
   const [supportUnreadCount, setSupportUnreadCount] = useState(0);
   const [activityCounts, setActivityCounts] = useState({});
   const [mobileMenuExpanded, setMobileMenuExpanded] = useState(false);
+  const [wallpaperSrc, setWallpaperSrc] = useState('');
+
+  useEffect(() => {
+    let active = true;
+    let objectUrl = '';
+    loadWallpaperBlob()
+      .then((blob) => {
+        if (!active) return;
+        objectUrl = URL.createObjectURL(blob);
+        setWallpaperSrc(objectUrl);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+    };
+  }, []);
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
@@ -148,10 +181,10 @@ export default function Layout() {
         </div>
       </aside>
       <main className="main">
-        <video className="main-live-wallpaper" autoPlay muted loop playsInline preload="auto"
-          aria-hidden="true" tabIndex={-1}>
-          <source src="/dashboard-wallpaper.mp4" type="video/mp4" />
-        </video>
+        {wallpaperSrc && (
+          <video className="main-live-wallpaper" src={wallpaperSrc} autoPlay muted loop playsInline preload="auto"
+            aria-hidden="true" tabIndex={-1} />
+        )}
         <div className="desktop-app-toolbar">
           <button className="ghost app-refresh-button" type="button" title="Reload CampusOS"
             onClick={() => window.location.reload()}>
