@@ -1,3 +1,4 @@
+
 import express from 'express';
 import cors from 'cors';
 import helmet from 'helmet';
@@ -9,6 +10,7 @@ import { config } from './config.js';
 import { requireAuth } from './middleware/auth.js';
 import { HttpError } from './utils.js';
 import authRoutes from './routes/auth.js';
+import emailCheckerRoutes from './routes/emailChecker.js';
 import dashboardRoutes from './routes/dashboard.js';
 import timetableRoutes from './routes/timetable.js';
 import deadlineRoutes from './routes/deadlines.js';
@@ -37,8 +39,12 @@ app.use(helmet({
     },
   },
 }));
+
 // In development the React dev server is cross-origin; production serves the UI and API from one origin.
-if (process.env.NODE_ENV !== 'production') app.use(cors({ origin: config.clientOrigin }));
+if (process.env.NODE_ENV !== 'production') {
+  app.use(cors({ origin: config.clientOrigin }));
+}
+
 app.use(express.json({ limit: '200kb' }));
 
 app.get('/api/health', (req, res) => res.json({ ok: true }));
@@ -53,6 +59,9 @@ const authLimiter = rateLimit({
 });
 
 app.use('/api/auth', authLimiter, authRoutes);
+
+// Email checker
+app.use('/api/email-checker', requireAuth, emailCheckerRoutes);
 
 // Everything below needs a logged-in student.
 app.use('/api/dashboard', requireAuth, dashboardRoutes);
@@ -72,6 +81,7 @@ app.use('/api', (req, res, next) => next(new HttpError(404, 'Not found')));
 
 // In production the same server also serves the built React app (client/dist).
 const clientDist = path.resolve(fileURLToPath(new URL('../../client/dist', import.meta.url)));
+
 if (fs.existsSync(clientDist)) {
   app.use(express.static(clientDist));
   app.get('*', (req, res) => res.sendFile(path.join(clientDist, 'index.html')));
@@ -80,10 +90,22 @@ if (fs.existsSync(clientDist)) {
 // Central error handler: every thrown error ends up here and becomes a JSON reply.
 // eslint-disable-next-line no-unused-vars
 app.use((err, req, res, next) => {
-  if (err.type === 'entity.parse.failed') return res.status(400).json({ error: 'Invalid JSON' });
-  if (err.code === 'LIMIT_FILE_SIZE') return res.status(413).json({ error: 'File is too large (50 MB maximum)' });
-  if (err.name === 'MulterError') return res.status(400).json({ error: err.message });
-  if (err instanceof HttpError) return res.status(err.status).json({ error: err.message });
+  if (err.type === 'entity.parse.failed') {
+    return res.status(400).json({ error: 'Invalid JSON' });
+  }
+
+  if (err.code === 'LIMIT_FILE_SIZE') {
+    return res.status(413).json({ error: 'File is too large (50 MB maximum)' });
+  }
+
+  if (err.name === 'MulterError') {
+    return res.status(400).json({ error: err.message });
+  }
+
+  if (err instanceof HttpError) {
+    return res.status(err.status).json({ error: err.message });
+  }
+
   console.error(err);
   res.status(500).json({ error: 'Something went wrong on the server' });
 });
