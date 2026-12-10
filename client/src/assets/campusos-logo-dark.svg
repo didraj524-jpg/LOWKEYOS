@@ -2,18 +2,14 @@
   <title id="title">CampusOS</title>
   <desc id="desc">CampusOS wordmark beside a modern campus building icon.</desc>
   <defs>
-    <linearGradient id="tile" x1="12" y1="12" x2="148" y2="148" gradientUnits="userSpaceOnUse">
-      <stop stop-color="#625BF6"/>
-      <stop offset="1" stop-color="#3B37C9"/>
-    </linearGradient>
   </defs>
   <g transform="translate(8 8)">
-    <rect width="144" height="144" rx="38" fill="url(#tile)"/>
-    <path d="M32 63 72 39l40 24" fill="none" stroke="#fff" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
-    <path d="M39 66h66v48H39z" fill="none" stroke="#fff" stroke-width="7" stroke-linejoin="round"/>
-    <path d="M55 77v10m17-10v10m17-10v10M55 98v16m17-16v16m17-16v16" stroke="#D8F7F0" stroke-width="7" stroke-linecap="round"/>
-    <path d="M29 120h86" stroke="#fff" stroke-width="7" stroke-linecap="round"/>
-    <circle cx="116" cy="38" r="10" fill="#77E2C5"/>
+    <rect width="144" height="144" rx="38" fill="#F2B33D"/>
+    <path d="M32 63 72 39l40 24" fill="none" stroke="#1C1206" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M39 66h66v48H39z" fill="none" stroke="#1C1206" stroke-width="7" stroke-linejoin="round"/>
+    <path d="M55 77v10m17-10v10m17-10v10M55 98v16m17-16v16m17-16v16" stroke="#1C1206" stroke-width="7" stroke-linecap="round"/>
+    <path d="M29 120h86" stroke="#1C1206" stroke-width="7" stroke-linecap="round"/>
+    <circle cx="116" cy="38" r="10" fill="#1C1206"/>
   </g>
-  <text x="178" y="105" fill="#F1F3F8" font-family="Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="62" font-weight="650" letter-spacing="-2.4">Campus<tspan fill="#AAA5FF" font-weight="750">OS</tspan></text>
+  <text x="178" y="105" fill="#F3EEE6" font-family="'DM Sans', ui-sans-serif, system-ui, sans-serif" font-size="62" font-weight="700" letter-spacing="-2.4">Campus<tspan fill="#F5C060" font-weight="700">OS</tspan></text>
 </svg>

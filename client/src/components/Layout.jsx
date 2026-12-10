@@ -10,17 +10,17 @@ import KeepAliveOutlet from './KeepAliveOutlet.jsx';
 
 const NAV = [
   { to: '/', label: 'Dashboard', icon: 'dashboard', end: true },
-  { to: '/board', label: 'Campus Board', icon: 'message', activityType: 'board' },
-  { to: '/questions', label: 'Course Q&A', icon: 'message' },
-  { to: '/syllabus', label: 'Syllabus', icon: 'library', activityType: 'syllabus' },
-  { to: '/polls', label: 'Polls', icon: 'dashboard', activityType: 'polls' },
+  { to: '/board', label: 'Campus Board', icon: 'board', activityType: 'board' },
+  { to: '/questions', label: 'Course Q&A', icon: 'question' },
+  { to: '/syllabus', label: 'Syllabus', icon: 'syllabus', activityType: 'syllabus' },
+  { to: '/polls', label: 'Polls', icon: 'polls', activityType: 'polls' },
   { to: '/timetable', label: 'Timetable', icon: 'timetable', activityType: 'timetable' },
-  { to: '/courses', label: 'My courses', icon: 'library' },
+  { to: '/courses', label: 'My courses', icon: 'courses' },
   { to: '/deadlines', label: 'Deadlines', icon: 'deadlines', activityType: 'deadlines' },
   { to: '/notes', label: 'My notes', icon: 'notes' },
   { to: '/library', label: 'Notes and PYQs', icon: 'library', activityType: 'files' },
-  { to: '/support', label: 'Message admin', icon: 'message', studentOnly: true },
-  { to: '/admin', label: 'Students', icon: 'dashboard', adminOnly: true, activityType: 'students' },
+  { to: '/support', label: 'Message admin', icon: 'support', studentOnly: true },
+  { to: '/admin', label: 'Students', icon: 'students', adminOnly: true, activityType: 'students' },
 ];
 export default function Layout() {
   const { user, logout, offlineMode } = useAuth();

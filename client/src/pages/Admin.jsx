@@ -216,7 +216,7 @@ export default function Admin() {
                       </thead>
                       <tbody>
                         {roster.students.map((student) => (
-                          <tr key={student.id} style={{ borderTop: '1px solid var(--line, #e5e7eb)' }}>
+                          <tr key={student.id} style={{ borderTop: '1px solid var(--line)' }}>
                             <td style={{ padding: '10px 8px' }}>
                               <span className="student-name-cell">
                                 <span>{student.name}</span>
@@ -264,7 +264,7 @@ export default function Admin() {
                 </thead>
                 <tbody>
                   {views.views.map((view) => (
-                    <tr key={view.id} style={{ borderTop: '1px solid var(--line, #e5e7eb)' }}>
+                          <tr key={view.id} style={{ borderTop: '1px solid var(--line)' }}>
                       <td style={{ padding: '10px 8px' }}>
                         <strong>{view.student_name}</strong><br />
                         <span className="muted small">{view.student_email}</span>

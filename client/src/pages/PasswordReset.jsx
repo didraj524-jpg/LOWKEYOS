@@ -9,10 +9,10 @@ function AuthShell({ children }) {
       <section className="auth-hero">
         <CampusLogo className="brand-lockup auth-brand-lockup" dark={document.documentElement.dataset.theme === 'dark'} />
         <div>
-          <h1>Your whole semester, in one place.</h1>
-          <p>Timetable, deadlines, notes and previous year questions, built for students at NIT Agartala.</p>
+          <h1>Your semester, in one place.</h1>
+          <p>Timetable, deadlines and PYQs for NIT Agartala.</p>
         </div>
-        <div style={{ color: '#B4B4CA', fontSize: 14 }}>Made by students, for students</div>
+        <div style={{ color: 'var(--auth-muted)', fontSize: 15 }}>Made by students, for students</div>
       </section>
       <section className="auth-panel">{children}</section>
     </div>
@@ -59,10 +59,10 @@ export function ForgotPassword() {
         {message && <p className="success" role="status">{message}</p>}
         <button className="btn" disabled={busy}>{busy ? 'Submitting…' : 'Submit recovery request'}</button>
         <p className="muted small">After verifying you, an admin can give you a one-time code that expires in 30 minutes.</p>
-        <div className="muted" style={{ textAlign: 'center', fontSize: 14 }}>
-          <Link to="/reset-password" state={{ email }} style={{ color: 'var(--accent)', fontWeight: 600 }}>Have a recovery code?</Link>
+        <div className="muted" style={{ textAlign: 'center', fontSize: 15 }}>
+          <Link to="/reset-password" state={{ email }} style={{ color: 'var(--accent-text)', fontWeight: 500 }}>Have a recovery code?</Link>
           {' · '}
-          <Link to="/login" style={{ color: 'var(--accent)', fontWeight: 600 }}>Back to sign in</Link>
+          <Link to="/login" style={{ color: 'var(--accent-text)', fontWeight: 500 }}>Back to sign in</Link>
         </div>
       </form>
     </AuthShell>
@@ -126,10 +126,10 @@ export function ResetPassword() {
             <button className="btn" disabled={busy}>{busy ? 'Saving…' : 'Reset password'}</button>
           </>
         )}
-        {!done && <div className="muted" style={{ textAlign: 'center', fontSize: 14 }}>
-          <Link to="/forgot-password" state={{ email }} style={{ color: 'var(--accent)', fontWeight: 600 }}>Request account recovery</Link>
+        {!done && <div className="muted" style={{ textAlign: 'center', fontSize: 15 }}>
+          <Link to="/forgot-password" state={{ email }} style={{ color: 'var(--accent-text)', fontWeight: 500 }}>Request account recovery</Link>
           {' · '}
-          <Link to="/login" style={{ color: 'var(--accent)', fontWeight: 600 }}>Back to sign in</Link>
+          <Link to="/login" style={{ color: 'var(--accent-text)', fontWeight: 500 }}>Back to sign in</Link>
         </div>}
       </form>
     </AuthShell>
