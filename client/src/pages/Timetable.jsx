@@ -5,6 +5,8 @@ import { markActivityRead } from '../notifications.js';
 import { getOfflineTimetable, saveOfflineTimetable } from '../offline.js';
 import { usePageActivation } from '../components/usePageActivation.js';
 import Icon from '../components/Icon.jsx';
+import CourseScope from '../components/CourseScope.jsx';
+import { isMyCourse, useMyCourses } from '../myCourses.js';
 import { DAYS, DAY_NAMES, timeRange, todayIndex } from '../format.js';
 
 const KINDS = ['Lecture', 'Lab', 'Tutorial'];
@@ -78,6 +80,8 @@ function SlotForm({ slot, defaultDay, official, onSaved, onCancel }) {
 
 export default function Timetable() {
   const { user, offlineMode } = useAuth();
+  const myCourses = useMyCourses(user?.id);
+  const [courseView, setCourseView] = useState('mine');
   const [personalSlots, setPersonalSlots] = useState(null);
   const [officialSlots, setOfficialSlots] = useState(null);
   const [usingSavedSchedule, setUsingSavedSchedule] = useState(false);
@@ -136,6 +140,9 @@ export default function Timetable() {
   const sortSlots = (list) => [...list].sort((a, b) => a.day - b.day || a.start_time.localeCompare(b.start_time));
 
   const slots = section === 'official' ? officialSlots : personalSlots;
+  const shownSlots = myCourses.length && courseView === 'mine'
+    ? (slots || []).filter((slot) => isMyCourse(slot.subject, myCourses))
+    : (slots || []);
   const readOnly = offlineMode || usingSavedSchedule;
 
   const handleSaved = (saved) => {
@@ -187,7 +194,7 @@ export default function Timetable() {
 
   if (!personalSlots || !officialSlots) return error ? <p className="error" role="alert">{error}</p> : <p className="muted">Loading…</p>;
 
-  const todays = slots.filter((s) => s.day === day);
+  const todays = shownSlots.filter((s) => s.day === day);
 
   return (
     <>
@@ -215,6 +222,8 @@ export default function Timetable() {
         <button role="tab" aria-selected={section === 'official'} className={`chip${section === 'official' ? ' on' : ''}`} onClick={() => { setSection('official'); markActivityRead('timetable'); setEditing(null); }}>Official timetable</button>
       </div>
 
+      <CourseScope subjects={myCourses} value={courseView} onChange={setCourseView} contentLabel="timetable" />
+
       {section === 'official' && !user?.isAdmin && <p className="muted small">This is the shared schedule managed by admins.</p>}
 
       {editing && !readOnly && (
@@ -230,7 +239,7 @@ export default function Timetable() {
 
       <div className="chips" role="tablist" aria-label="Day of the week">
         {DAYS.map((name, i) => {
-          const count = slots.filter((s) => s.day === i).length;
+          const count = shownSlots.filter((s) => s.day === i).length;
           return (
             <button key={name} role="tab" aria-selected={day === i} className={`chip${day === i ? ' on' : ''}`} onClick={() => setDay(i)}>
               {name}{count > 0 && <span style={{ opacity: 0.7 }}> {count}</span>}

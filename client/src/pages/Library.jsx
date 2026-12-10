@@ -5,6 +5,9 @@ import FilePreviewModal from '../components/FilePreviewModal.jsx';
 import { usePageActivation } from '../components/usePageActivation.js';
 import { fileSize } from '../format.js';
 import { markActivityRead } from '../notifications.js';
+import { useAuth } from '../auth.jsx';
+import CourseScope from '../components/CourseScope.jsx';
+import { isMyCourse, useMyCourses } from '../myCourses.js';
 
 const FILTERS = [['all', 'All'], ['Notes', 'Notes'], ['PYQ', 'PYQs'], ['saved', 'Saved']];
 const EMPTY_FORM = { title: '', subject: '', chapter: '', kind: 'PYQ', year: '' };
@@ -79,6 +82,9 @@ function UploadForm({ onDone, onCancel, folders }) {
 }
 
 export default function Library() {
+  const { user } = useAuth();
+  const myCourses = useMyCourses(user?.id);
+  const [courseView, setCourseView] = useState('mine');
   const [items, setItems] = useState(null);
   const [folders, setFolders] = useState([]);
   const [years, setYears] = useState([]);
@@ -107,6 +113,8 @@ export default function Library() {
     ? folders.filter((folder) => folder.subject.trim().toLocaleLowerCase() === subject.toLocaleLowerCase()).flatMap((folder) => folder.chapters || [])
     : folders.flatMap((folder) => folder.chapters || [])).filter(Boolean))].sort((a, b) => a.localeCompare(b));
   const hasFilters = Boolean(q.trim() || filter !== 'all' || subject || chapter || year);
+  const visibleItems = (items || []).filter((item) => !(myCourses.length && courseView === 'mine')
+    || item.kind !== 'PYQ' || isMyCourse(item.subject, myCourses));
 
   // Search and filters run on the server (so they stay fast with thousands of files).
   useEffect(() => {
@@ -227,15 +235,17 @@ export default function Library() {
 
       <p className="muted small">Downloads of shared notes and PYQs are recorded and visible to admins.</p>
 
+      <CourseScope subjects={myCourses} value={courseView} onChange={setCourseView} contentLabel="PYQs" />
+
       <section className="card">
         {!items && <p className="muted">Loading…</p>}
-        {items && items.length > 0 && <p className="muted small library-result-count">{items.length} {items.length === 1 ? 'file' : 'files'} found</p>}
-        {items && items.length === 0 && (
+        {items && visibleItems.length > 0 && <p className="muted small library-result-count">{visibleItems.length} {visibleItems.length === 1 ? 'file' : 'files'} found</p>}
+        {items && visibleItems.length === 0 && (
           <p className="empty">
-            {filter === 'saved' && !q && !subject && !chapter && !year ? 'You have not saved anything yet. Tap the bookmark on a file.' : hasFilters ? 'Nothing matches these filters yet.' : 'No files yet. Be the first to share one.'}
+            {filter === 'saved' && !q && !subject && !chapter && !year ? 'You have not saved anything yet. Tap the bookmark on a file.' : hasFilters || (myCourses.length && courseView === 'mine') ? 'Nothing matches these filters yet. Switch to all subjects to browse beyond your courses.' : 'No files yet. Be the first to share one.'}
           </p>
         )}
-        {(items || []).length > 0 && Object.values((items || []).reduce((groups, resource) => {
+        {visibleItems.length > 0 && Object.values(visibleItems.reduce((groups, resource) => {
           const key = resource.subject.trim().toLocaleLowerCase();
           if (!groups[key]) groups[key] = { name: resource.subject.trim(), files: [] };
           groups[key].files.push(resource);

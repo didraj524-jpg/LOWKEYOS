@@ -15,6 +15,7 @@ const NAV = [
   { to: '/syllabus', label: 'Syllabus', icon: 'library', activityType: 'syllabus' },
   { to: '/polls', label: 'Polls', icon: 'dashboard', activityType: 'polls' },
   { to: '/timetable', label: 'Timetable', icon: 'timetable', activityType: 'timetable' },
+  { to: '/courses', label: 'My courses', icon: 'library' },
   { to: '/deadlines', label: 'Deadlines', icon: 'deadlines', activityType: 'deadlines' },
   { to: '/notes', label: 'My notes', icon: 'notes' },
   { to: '/library', label: 'Notes and PYQs', icon: 'library', activityType: 'files' },
@@ -90,7 +91,7 @@ export default function Layout() {
       className={`nav${mobile ? ' mobile-tab' : ''}`}
       aria-label={mobile && item.to === '/library' ? 'Notes and PYQs' : undefined}>
       <Icon name={item.icon} />
-      <span>{mobile ? ({ '/': 'Home', '/board': 'Board', '/library': 'PYQs', '/support': 'Support' }[item.to] || item.label) : item.label}</span>
+      <span>{mobile ? ({ '/': 'Home', '/board': 'Board', '/courses': 'Courses', '/library': 'PYQs', '/support': 'Support' }[item.to] || item.label) : item.label}</span>
       {item.activityType && Number(activityCounts[item.activityType]) > 0 && (
         <span className="notification-badge" aria-label={`${activityCounts[item.activityType]} new ${item.label.toLowerCase()} updates`}>
           {activityCounts[item.activityType] > 99 ? '99+' : activityCounts[item.activityType]}

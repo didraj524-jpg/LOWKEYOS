@@ -5,6 +5,8 @@ import { usePageActivation } from '../components/usePageActivation.js';
 import Icon from '../components/Icon.jsx';
 import { compressSyllabusImage } from '../imageCompression.js';
 import { markActivityRead } from '../notifications.js';
+import CourseScope from '../components/CourseScope.jsx';
+import { isMyCourse, useMyCourses } from '../myCourses.js';
 
 const MAX_SYLLABUS_IMAGE_BYTES = 300 * 1024;
 const RECENT_UPDATE_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
@@ -14,6 +16,8 @@ const CUSTOM_SUBJECT = '__custom_subject__';
 
 export default function Syllabus() {
   const { user } = useAuth();
+  const myCourses = useMyCourses(user?.id);
+  const [courseView, setCourseView] = useState('mine');
   const [syllabi, setSyllabi] = useState(null);
   const [subjects, setSubjects] = useState([]);
   const [filterSubject, setFilterSubject] = useState('');
@@ -175,7 +179,8 @@ export default function Syllabus() {
   };
 
   const visibleSyllabi = (syllabi || []).filter((entry) =>
-    (!filterSubject || entry.subject === filterSubject)
+    (!(myCourses.length && courseView === 'mine') || isMyCourse(entry.subject, myCourses))
+      && (!filterSubject || entry.subject === filterSubject)
       && (!filterExam || entry.exam_type === filterExam));
   const syllabusGroups = visibleSyllabi.reduce((groups, entry) => {
     if (!groups[entry.subject]) groups[entry.subject] = [];
@@ -205,6 +210,8 @@ export default function Syllabus() {
 
       {error && <div className="notice error" role="alert">{error}</div>}
       {success && <div className="notice success" role="status">{success}</div>}
+
+      <CourseScope subjects={myCourses} value={courseView} onChange={setCourseView} contentLabel="syllabi" />
 
       {user?.isAdmin && (
         <form id="syllabus-editor" className="card syllabus-editor" onSubmit={saveSyllabus}>

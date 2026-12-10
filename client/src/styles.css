@@ -616,3 +616,36 @@ body, .sidebar, .main, .card, .dropzone, .library-tools, .subject-folder, .auth-
   .syllabus-entry-actions { align-items: stretch; flex-direction: column; }
   .syllabus-admin-actions { justify-content: flex-start; }
 }
+
+/* ---------- My courses ---------- */
+.course-scope { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
+.course-scope .chips { margin: 0; }
+.course-scope-manage { margin-left: auto; font-size: 14px; }
+.course-scope-empty { margin: 0; }
+.my-courses-page { display: flex; flex-direction: column; gap: 16px; width: 100%; max-width: 980px; margin: 0 auto; }
+.my-courses-page .page-header { display: flex; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; gap: 12px; }
+.my-courses-page .eyebrow { margin: 0 0 6px; color: var(--accent-text); font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
+.my-courses-page .page-header .muted { margin: 8px 0 0; }
+.my-courses-page .notice { padding: 10px 14px; border-radius: 10px; }
+.my-courses-picker { display: flex; flex-direction: column; gap: 14px; }
+.my-courses-toolbar, .my-courses-save-row { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; }
+.my-courses-toolbar p { margin: 0; }
+.my-courses-toolbar strong { color: var(--text); }
+.my-courses-toolbar .row-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.my-courses-search { max-width: 420px; }
+.my-courses-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.my-course-option { display: grid; grid-template-columns: 20px minmax(0, 1fr); align-items: center; gap: 4px 10px; min-width: 0; padding: 12px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface-soft); cursor: pointer; }
+.my-course-option input { grid-row: span 2; width: 18px; height: 18px; accent-color: var(--accent); }
+.my-course-option-name { min-width: 0; overflow-wrap: anywhere; color: var(--text); font-weight: 650; }
+.my-course-sources { min-width: 0; overflow-wrap: anywhere; color: var(--muted); font-size: 12px; }
+.my-courses-save-row { padding-top: 12px; border-top: 1px solid var(--border-subtle); }
+.my-courses-help h2 { margin: 0 0 10px; font-size: 18px; }
+.my-courses-help ul { display: grid; gap: 8px; padding-left: 20px; }
+.my-courses-help p { margin: 12px 0 0; }
+@media (max-width: 640px) {
+  .my-courses-page .page-header { flex-direction: column; }
+  .my-courses-list { grid-template-columns: minmax(0, 1fr); }
+  .my-courses-toolbar, .my-courses-save-row { align-items: stretch; flex-direction: column; }
+  .my-courses-save-row > button { width: 100%; }
+  .course-scope-manage { margin-left: 0; }
+}
