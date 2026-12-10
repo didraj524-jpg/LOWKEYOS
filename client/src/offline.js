@@ -5,24 +5,6 @@ const OFFLINE_RESPONSE_LIMIT = 80;
 const OFFLINE_PREVIEW_LIMIT_BYTES = 100 * 1024 * 1024;
 
 let offlineDbPromise;
-let persistentStoragePromise;
-
-// Ask the browser to protect saved previews from automatic storage eviction.
-// This is best-effort: browsers can decline or omit the Storage API, while
-// IndexedDB caching continues to work normally either way.
-export function requestPersistentOfflineStorage() {
-  if (!persistentStoragePromise) {
-    persistentStoragePromise = (async () => {
-      try {
-        if (!navigator.storage?.persist) return false;
-        return await navigator.storage.persist();
-      } catch {
-        return false;
-      }
-    })();
-  }
-  return persistentStoragePromise;
-}
 
 function getOfflineDb() {
   if (!('indexedDB' in window)) return Promise.resolve(null);
@@ -129,7 +111,6 @@ export async function getOfflinePreview(userId, cacheKey, maxAgeMs) {
 
 export async function saveOfflinePreview(userId, cacheKey, blob, maxAgeMs) {
   if (!userId || !cacheKey || !blob?.size || blob.size > OFFLINE_PREVIEW_LIMIT_BYTES) return;
-  await requestPersistentOfflineStorage();
   const db = await getOfflineDb();
   if (!db) return;
   const key = `${userId}:${cacheKey}`;
