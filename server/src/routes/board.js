@@ -14,7 +14,7 @@ import { asyncHandler, HttpError, badRequest, notFound, parseId, requiredText } 
 const router = Router();
 const execFileAsync = promisify(execFile);
 const MONTHLY_STUDENT_UPLOAD_BYTES = 5 * 1024 * 1024;
-const MAX_ATTACHMENT_BYTES = 250 * 1024;
+const MAX_ATTACHMENT_BYTES = 150 * 1024;
 const CATEGORIES = new Set(['thought', 'question', 'idea', 'issue']);
 const STATUSES = new Set(['open', 'in_progress', 'resolved', 'hidden']);
 const uploadDir = path.resolve(config.uploadDir);
@@ -98,7 +98,7 @@ async function compressBoardPdf(file) {
       await fs.unlink(optimizedPath).catch(() => {});
     }
   }
-  throw new HttpError(413, 'This PDF could not be compressed enough to upload. Try a smaller PDF or fewer pages.');
+  throw new HttpError(413, 'This PDF could not be compressed to 150 KB. Try a smaller PDF or fewer pages.');
 }
 
 async function reserveStudentUpload(userId, bytes) {
@@ -203,7 +203,7 @@ router.post('/posts', writeLimiter, upload.single('attachment'), asyncHandler(as
       await checkSignature(file);
       if (path.extname(file.originalname).toLowerCase() === '.pdf') await compressBoardPdf(file);
       if (file.size > MAX_ATTACHMENT_BYTES) {
-        throw new HttpError(413, 'This attachment could not be compressed enough to upload. Try a smaller file.');
+        throw new HttpError(413, 'Campus Board attachments must be 150 KB or smaller after compression.');
       }
       if (!isAdmin(req)) {
         monthStart = await reserveStudentUpload(req.userId, file.size);

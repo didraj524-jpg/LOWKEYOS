@@ -1,6 +1,6 @@
 const QUESTION_MAX_IMAGE_BYTES = 500 * 1024;
 const SYLLABUS_MAX_IMAGE_BYTES = 300 * 1024;
-const BOARD_MAX_IMAGE_BYTES = 250 * 1024;
+const BOARD_MAX_IMAGE_BYTES = 150 * 1024;
 const MAX_DIMENSION = 2200;
 
 function canvasBlob(canvas, type, quality) {
@@ -83,7 +83,7 @@ export function compressBoardImage(file) {
   return compressImage(file, {
     maxBytes: BOARD_MAX_IMAGE_BYTES,
     filename: 'campus-board-attachment',
-    sizeLabel: 'the allowed upload size',
+    sizeLabel: '150 KB',
     maxDimension: 1800,
   });
 }
