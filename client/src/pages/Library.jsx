@@ -177,7 +177,7 @@ export default function Library() {
   };
 
   return (
-    <>
+    <section className="page library-page">
       <div className="page-head">
         <h1>Notes and PYQs</h1>
         <button className="btn" onClick={() => setShowUpload(true)}>Share a file</button>
@@ -292,6 +292,6 @@ export default function Library() {
         })}
       </section>
       {preview && <FilePreviewModal file={preview} onClose={() => setPreview(null)} onDownload={preview.download} />}
-    </>
+    </section>
   );
 }

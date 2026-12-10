@@ -163,7 +163,7 @@ export default function Notes() {
   };
 
   return (
-    <>
+    <section className="page notes-page">
       <h1>My notes</h1>
       <p className="muted small">Personal notes are saved in this browser on this device only; they do not sync between devices.</p>
       {migrationNotice && <p className="muted small">{migrationNotice}</p>}
@@ -201,6 +201,6 @@ export default function Notes() {
           )}
         </div>
       </div>
-    </>
+    </section>
   );
 }

@@ -100,7 +100,7 @@ export default function Deadlines() {
   const filtered = shown.filter((d) => filter === 'all' || (filter === 'done') === d.done);
 
   return (
-    <>
+    <section className="page deadlines-page">
       <h1>Assignments and deadlines</h1>
 
       <div className="chips" role="tablist" aria-label="Deadline list">
@@ -174,6 +174,6 @@ export default function Deadlines() {
           );
         })}
       </section>
-    </>
+    </section>
   );
 }

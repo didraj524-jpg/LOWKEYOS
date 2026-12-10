@@ -190,7 +190,7 @@ export default function Timetable() {
   const todays = slots.filter((s) => s.day === day);
 
   return (
-    <>
+    <section className="page timetable-page">
       <div className="page-head">
         <div>
           <h1>Timetable</h1>
@@ -267,6 +267,6 @@ export default function Timetable() {
           </div>
         ))}
       </section>
-    </>
+    </section>
   );
 }

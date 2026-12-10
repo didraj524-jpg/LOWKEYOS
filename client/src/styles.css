@@ -398,6 +398,84 @@ body, .sidebar, .main, .card, .dropzone, .library-tools, .subject-folder, .auth-
   .question-inline-diagram { position: static; }
   .question-inline-diagram img { max-height: 42vh; }
 }
+
+/* ---------- Remaining student pages ---------- */
+.campus-board, .campus-polls, .syllabus-page, .timetable-page, .deadlines-page, .notes-page, .library-page { width: 100%; max-width: 1080px; margin: 0 auto; }
+.timetable-page, .deadlines-page, .notes-page, .library-page { display: flex; flex-direction: column; gap: 18px; }
+.campus-board, .campus-polls, .syllabus-page { gap: 18px; }
+.timetable-page .page-head, .library-page .page-head { align-items: flex-start; }
+.timetable-page .page-head h1, .deadlines-page > h1, .notes-page > h1, .library-page .page-head h1 { margin: 0; font-size: 30px; }
+.timetable-page .page-head p, .notes-page > p.muted { margin: 5px 0 0; }
+.timetable-page > .card, .deadlines-page > .card, .notes-page .card, .library-page > .card { border-radius: 16px; }
+.timetable-page > .chips, .deadlines-page > .chips, .library-page > .chips { gap: 8px; }
+.timetable-page > .chips[role="tablist"] { padding: 4px; border: 1px solid var(--border); border-radius: 14px; background: var(--surface); }
+.timetable-page > .chips[role="tablist"] .chip { min-height: 40px; border-color: transparent; background: transparent; }
+.timetable-page > .chips[role="tablist"] .chip.on { border-color: transparent; background: var(--accent-soft); color: var(--accent-text); }
+.timetable-page > .card .row, .deadlines-page > .card .row { min-height: 62px; }
+.timetable-page .timetable-empty { display: grid; justify-items: start; gap: 6px; padding: 10px 0; }
+.timetable-page .timetable-header-actions { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 8px; }
+.deadlines-page > .chips[role="tablist"] { width: fit-content; padding: 4px; border: 1px solid var(--border); border-radius: 14px; background: var(--surface); }
+.deadlines-page > .chips[role="tablist"] .chip { min-height: 40px; border: 0; background: transparent; }
+.deadlines-page > .chips[role="tablist"] .chip.on { background: var(--accent-soft); color: var(--accent-text); }
+.deadlines-page > form.card { align-items: end; padding: 18px; border-radius: 16px; background: var(--surface-soft); }
+.deadlines-page > section.card { padding: 8px 18px; }
+.deadlines-page .row { gap: 10px; }
+.deadlines-page .row-title { font-size: 14px; }
+.syllabus-page .syllabus-editor, .syllabus-page .syllabus-folder, .syllabus-page .syllabus-entry { border-radius: 16px; }
+.syllabus-page .syllabus-subject-picker { background: var(--accent-soft); }
+.syllabus-page .syllabus-folder-toggle { min-height: 68px; padding: 16px 18px; transition: background-color 140ms ease; }
+.syllabus-page .syllabus-folder-toggle:hover { background: var(--hover-bg); }
+.syllabus-page .syllabus-folder-contents { padding: 14px; }
+.syllabus-page .syllabus-entry { gap: 16px; }
+.syllabus-page .syllabus-entry h2 { font-size: 20px; }
+.notes-page > h1 { margin-bottom: -12px; }
+.notes-layout { display: grid; grid-template-columns: minmax(230px, .72fr) minmax(0, 1.7fr); gap: 16px; align-items: stretch; }
+.notes-list { min-width: 0; max-height: min(72vh, 780px); overflow: auto; border-radius: 16px; }
+.notes-list > .btn { width: 100%; margin-bottom: 8px; }
+.notes-list > .nav { min-height: 58px; margin-top: 4px; padding: 10px 12px; border: 1px solid transparent; border-radius: 11px; }
+.notes-list > .nav.active { border-color: var(--accent); background: var(--accent-soft); color: var(--accent-text); }
+.notes-editor { min-height: 460px; border-radius: 16px; }
+.notes-editor textarea.in { flex: 1; min-height: 320px; }
+.library-tools { gap: 14px; padding: 18px; border-radius: 16px; background: var(--surface-soft); }
+.library-search .in { min-height: 48px; }
+.library-filter-row .field { gap: 8px; }
+.library-result-count { margin: -4px 2px 0; }
+.subject-folder { border-radius: 16px; }
+.subject-folder-summary { min-height: 64px; padding: 16px 18px; }
+.chapter-folder-summary { min-height: 48px; }
+.resource-row { min-height: 60px; }
+.resource-actions .icon-btn { border-radius: 10px; }
+.campus-board .board-compose, .campus-board .board-post, .campus-polls .poll-create, .campus-polls .poll-card { border-radius: 16px; }
+.campus-board .board-compose { gap: 16px; }
+.campus-board .board-compose textarea.in { min-height: 118px; }
+.campus-board .board-post { gap: 16px; }
+.campus-board .board-post-header { align-items: flex-start; }
+.campus-board .board-post-actions { gap: 6px; }
+.campus-polls .poll-create { gap: 18px; background: var(--surface-soft); }
+.campus-polls .poll-card { gap: 18px; }
+.campus-polls .poll-vote { min-height: 56px; transition: background-color 120ms ease; }
+.campus-polls .poll-option:not(.selected) .poll-vote:hover { background: var(--hover-bg); }
+.campus-polls .poll-option.selected { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-soft); }
+@media (max-width: 760px) {
+  .timetable-page, .deadlines-page, .notes-page, .library-page, .campus-board, .campus-polls, .syllabus-page { gap: 14px; }
+  .timetable-page .page-head { align-items: stretch; flex-direction: column; }
+  .timetable-page .timetable-header-actions > * { flex: 1 1 150px; }
+  .timetable-page > .chips[role="tablist"] { flex-wrap: nowrap; overflow-x: auto; }
+  .timetable-page > .chips[role="tablist"] .chip { flex: 0 0 auto; }
+  .deadlines-page > .chips[role="tablist"] { width: 100%; }
+  .deadlines-page > .chips[role="tablist"] .chip { flex: 1; padding-inline: 10px; }
+  .deadlines-page > form.card { align-items: stretch; padding: 14px; }
+  .deadlines-page > form.card > .btn { width: 100%; }
+  .notes-layout { display: flex; flex-direction: column; }
+  .notes-list { max-height: 220px; }
+  .notes-editor { min-height: 360px; }
+  .notes-editor textarea.in { min-height: 220px; }
+  .library-tools { padding: 14px; }
+  .library-page .page-head { align-items: stretch; flex-direction: column; }
+  .library-page .page-head .btn { width: 100%; }
+  .campus-board .board-compose-heading, .campus-board .board-compose-footer { align-items: stretch; flex-direction: column; }
+  .campus-board .board-compose-actions, .campus-board .board-compose-actions .btn { width: 100%; }
+}
 :root[data-theme="dark"] .btn:hover { color: #17172A; }
 :root[data-theme="dark"] .auth-hero p { color: var(--subtle-violet); }
 :root[data-theme="dark"] input::placeholder, :root[data-theme="dark"] textarea::placeholder { color: #8991A0; }
