@@ -1,4 +1,3 @@
-
 import { useEffect, useState } from 'react';
 import { NavLink, useNavigate } from 'react-router-dom';
 import { useAuth } from '../auth.jsx';
@@ -20,18 +19,14 @@ const NAV = [
   { to: '/deadlines', label: 'Deadlines', icon: 'deadlines', activityType: 'deadlines' },
   { to: '/notes', label: 'My notes', icon: 'notes' },
   { to: '/library', label: 'Notes and PYQs', icon: 'library', activityType: 'files' },
-  { to: '/email-checker', label: 'Email Checker', icon: 'notes' },
   { to: '/support', label: 'Message admin', icon: 'support', studentOnly: true },
   { to: '/admin', label: 'Students', icon: 'students', adminOnly: true, activityType: 'students' },
 ];
-
 const DESKTOP_NAV_GROUPS = [
   { label: 'Learning', routes: ['/', '/timetable', '/deadlines', '/courses', '/syllabus', '/library'] },
   { label: 'Campus', routes: ['/board', '/questions', '/polls'] },
-  { label: 'Tools', routes: ['/email-checker'] },
   { label: 'Account', routes: ['/support', '/admin'] },
 ];
-
 export default function Layout() {
   const { user, logout, offlineMode } = useAuth();
   const navigate = useNavigate();
@@ -92,12 +87,10 @@ export default function Layout() {
     logout();
     navigate('/login');
   };
-
   const toggleTheme = () => setTheme((current) => current === 'dark' ? 'light' : 'dark');
 
   const visibleNav = NAV.filter((item) => (!offlineMode || !item.adminOnly)
     && (!item.adminOnly || user?.isAdmin) && (!item.studentOnly || !user?.isAdmin));
-
   const renderNavLink = (item, mobile = false) => (
     <NavLink key={`${mobile ? 'mobile' : 'desktop'}-${item.to}`} to={item.to} end={item.end}
       className={`nav${mobile ? ' mobile-tab' : ''}`}
@@ -132,21 +125,16 @@ export default function Layout() {
             <AccountMenu user={user} onSignOut={signOut} />
           </div>
         </div>
-
         <nav className="desktop-nav" aria-label="Main">
           {DESKTOP_NAV_GROUPS.map((group) => {
             const items = group.routes.map((route) => visibleNav.find((item) => item.to === route)).filter(Boolean);
-            return items.length ? (
-              <section className="nav-group" key={group.label} aria-label={group.label}>
-                <h2 className="nav-group-label">{group.label}</h2>
-                {items.map((item) => renderNavLink(item))}
-              </section>
-            ) : null;
+            return items.length ? <section className="nav-group" key={group.label} aria-label={group.label}>
+              <h2 className="nav-group-label">{group.label}</h2>
+              {items.map((item) => renderNavLink(item))}
+            </section> : null;
           })}
         </nav>
-
         <div className="sidebar-spacer" />
-
         <div className={`mobile-navigation${mobileMenuExpanded ? ' expanded' : ''}`}>
           <button className="mobile-navigation-toggle" type="button"
             aria-label={mobileMenuExpanded ? 'Hide navigation options' : 'Show all navigation options'}
@@ -159,7 +147,6 @@ export default function Layout() {
           </nav>
         </div>
       </aside>
-
       <main className="main">
         <div className="desktop-app-toolbar">
           <button className="ghost app-refresh-button" type="button" title="Reload CampusOS"
@@ -170,13 +157,11 @@ export default function Layout() {
           <ThemeToggleButton theme={theme} onToggle={toggleTheme} />
           <AccountMenu user={user} onSignOut={signOut} />
         </div>
-
         {offlineMode && (
           <div className="offline-app-banner" role="status">
             You’re offline. Saved information on this device may be out of date; changes need an internet connection. My notes can still be edited on this device.
           </div>
         )}
-
         <KeepAliveOutlet />
       </main>
     </div>

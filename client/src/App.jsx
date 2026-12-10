@@ -1,4 +1,3 @@
-
 import { Navigate, Route, Routes } from 'react-router-dom';
 import { useAuth } from './auth.jsx';
 import Layout from './components/Layout.jsx';
@@ -15,7 +14,6 @@ import CourseQuestions from './pages/CourseQuestions.jsx';
 import Syllabus from './pages/Syllabus.jsx';
 import Polls from './pages/Polls.jsx';
 import MyCourses from './pages/MyCourses.jsx';
-import EmailChecker from './pages/EmailChecker.jsx';
 import { ForgotPassword, ResetPassword } from './pages/PasswordReset.jsx';
 
 // Pages that need a logged-in user are wrapped in this guard.
@@ -45,7 +43,6 @@ export default function App() {
       <Route path="/register" element={<GuestOnly><Register /></GuestOnly>} />
       <Route path="/forgot-password" element={<GuestOnly><ForgotPassword /></GuestOnly>} />
       <Route path="/reset-password" element={<GuestOnly><ResetPassword /></GuestOnly>} />
-
       <Route path="/" element={<RequireAuth><Layout /></RequireAuth>}>
         <Route index element={<Dashboard />} />
         <Route path="board" element={<Board />} />
@@ -58,10 +55,8 @@ export default function App() {
         <Route path="notes" element={<Notes />} />
         <Route path="library" element={<Library />} />
         <Route path="support" element={<Support />} />
-        <Route path="email-checker" element={<EmailChecker />} />
         <Route path="admin" element={<RequireAdmin><Admin /></RequireAdmin>} />
       </Route>
-
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   );
