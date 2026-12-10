@@ -7,9 +7,15 @@ import { usePageActivation } from '../components/usePageActivation.js';
 import Icon from '../components/Icon.jsx';
 
 const dashboardCache = new Map();
+const timeToMinutes = (value) => {
+  const [hours, minutes] = String(value || '').slice(0, 5).split(':').map(Number);
+  return Number.isFinite(hours) && Number.isFinite(minutes) ? hours * 60 + minutes : 0;
+};
 
 export default function Dashboard() {
   const { user } = useAuth();
+  const [clockMs, setClockMs] = useState(() => Date.now());
+  const now = new Date(clockMs);
   const day = todayIndex();
   const cacheKey = `${user.id}:${day}`;
   const [data, setData] = useState(() => dashboardCache.get(cacheKey) || null);
@@ -28,11 +34,34 @@ export default function Dashboard() {
   };
 
   useEffect(() => { refresh(); }, [cacheKey, day]);
-  usePageActivation('/', refresh);
+  usePageActivation('/', () => {
+    setClockMs(Date.now());
+    refresh();
+  });
 
-  const hour = new Date().getHours();
+  useEffect(() => {
+    const updateClock = () => setClockMs(Date.now());
+    let minuteTicks;
+    const firstTick = setTimeout(() => {
+      updateClock();
+      minuteTicks = setInterval(updateClock, 60_000);
+    }, 60_000 - (Date.now() % 60_000));
+    const updateWhenVisible = () => {
+      if (!document.hidden) updateClock();
+    };
+    window.addEventListener('focus', updateClock);
+    document.addEventListener('visibilitychange', updateWhenVisible);
+    return () => {
+      clearTimeout(firstTick);
+      if (minuteTicks) clearInterval(minuteTicks);
+      window.removeEventListener('focus', updateClock);
+      document.removeEventListener('visibilitychange', updateWhenVisible);
+    };
+  }, []);
+
+  const hour = now.getHours();
   const greeting = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
-  const dateText = new Date().toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long' });
+  const dateText = now.toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long' });
 
   if (error && !data) return <p className="error" role="alert">{error}</p>;
   if (!data) return <p className="muted">Loading…</p>;
@@ -43,8 +72,12 @@ export default function Dashboard() {
     ...officialDeadlines.map((d) => ({ ...d, source: 'Official' })),
   ].sort((a, b) => (a.due_date || '9999-12-31').localeCompare(b.due_date || '9999-12-31')).slice(0, 5);
   const totalOpenDeadlines = counts.open_deadlines + counts.official_open_deadlines;
-  const todaySlots = slots.length ? slots : officialSlots;
-  const nextClass = todaySlots[0];
+  const todaySlots = [...(slots.length ? slots : officialSlots)]
+    .sort((a, b) => timeToMinutes(a.start_time) - timeToMinutes(b.start_time));
+  const nowMinutes = now.getHours() * 60 + now.getMinutes();
+  const currentClass = todaySlots.find((slot) => timeToMinutes(slot.start_time) <= nowMinutes
+    && timeToMinutes(slot.end_time) > nowMinutes);
+  const nextClass = currentClass || todaySlots.find((slot) => timeToMinutes(slot.start_time) > nowMinutes);
   const quickTools = [
     { to: '/notes', icon: 'notes', title: 'My notes', detail: `${counts.notes} saved on this device` },
     { to: '/library', icon: 'library', title: 'PYQs', detail: 'Past papers and shared notes' },
@@ -106,19 +139,19 @@ export default function Dashboard() {
       <div className="dashboard-overview-grid">
         <section className="dashboard-next-class" aria-labelledby="next-class-title">
           {nextClass ? <>
-            <div className="dashboard-eyebrow">UP NEXT <span aria-hidden="true">·</span> TODAY</div>
+            <div className="dashboard-eyebrow">{currentClass ? 'IN PROGRESS' : 'UP NEXT'} <span aria-hidden="true">·</span> TODAY</div>
             <h2 id="next-class-title">{nextClass.subject}</h2>
             <div className="dashboard-class-meta">
               <span className="dashboard-class-time"><Icon name="timetable" size={17} />{timeRange(nextClass.start_time, nextClass.end_time)}</span>
               {nextClass.room && <span>{nextClass.room}</span>}
               {nextClass.kind && <span className="dashboard-class-kind">{nextClass.kind}</span>}
             </div>
-            <p>{slots.length ? 'Your personal timetable' : 'From the official timetable'}</p>
+            <p>{currentClass ? 'This class is happening now.' : slots.length ? 'Your personal timetable' : 'From the official timetable'}</p>
             <Link className="btn" to="/timetable">Open timetable <span aria-hidden="true">→</span></Link>
           </> : <>
-            <div className="dashboard-eyebrow">TODAY</div>
-            <h2 id="next-class-title">No classes scheduled</h2>
-            <p>Use the quiet time to review notes or plan your week.</p>
+            <div className="dashboard-eyebrow">{todaySlots.length ? 'DONE FOR TODAY' : 'TODAY'}</div>
+            <h2 id="next-class-title">{todaySlots.length ? 'No more classes today' : 'No classes scheduled'}</h2>
+            <p>{todaySlots.length ? 'You’ve finished your scheduled classes for today.' : 'Use the quiet time to review notes or plan your week.'}</p>
             <Link className="btn" to="/timetable">View timetable <span aria-hidden="true">→</span></Link>
           </>}
         </section>
