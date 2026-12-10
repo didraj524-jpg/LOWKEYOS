@@ -76,17 +76,6 @@ export default function Layout() {
     if (!video) return undefined;
     let resumeTimer;
     if (wallpaperPausedRef.current) video.pause();
-    const restart = () => {
-      if (wallpaperPausedRef.current) return;
-      if (!Number.isFinite(video.duration) || video.duration <= 0 || video.seeking) return;
-      if (video.duration - video.currentTime > 3) return;
-      video.currentTime = 0;
-      video.play().catch(() => {});
-    };
-    const restartAtEnd = () => {
-      video.currentTime = 0;
-      video.play().catch(() => {});
-    };
     const resumeIfVisible = () => {
       if (wallpaperPausedRef.current || document.visibilityState !== 'visible') return;
       window.clearTimeout(resumeTimer);
@@ -103,15 +92,11 @@ export default function Layout() {
     const handleVisibilityChange = () => {
       if (document.visibilityState === 'visible') resumeIfVisible();
     };
-    video.addEventListener('timeupdate', restart);
-    video.addEventListener('ended', restartAtEnd);
     video.addEventListener('pause', handlePause);
     document.addEventListener('visibilitychange', handleVisibilityChange);
     window.addEventListener('focus', resumeIfVisible);
     return () => {
       window.clearTimeout(resumeTimer);
-      video.removeEventListener('timeupdate', restart);
-      video.removeEventListener('ended', restartAtEnd);
       video.removeEventListener('pause', handlePause);
       document.removeEventListener('visibilitychange', handleVisibilityChange);
       window.removeEventListener('focus', resumeIfVisible);
@@ -251,7 +236,7 @@ export default function Layout() {
       </aside>
       <main className="main">
         {wallpaperSrc && (
-          <video ref={wallpaperVideoRef} className="main-live-wallpaper" src={wallpaperSrc} autoPlay={!wallpaperPaused} muted playsInline preload="auto"
+          <video ref={wallpaperVideoRef} className="main-live-wallpaper" src={wallpaperSrc} autoPlay={!wallpaperPaused} loop muted playsInline preload="auto"
             aria-hidden="true" tabIndex={-1} />
         )}
         <div className="desktop-app-toolbar">
