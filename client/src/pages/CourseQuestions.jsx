@@ -87,6 +87,8 @@ export default function CourseQuestions() {
       setImage(null);
       const input = document.getElementById('course-question-image');
       if (input) input.value = '';
+      const cameraInput = document.getElementById('course-question-camera');
+      if (cameraInput) cameraInput.value = '';
       await refresh();
     } catch (err) {
       setError(err.message);
@@ -184,10 +186,18 @@ export default function CourseQuestions() {
           <span className="muted small">{body.length}/{MAX_QUESTION_LENGTH}</span>
         </label>
         <label className="field">Diagram or image (optional)
-          <input id="course-question-image" className="in" type="file" accept="image/*" disabled={compressing}
-            onChange={selectImage} />
+          <div className="question-image-pickers">
+            <input id="course-question-image" className="in" type="file" accept="image/*" disabled={compressing || busy}
+              onChange={selectImage} />
+            <button className="ghost" type="button" disabled={compressing || busy}
+              onClick={() => document.getElementById('course-question-camera')?.click()}>
+              Take photo
+            </button>
+          </div>
+          <input id="course-question-camera" className="visually-hidden" type="file" accept="image/*"
+            capture="environment" tabIndex={-1} disabled={compressing || busy} onChange={selectImage} />
           <span className="muted small">
-            Images are always compressed on this device before upload and capped at 500 KB. They are removed when resolved or after 7 days.
+            Choose an image or take a photo. Both are compressed on this device before upload and capped at 500 KB. They are removed when resolved or after 7 days.
           </span>
         </label>
         {compressing && <p className="muted small" role="status">Compressing image before upload…</p>}

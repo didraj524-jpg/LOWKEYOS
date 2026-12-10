@@ -526,6 +526,9 @@ body, .sidebar, .main, .card, .dropzone, .library-tools, .subject-folder, .auth-
 .question-resolved { opacity: .88; }
 .question-diagram-row { justify-content: flex-start; flex-wrap: wrap; }
 .question-image-size { align-self: flex-start; }
+.question-image-pickers { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.question-image-pickers > input[type="file"] { flex: 1 1 240px; min-width: 0; }
+.question-image-pickers > button { flex: 0 0 auto; }
 .question-main { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-items: start; }
 .question-main.has-diagram { grid-template-columns: minmax(0, 1.15fr) minmax(250px, .85fr); }
 .question-copy { display: flex; flex-direction: column; align-items: flex-start; gap: 14px; min-width: 0; }
