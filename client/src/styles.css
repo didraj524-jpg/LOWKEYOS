@@ -155,6 +155,19 @@ textarea.in { padding: 12px; line-height: 1.55; resize: vertical; }
 .in:focus, button:focus-visible, a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .field { display: flex; flex-direction: column; gap: 6px; font-size: 14px; font-weight: 600; flex: 1 1 160px; min-width: 0; }
 .form-row { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; }
+.composer-disclosure { padding: 0; overflow: hidden; }
+.composer-disclosure > summary { display: flex; align-items: center; justify-content: space-between; gap: 14px; min-height: 62px; padding: 12px 18px; cursor: pointer; list-style: none; }
+.composer-disclosure > summary::-webkit-details-marker { display: none; }
+.composer-disclosure > summary:focus-visible { outline: 2px solid var(--accent); outline-offset: -3px; }
+.composer-disclosure[open] > summary { border-bottom: 1px solid var(--border-subtle); }
+.composer-disclosure-copy { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.composer-disclosure-copy strong { font-size: 16px; }
+.composer-disclosure-copy > span { line-height: 1.35; }
+.composer-disclosure-chevron { flex: 0 0 10px; width: 10px; height: 10px; margin-right: 3px; border-right: 2px solid var(--muted); border-bottom: 2px solid var(--muted); transform: rotate(45deg) translateY(-2px); transition: transform 140ms ease; }
+.composer-disclosure[open] > summary .composer-disclosure-chevron { transform: rotate(225deg) translateY(-1px); }
+.composer-disclosure > form { padding: 14px 18px 18px; }
+.composer-disclosure > .board-compose, .composer-disclosure > .question-compose, .composer-disclosure > .poll-create { gap: 12px; }
+.deadline-compose-form { align-items: flex-end; }
 .tag { font-size: 12px; font-weight: 600; padding: 3px 10px; border-radius: 999px; background: var(--tag-bg); color: var(--tag-text); white-space: nowrap; }
 .tag.late { background: var(--danger-bg); color: var(--late-text); }
 .tag.soon { background: var(--accent-soft); color: var(--accent-text); }
@@ -451,7 +464,7 @@ body, .sidebar, .main, .card, .dropzone, .library-tools, .subject-folder, .auth-
 .campus-board .board-post { gap: 16px; }
 .campus-board .board-post-header { align-items: flex-start; }
 .campus-board .board-post-actions { gap: 6px; }
-.campus-polls .poll-create { gap: 18px; background: var(--surface-soft); }
+.campus-polls .poll-create { gap: 12px; background: transparent; }
 .campus-polls .poll-card { gap: 18px; }
 .campus-polls .poll-vote { min-height: 56px; transition: background-color 120ms ease; }
 .campus-polls .poll-option:not(.selected) .poll-vote:hover { background: var(--hover-bg); }
@@ -464,8 +477,9 @@ body, .sidebar, .main, .card, .dropzone, .library-tools, .subject-folder, .auth-
   .timetable-page > .chips[role="tablist"] .chip { flex: 0 0 auto; }
   .deadlines-page > .chips[role="tablist"] { width: 100%; }
   .deadlines-page > .chips[role="tablist"] .chip { flex: 1; padding-inline: 10px; }
-  .deadlines-page > form.card { align-items: stretch; padding: 14px; }
-  .deadlines-page > form.card > .btn { width: 100%; }
+  .deadlines-page > .deadline-compose-disclosure > summary { padding-inline: 14px; }
+  .deadlines-page > .deadline-compose-disclosure > form { align-items: stretch; padding: 12px 14px 14px; }
+  .deadlines-page > .deadline-compose-disclosure > form > .btn { width: 100%; }
   .notes-layout { display: flex; flex-direction: column; }
   .notes-list { max-height: 220px; }
   .notes-editor { min-height: 360px; }
@@ -473,6 +487,10 @@ body, .sidebar, .main, .card, .dropzone, .library-tools, .subject-folder, .auth-
   .library-tools { padding: 14px; }
   .library-page .page-head { align-items: stretch; flex-direction: column; }
   .library-page .page-head .btn { width: 100%; }
+  .composer-disclosure > summary { min-height: 56px; padding: 11px 14px; }
+  .composer-disclosure > form { padding: 12px 14px 14px; }
+  .composer-disclosure-copy strong { font-size: 15px; }
+  .composer-disclosure-copy > span { font-size: 12px; }
   .campus-board .board-compose-heading, .campus-board .board-compose-footer { align-items: stretch; flex-direction: column; }
   .campus-board .board-compose-actions, .campus-board .board-compose-actions .btn { width: 100%; }
 }

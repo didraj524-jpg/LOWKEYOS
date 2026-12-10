@@ -343,13 +343,21 @@ export default function Board() {
 
       {error && <div className="notice error" role="alert">{error}</div>}
 
-      <form className="card board-compose" onSubmit={submitPost} aria-busy={busy || compressingAttachment}>
-        <div className="board-compose-heading">
-          <h2>Start a conversation</h2>
-          {quota?.exempt
-            ? <span className="pill">Admins are exempt from student upload limits</span>
-            : quota && <span className="muted small">Monthly compressed attachment use: {formatBytes(quota.usedBytes)} / 5 MB</span>}
-        </div>
+      <details className="card composer-disclosure board-compose-disclosure">
+        <summary>
+          <span className="composer-disclosure-copy">
+            <strong>Start a conversation</strong>
+            <span className="muted small">Share a thought, question, idea, or campus issue</span>
+          </span>
+          <span className="composer-disclosure-chevron" aria-hidden="true" />
+        </summary>
+        <form className="board-compose" onSubmit={submitPost} aria-busy={busy || compressingAttachment}>
+          <div className="board-compose-heading">
+            <h2>Post details</h2>
+            {quota?.exempt
+              ? <span className="pill">Admins are exempt from student upload limits</span>
+              : quota && <span className="muted small">Monthly compressed attachment use: {formatBytes(quota.usedBytes)} / 5 MB</span>}
+          </div>
         {!quota?.exempt && quota && (
           <div className="board-quota-track" role="progressbar" aria-label="Monthly attachment allowance"
             aria-valuemin="0" aria-valuemax="100" aria-valuenow={Math.min(100, Math.round((quota.usedBytes / quota.limitBytes) * 100))}>
@@ -406,7 +414,8 @@ export default function Board() {
             <span className="muted small">Keep this page open until the post appears.</span>
           </div>
         )}
-      </form>
+        </form>
+      </details>
 
       <section className="board-feed" aria-label="Campus posts">
         <div className="board-feed-heading"><h2>Recent conversations</h2><span className="muted small">Newest first</span></div>

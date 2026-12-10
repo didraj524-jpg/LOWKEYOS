@@ -126,11 +126,16 @@ export default function Polls() {
       {error && <div className="notice error" role="alert">{error}</div>}
 
       {user?.isAdmin && (
-        <form className="card poll-create" onSubmit={createPoll}>
-          <div>
-            <h2>Create a poll</h2>
-            <p className="muted small">Add a question, 2–8 choices, and an optional closing time.</p>
-          </div>
+        <details className="card composer-disclosure poll-create-disclosure">
+          <summary>
+            <span className="composer-disclosure-copy">
+              <strong>Create a poll</strong>
+              <span className="muted small">Ask a quick question for the campus</span>
+            </span>
+            <span className="composer-disclosure-chevron" aria-hidden="true" />
+          </summary>
+        <form className="poll-create" onSubmit={createPoll}>
+          <p className="muted small">Add a question, 2–8 choices, and an optional closing time.</p>
           <label className="field">Question
             <input className="in" maxLength={240} value={question} onChange={(event) => setQuestion(event.target.value)} placeholder="What should we decide?" required />
           </label>
@@ -156,6 +161,7 @@ export default function Polls() {
             <button className="btn" type="submit" disabled={busyCreate}>{busyCreate ? 'Creating…' : 'Publish poll'}</button>
           </div>
         </form>
+        </details>
       )}
 
       <div className="poll-feed-heading"><h2>Open and recent polls</h2>{polls && <span className="muted small">{polls.length} poll{polls.length === 1 ? '' : 's'}</span>}</div>

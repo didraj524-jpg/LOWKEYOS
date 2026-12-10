@@ -26,6 +26,7 @@ export default function Syllabus() {
   const [contentText, setContentText] = useState('');
   const [image, setImage] = useState(null);
   const [editingId, setEditingId] = useState(null);
+  const [editorOpen, setEditorOpen] = useState(false);
   const [expandedImage, setExpandedImage] = useState(null);
   const [openingImageId, setOpeningImageId] = useState(null);
   const [busyId, setBusyId] = useState(null);
@@ -57,6 +58,7 @@ export default function Syllabus() {
 
   const resetForm = () => {
     setEditingId(null);
+    setEditorOpen(false);
     setSubject('');
     setSubjectChoice('');
     setExamType('midterm');
@@ -69,6 +71,7 @@ export default function Syllabus() {
 
   const editEntry = (entry) => {
     setEditingId(entry.id);
+    setEditorOpen(true);
     setSubject(entry.subject);
     setSubjectChoice(subjects.includes(entry.subject) ? entry.subject : CUSTOM_SUBJECT);
     setExamType(entry.exam_type);
@@ -207,9 +210,16 @@ export default function Syllabus() {
       {success && <div className="notice success" role="status">{success}</div>}
 
       {user?.isAdmin && (
-        <form id="syllabus-editor" className="card syllabus-editor" onSubmit={saveSyllabus}>
+        <details id="syllabus-editor" className="card composer-disclosure syllabus-editor-disclosure" open={editorOpen} onToggle={(event) => setEditorOpen(event.currentTarget.open)}>
+          <summary>
+            <span className="composer-disclosure-copy">
+              <strong>{editingId ? 'Edit syllabus' : 'Publish a syllabus'}</strong>
+              <span className="muted small">Add or update a subject’s Midterm or Endterm syllabus</span>
+            </span>
+            <span className="composer-disclosure-chevron" aria-hidden="true" />
+          </summary>
+        <form className="syllabus-editor" onSubmit={saveSyllabus}>
           <div>
-            <h2>{editingId ? 'Edit syllabus' : 'Publish a syllabus'}</h2>
             <p className="muted small">Publish one text or image syllabus for each subject and exam period.</p>
           </div>
           <div className="syllabus-subject-picker">
@@ -271,6 +281,7 @@ export default function Syllabus() {
             </button>
           </div>
         </form>
+        </details>
       )}
 
       <section className="syllabus-feed" aria-label="Published syllabi">

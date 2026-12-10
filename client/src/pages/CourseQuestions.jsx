@@ -177,8 +177,16 @@ export default function CourseQuestions() {
 
       {error && <div className="notice error" role="alert">{error}</div>}
 
-      <form className="card question-compose" onSubmit={submitQuestion}>
-        <h2>Ask a course question</h2>
+      <details className="card composer-disclosure question-compose-disclosure">
+        <summary>
+          <span className="composer-disclosure-copy">
+            <strong>Ask a course question</strong>
+            <span className="muted small">Add a subject, question, and optional diagram</span>
+          </span>
+          <span className="composer-disclosure-chevron" aria-hidden="true" />
+        </summary>
+        <form className="question-compose" onSubmit={submitQuestion}>
+        <h2>Question details</h2>
         <label className="field">Subject
           <input className="in" value={subject} maxLength={100} required
             onChange={(event) => setSubject(event.target.value)} placeholder="e.g. Engineering Mathematics" />
@@ -211,7 +219,8 @@ export default function CourseQuestions() {
             {busy ? 'Posting…' : 'Post question'}
           </button>
         </div>
-      </form>
+        </form>
+      </details>
 
       <section className="question-feed" aria-label="Course questions">
         <div className="question-feed-heading">
