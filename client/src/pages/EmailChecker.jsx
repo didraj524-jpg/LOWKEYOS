@@ -72,7 +72,7 @@ export default function EmailChecker() {
 
           <p><strong>Email:</strong> {result.email || email}</p>
           <p><strong>Format:</strong> {result.formatValid ? 'Valid' : 'Invalid'}</p>
-          <p><strong>Domain:</strong> {result.domainExists ? 'Found' : 'Not found'}</p>
+          <p><strong>Domain:</strong> {result.domain || 'Unavailable'}</p>
           <p><strong>Mail records:</strong> {result.mxRecordsFound ? 'Found' : 'Not found'}</p>
           <p>{result.message}</p>
 
