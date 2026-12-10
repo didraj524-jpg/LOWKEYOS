@@ -380,7 +380,7 @@ body, .sidebar, .main, .card, .dropzone, .library-tools, .subject-folder, .auth-
 .course-finder-section-heading h2 { font-size: 17px; }
 .course-finder-section-heading .tag { min-width: 28px; text-align: center; }
 .course-finder-item { position: relative; display: flex; flex-direction: column; align-items: flex-start; justify-content: center; min-height: 68px; padding: 12px 42px 12px 14px; border-radius: 12px; transition: border-color 140ms ease, background-color 140ms ease, transform 140ms ease; }
-.course-finder-item::after { position: absolute; right: 14px; color: var(--accent-text); content: '→'; font-size: 16px; }
+.course-finder-item::after { position: absolute; top: 50%; right: 14px; color: var(--accent-text); content: '→'; font-size: 16px; line-height: 1; transform: translateY(-50%); }
 .course-finder-item:hover { transform: translateY(-1px); }
 .course-finder-item-title { font-size: 13px; }
 .course-finder-item:disabled { transform: none; }
