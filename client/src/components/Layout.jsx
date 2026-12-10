@@ -75,7 +75,7 @@ export default function Layout() {
     let resumeTimer;
     const restart = () => {
       if (!Number.isFinite(video.duration) || video.duration <= 0 || video.seeking) return;
-      if (video.duration - video.currentTime > 0.18) return;
+      if (video.duration - video.currentTime > 1) return;
       video.currentTime = 0;
       video.play().catch(() => {});
     };
