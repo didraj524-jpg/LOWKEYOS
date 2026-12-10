@@ -1,22 +1,23 @@
 /* ---------- Theme colors ---------- */
 :root {
   color-scheme: light;
-  --app-bg: #F3F5FA;
+  --app-bg: #F6F4FF;
+  --canvas-glow: rgb(120 101 255 / 8%);
   --surface: #FFFFFF;
-  --surface-soft: #F8FAFD;
-  --text: #17233A;
-  --muted: #69778C;
-  --border: #E1E7F0;
-  --border-subtle: #ECF0F5;
-  --border-control: #C9D3E1;
-  --accent: #514FEA;
-  --accent-hover: #403DC8;
-  --accent-soft: #EFEEFF;
-  --accent-text: #403BB8;
-  --secondary: #49566B;
-  --hover-bg: #F0F2FA;
-  --tag-bg: #EEF2F7;
-  --tag-text: #435066;
+  --surface-soft: #FBFAFF;
+  --text: #211B38;
+  --muted: #716A86;
+  --border: #E5E0F2;
+  --border-subtle: #EFECF7;
+  --border-control: #CFC8E2;
+  --accent: #5B4AE8;
+  --accent-hover: #4939CD;
+  --accent-soft: #EFECFF;
+  --accent-text: #4938C2;
+  --secondary: #514B66;
+  --hover-bg: #F2F0FC;
+  --tag-bg: #F0EDF8;
+  --tag-text: #514B66;
   --selected-bg: #272759;
   --selected-text: #fff;
   --danger-bg: #FFF0EC;
@@ -33,7 +34,7 @@
   --auth-muted: #D6DBEF;
   --subtle-violet: #D4D8F2;
   --button-text: #FFFFFF;
-  --card-shadow: 0 5px 20px rgb(30 45 75 / 5%);
+  --card-shadow: 0 7px 24px rgb(59 44 118 / 7%);
   --float-shadow: 0 18px 54px rgb(18 28 48 / 18%);
   --focus-glow: 0 0 0 4px rgb(81 79 234 / 14%);
   --placeholder: #8995A7;
@@ -42,23 +43,24 @@
 }
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --app-bg: #0D131E;
-  --surface: #151E2B;
-  --surface-soft: #1B2736;
-  --text: #EAF0F8;
-  --muted: #A5B1C3;
-  --border: #2D3A4C;
-  --border-subtle: #243142;
-  --border-control: #3C4D63;
-  --accent: #928CFF;
-  --accent-hover: #AAA5FF;
-  --accent-soft: #292847;
-  --accent-text: #CBC8FF;
-  --secondary: #BCC7D6;
-  --hover-bg: #202D3E;
-  --tag-bg: #263448;
-  --tag-text: #D2DCE9;
-  --selected-bg: #49447F;
+  --app-bg: #11101B;
+  --canvas-glow: rgb(126 99 255 / 13%);
+  --surface: #1B192B;
+  --surface-soft: #242139;
+  --text: #F1EFFA;
+  --muted: #AAA5BD;
+  --border: #37334F;
+  --border-subtle: #2C2941;
+  --border-control: #4A4567;
+  --accent: #A99CFF;
+  --accent-hover: #C0B7FF;
+  --accent-soft: #302A4F;
+  --accent-text: #D7D0FF;
+  --secondary: #C7C2D8;
+  --hover-bg: #29263F;
+  --tag-bg: #302D47;
+  --tag-text: #DCD7EE;
+  --selected-bg: #51458F;
   --selected-text: #F7F6FF;
   --danger-bg: #472A31;
   --danger-text: #FFC0B7;
@@ -74,7 +76,7 @@
   --auth-muted: #D6DBEF;
   --subtle-violet: #D4D8F2;
   --button-text: #171632;
-  --card-shadow: 0 8px 28px rgb(0 0 0 / 18%);
+  --card-shadow: 0 10px 30px rgb(0 0 0 / 24%);
   --float-shadow: 0 20px 60px rgb(0 0 0 / 38%);
   --focus-glow: 0 0 0 4px rgb(146 140 255 / 18%);
   --placeholder: #8794A8;
@@ -82,7 +84,7 @@
 
 /* CampusOS design system: calm slate surfaces with clear indigo actions. */
 * { box-sizing: border-box; }
-body { margin: 0; font-family: Inter, system-ui, sans-serif; color: var(--text); background: var(--app-bg); line-height: 1.5; -webkit-font-smoothing: antialiased; }
+body { margin: 0; font-family: Inter, system-ui, sans-serif; color: var(--text); background: radial-gradient(ellipse at 88% 0%, var(--canvas-glow), transparent 42%), var(--app-bg); line-height: 1.5; -webkit-font-smoothing: antialiased; }
 h1, h2, h3 { font-family: 'Space Grotesk', Inter, sans-serif; margin: 0; letter-spacing: -0.025em; }
 h1 { font-size: clamp(29px, 2.8vw, 36px); line-height: 1.12; }
 h2 { font-size: 21px; line-height: 1.25; }
@@ -98,7 +100,7 @@ a { color: var(--accent-text); }
 
 /* ---------- Shell ---------- */
 .shell { display: flex; flex-wrap: wrap; min-height: 100vh; }
-.sidebar { flex: 1 1 240px; background: var(--surface); border-right: 1px solid var(--border); padding: 22px 14px; display: flex; flex-direction: column; gap: 8px; }
+.sidebar { flex: 1 1 240px; background: linear-gradient(180deg, var(--surface), var(--surface-soft)); border-right: 1px solid var(--border); padding: 22px 14px; display: flex; flex-direction: column; gap: 8px; }
 .brand { font-family: 'Space Grotesk', sans-serif; font-weight: 700; font-size: 22px; padding: 6px 12px 18px; }
 .brand-lockup { display: block; width: min(100%, 210px); height: auto; }
 .auth-brand-lockup { width: min(100%, 230px); }
