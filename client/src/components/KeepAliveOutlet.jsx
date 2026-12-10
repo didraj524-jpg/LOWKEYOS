@@ -41,7 +41,8 @@ export default function KeepAliveOutlet() {
   }, [pathname, offlineMode]);
 
   return [...pages.current.entries()].map(([path, element]) => (
-    <div key={path} inert={offlineMode && pathname !== '/notes' ? '' : undefined}
+    <div key={path} data-page-active={path === pathname ? 'true' : 'false'}
+      inert={offlineMode && pathname !== '/notes' ? '' : undefined}
       style={{ display: path === pathname ? 'contents' : 'none' }}>
       {element}
     </div>
