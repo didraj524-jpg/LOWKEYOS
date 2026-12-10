@@ -5,8 +5,8 @@ import { usePageActivation } from '../components/usePageActivation.js';
 import Icon from '../components/Icon.jsx';
 import { compressSyllabusImage } from '../imageCompression.js';
 import { markActivityRead } from '../notifications.js';
-import CourseScope from '../components/CourseScope.jsx';
-import { isMyCourse, useMyCourses } from '../myCourses.js';
+import { useLocation, useSearchParams } from 'react-router-dom';
+import { normalizeSubject } from '../myCourses.js';
 
 const MAX_SYLLABUS_IMAGE_BYTES = 300 * 1024;
 const RECENT_UPDATE_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
@@ -16,8 +16,8 @@ const CUSTOM_SUBJECT = '__custom_subject__';
 
 export default function Syllabus() {
   const { user } = useAuth();
-  const myCourses = useMyCourses(user?.id);
-  const [courseView, setCourseView] = useState('mine');
+  const location = useLocation();
+  const [searchParams] = useSearchParams();
   const [syllabi, setSyllabi] = useState(null);
   const [subjects, setSubjects] = useState([]);
   const [filterSubject, setFilterSubject] = useState('');
@@ -53,6 +53,11 @@ export default function Syllabus() {
     markActivityRead('syllabus');
     refresh().catch((err) => setError(err.message));
   });
+
+  useEffect(() => {
+    const subjectParam = searchParams.get('subject');
+    if (subjectParam !== null) setFilterSubject(subjectParam);
+  }, [searchParams]);
 
   useEffect(() => {
     if (!expandedImage) return undefined;
@@ -178,9 +183,23 @@ export default function Syllabus() {
     }
   };
 
+  useEffect(() => {
+    const entryId = searchParams.get('entry');
+    if (!entryId || !syllabi) return;
+    const entry = syllabi.find((item) => String(item.id) === entryId);
+    if (!entry) return;
+    setOpenSubjects((current) => new Set(current).add(entry.subject));
+    if (entry.has_image && expandedImage?.id !== entry.id && openingImageId !== entry.id) toggleImage(entry);
+  }, [searchParams, syllabi]);
+
+  useEffect(() => {
+    if (!location.hash || !syllabi) return undefined;
+    const timer = window.setTimeout(() => document.querySelector(location.hash)?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 100);
+    return () => window.clearTimeout(timer);
+  }, [location.hash, syllabi, openSubjects, expandedImage]);
+
   const visibleSyllabi = (syllabi || []).filter((entry) =>
-    (!(myCourses.length && courseView === 'mine') || isMyCourse(entry.subject, myCourses))
-      && (!filterSubject || entry.subject === filterSubject)
+    (!filterSubject || normalizeSubject(entry.subject) === normalizeSubject(filterSubject))
       && (!filterExam || entry.exam_type === filterExam));
   const syllabusGroups = visibleSyllabi.reduce((groups, entry) => {
     if (!groups[entry.subject]) groups[entry.subject] = [];
@@ -210,8 +229,6 @@ export default function Syllabus() {
 
       {error && <div className="notice error" role="alert">{error}</div>}
       {success && <div className="notice success" role="status">{success}</div>}
-
-      <CourseScope subjects={myCourses} value={courseView} onChange={setCourseView} contentLabel="syllabi" />
 
       {user?.isAdmin && (
         <form id="syllabus-editor" className="card syllabus-editor" onSubmit={saveSyllabus}>
@@ -316,7 +333,7 @@ export default function Syllabus() {
               <Icon name={isOpen ? 'chevronDown' : 'chevronRight'} size={20} />
             </button>
             {isOpen && <div className="syllabus-folder-contents">{entries.map((entry) => (
-          <article className="card syllabus-entry" key={entry.id}>
+          <article className="card syllabus-entry" key={entry.id} id={`syllabus-entry-${entry.id}`}>
             <header className="syllabus-entry-header">
               <div>
                 <span className="tag soon">{entry.exam_type === 'midterm' ? 'Midterm' : 'Endterm'}</span>

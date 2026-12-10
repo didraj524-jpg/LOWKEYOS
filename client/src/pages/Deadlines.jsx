@@ -5,12 +5,16 @@ import Icon from '../components/Icon.jsx';
 import { dueLabel } from '../format.js';
 import { markActivityRead } from '../notifications.js';
 import { usePageActivation } from '../components/usePageActivation.js';
+import { useLocation, useSearchParams } from 'react-router-dom';
+import { normalizeSubject } from '../myCourses.js';
 
 const FILTERS = [['open', 'Open'], ['done', 'Done'], ['all', 'All']];
 const EMPTY_FORM = { title: '', subject: '', due_date: '' };
 
 export default function Deadlines() {
   const { user } = useAuth();
+  const location = useLocation();
+  const [searchParams] = useSearchParams();
   const [deadlines, setDeadlines] = useState(null);
   const [officialDeadlines, setOfficialDeadlines] = useState(null);
   const [section, setSection] = useState('personal');
@@ -20,6 +24,12 @@ export default function Deadlines() {
   const [editingOfficial, setEditingOfficial] = useState(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    const scope = searchParams.get('scope');
+    if (scope === 'personal' || scope === 'official') setSection(scope);
+    if (searchParams.has('subject')) setFilter('all');
+  }, [searchParams]);
 
   const load = () => api.get('/deadlines').then((d) => setDeadlines(d.deadlines)).catch((e) => setError(e.message));
   const loadOfficial = () => api.get('/deadlines/official').then((d) => setOfficialDeadlines(d.deadlines)).catch((e) => setError(e.message));
@@ -97,7 +107,15 @@ export default function Deadlines() {
   };
 
   const shown = (section === 'official' ? officialDeadlines : deadlines) || [];
-  const filtered = shown.filter((d) => filter === 'all' || (filter === 'done') === d.done);
+  const targetSubject = searchParams.get('subject');
+  const filtered = shown.filter((d) => (filter === 'all' || (filter === 'done') === d.done)
+    && (!targetSubject || normalizeSubject(d.subject) === normalizeSubject(targetSubject)));
+
+  useEffect(() => {
+    if (!location.hash || !filtered.length) return undefined;
+    const timer = window.setTimeout(() => document.querySelector(location.hash)?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 100);
+    return () => window.clearTimeout(timer);
+  }, [location.hash, deadlines, officialDeadlines, section, filter, targetSubject]);
 
   return (
     <>
@@ -156,7 +174,7 @@ export default function Deadlines() {
         {filtered.map((d) => {
           const due = dueLabel(d.due_date, d.done);
           return (
-            <div className="row" key={d.id}>
+            <div className="row" key={d.id} id={`deadline-${d.id}`}>
               <button className={`cb${d.done ? ' on' : ''}`} onClick={() => toggle(d, section === 'official')}
                 aria-label={`${d.done ? 'Mark not done' : 'Mark done'}: ${d.title}`}>
                 <span>

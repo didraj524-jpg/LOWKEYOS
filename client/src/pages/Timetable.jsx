@@ -5,8 +5,7 @@ import { markActivityRead } from '../notifications.js';
 import { getOfflineTimetable, saveOfflineTimetable } from '../offline.js';
 import { usePageActivation } from '../components/usePageActivation.js';
 import Icon from '../components/Icon.jsx';
-import CourseScope from '../components/CourseScope.jsx';
-import { isMyCourse, useMyCourses } from '../myCourses.js';
+import { useLocation, useSearchParams } from 'react-router-dom';
 import { DAYS, DAY_NAMES, timeRange, todayIndex } from '../format.js';
 
 const KINDS = ['Lecture', 'Lab', 'Tutorial'];
@@ -80,8 +79,8 @@ function SlotForm({ slot, defaultDay, official, onSaved, onCancel }) {
 
 export default function Timetable() {
   const { user, offlineMode } = useAuth();
-  const myCourses = useMyCourses(user?.id);
-  const [courseView, setCourseView] = useState('mine');
+  const location = useLocation();
+  const [searchParams] = useSearchParams();
   const [personalSlots, setPersonalSlots] = useState(null);
   const [officialSlots, setOfficialSlots] = useState(null);
   const [usingSavedSchedule, setUsingSavedSchedule] = useState(false);
@@ -93,6 +92,14 @@ export default function Timetable() {
   const [notice, setNotice] = useState('');
   const [copying, setCopying] = useState(false);
   const [reload, setReload] = useState(0);
+
+  useEffect(() => {
+    const sectionParam = searchParams.get('section');
+    const rawDay = searchParams.get('day');
+    const dayParam = rawDay === null ? NaN : Number(rawDay);
+    if (sectionParam === 'official' || sectionParam === 'personal') setSection(sectionParam);
+    if (Number.isInteger(dayParam) && dayParam >= 0 && dayParam < DAY_NAMES.length) setDay(dayParam);
+  }, [searchParams]);
 
   useEffect(() => {
     if (!user?.id) return undefined;
@@ -140,10 +147,13 @@ export default function Timetable() {
   const sortSlots = (list) => [...list].sort((a, b) => a.day - b.day || a.start_time.localeCompare(b.start_time));
 
   const slots = section === 'official' ? officialSlots : personalSlots;
-  const shownSlots = myCourses.length && courseView === 'mine'
-    ? (slots || []).filter((slot) => isMyCourse(slot.subject, myCourses))
-    : (slots || []);
   const readOnly = offlineMode || usingSavedSchedule;
+
+  useEffect(() => {
+    if (!location.hash || !slots) return undefined;
+    const timer = window.setTimeout(() => document.querySelector(location.hash)?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 80);
+    return () => window.clearTimeout(timer);
+  }, [location.hash, slots, section, day]);
 
   const handleSaved = (saved) => {
     const updated = sortSlots([...slots.filter((s) => s.id !== saved.id), saved]);
@@ -194,7 +204,7 @@ export default function Timetable() {
 
   if (!personalSlots || !officialSlots) return error ? <p className="error" role="alert">{error}</p> : <p className="muted">Loading…</p>;
 
-  const todays = shownSlots.filter((s) => s.day === day);
+  const todays = slots.filter((s) => s.day === day);
 
   return (
     <>
@@ -222,8 +232,6 @@ export default function Timetable() {
         <button role="tab" aria-selected={section === 'official'} className={`chip${section === 'official' ? ' on' : ''}`} onClick={() => { setSection('official'); markActivityRead('timetable'); setEditing(null); }}>Official timetable</button>
       </div>
 
-      <CourseScope subjects={myCourses} value={courseView} onChange={setCourseView} contentLabel="timetable" />
-
       {section === 'official' && !user?.isAdmin && <p className="muted small">This is the shared schedule managed by admins.</p>}
 
       {editing && !readOnly && (
@@ -239,7 +247,7 @@ export default function Timetable() {
 
       <div className="chips" role="tablist" aria-label="Day of the week">
         {DAYS.map((name, i) => {
-          const count = shownSlots.filter((s) => s.day === i).length;
+          const count = slots.filter((s) => s.day === i).length;
           return (
             <button key={name} role="tab" aria-selected={day === i} className={`chip${day === i ? ' on' : ''}`} onClick={() => setDay(i)}>
               {name}{count > 0 && <span style={{ opacity: 0.7 }}> {count}</span>}
@@ -260,7 +268,7 @@ export default function Timetable() {
           </div>
         )}
         {todays.map((c) => (
-          <div className="row" key={c.id}>
+          <div className="row" key={c.id} id={`timetable-slot-${c.id}`}>
             <div className="row-time">{timeRange(c.start_time, c.end_time)}</div>
             <div className="row-main">
               <div className="row-title" style={{ fontSize: 17 }}>{c.subject}</div>

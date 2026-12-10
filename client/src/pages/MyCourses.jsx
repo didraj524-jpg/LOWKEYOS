@@ -2,146 +2,249 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../api.js';
 import { useAuth } from '../auth.jsx';
+import { DAY_NAMES, timeRange, dueLabel } from '../format.js';
 import { saveMyCourses, useMyCourses, normalizeSubject } from '../myCourses.js';
 
-const SOURCE_REQUESTS = [
-  ['Timetable', ['/timetable', '/timetable/official']],
-  ['Syllabus', ['/syllabi']],
-  ['Shared files', ['/resources/folders']],
-];
+function subjectQuery(subject, extra = {}) {
+  const params = new URLSearchParams({ subject, ...extra });
+  return `?${params.toString()}`;
+}
+
+function isSameSubject(item, selected) {
+  return normalizeSubject(item) === normalizeSubject(selected);
+}
+
+function SummarySection({ title, count, children, emptyText }) {
+  return (
+    <section className="card course-finder-section">
+      <header className="course-finder-section-heading">
+        <h2>{title}</h2>
+        <span className="tag">{count}</span>
+      </header>
+      {count ? <div className="course-finder-list">{children}</div> : <p className="empty">{emptyText}</p>}
+    </section>
+  );
+}
 
 export default function MyCourses() {
   const { user } = useAuth();
   const savedCourses = useMyCourses(user?.id);
   const [subjects, setSubjects] = useState([]);
-  const [draft, setDraft] = useState(() => new Set(savedCourses));
+  const [selectedSubject, setSelectedSubject] = useState(() => savedCourses[0] || '');
+  const [courseData, setCourseData] = useState(null);
   const [search, setSearch] = useState('');
-  const [loading, setLoading] = useState(true);
+  const [loadingSubjects, setLoadingSubjects] = useState(true);
+  const [loadingContent, setLoadingContent] = useState(false);
   const [error, setError] = useState('');
-  const [notice, setNotice] = useState('');
+  const [contentError, setContentError] = useState('');
+  const [reload, setReload] = useState(0);
 
-  useEffect(() => setDraft(new Set(savedCourses)), [savedCourses]);
+  useEffect(() => {
+    setSelectedSubject((current) => current === (savedCourses[0] || '') ? current : (savedCourses[0] || ''));
+  }, [savedCourses]);
 
   useEffect(() => {
     let active = true;
-    const load = async () => {
-      setLoading(true);
-      const responses = await Promise.allSettled(SOURCE_REQUESTS.flatMap(([, endpoints]) => endpoints).map((path) => api.get(path)));
-      if (!active) return;
-      const names = new Map();
-      const add = (name, source) => {
-        const label = String(name || '').trim().replace(/\s+/g, ' ');
-        const key = normalizeSubject(label);
-        if (!key) return;
-        if (!names.has(key)) names.set(key, { name: label, sources: new Set() });
-        names.get(key).sources.add(source);
-      };
-      const paths = SOURCE_REQUESTS.flatMap(([, endpoints]) => endpoints);
-      const sourceFor = (path) => path.startsWith('/timetable') ? 'Timetable'
-        : path === '/syllabi' ? 'Syllabus' : 'Shared files';
-
-      responses.forEach((result, index) => {
-        if (result.status !== 'fulfilled') return;
-        const path = paths[index];
-        const source = sourceFor(path);
-        const data = result.value;
-        if (path.startsWith('/timetable')) (data.slots || []).forEach((slot) => add(slot.subject, source));
-        else if (path === '/syllabi') (data.syllabi || []).forEach((entry) => add(entry.subject, source));
-        else (data.folders || []).forEach((folder) => add(folder.subject, source));
-      });
-
-      savedCourses.forEach((name) => add(name, 'Already selected'));
-      setSubjects([...names.values()].map((entry) => ({ ...entry, sources: [...entry.sources] }))
-        .sort((a, b) => a.name.localeCompare(b.name)));
-      const failures = responses.filter((result) => result.status === 'rejected').length;
-      setError(failures === responses.length ? 'Could not load course names. Check your connection and try again.'
-        : failures ? 'Some course lists could not load. The available subjects are still shown.' : '');
-      setLoading(false);
-    };
-    load();
+    api.get('/syllabi/subjects')
+      .then(({ subjects: available }) => {
+        if (!active) return;
+        const names = new Map();
+        [...(available || []), ...savedCourses].forEach((name) => {
+          const label = String(name || '').trim().replace(/\s+/g, ' ');
+          const key = normalizeSubject(label);
+          if (key && !names.has(key)) names.set(key, label);
+        });
+        setSubjects([...names.values()].sort((a, b) => a.localeCompare(b)));
+        setError('');
+      })
+      .catch((err) => { if (active) setError(err.message || 'Could not load subjects.'); })
+      .finally(() => { if (active) setLoadingSubjects(false); });
     return () => { active = false; };
+  }, [user?.id]);
+
+  useEffect(() => {
+    if (!savedCourses.length) return;
+    setSubjects((current) => {
+      const names = new Map(current.map((name) => [normalizeSubject(name), name]));
+      savedCourses.forEach((name) => { if (!names.has(normalizeSubject(name))) names.set(normalizeSubject(name), name); });
+      return [...names.values()].sort((a, b) => a.localeCompare(b));
+    });
   }, [savedCourses]);
 
-  const filteredSubjects = useMemo(() => subjects.filter((subject) =>
-    subject.name.toLocaleLowerCase().includes(search.trim().toLocaleLowerCase())), [subjects, search]);
-  const selectedCount = draft.size;
-
-  const toggle = (name) => {
-    setDraft((current) => {
-      const next = new Set(current);
-      if (next.has(name)) next.delete(name);
-      else next.add(name);
-      return next;
+  useEffect(() => {
+    if (!selectedSubject) {
+      setCourseData(null);
+      setLoadingContent(false);
+      return undefined;
+    }
+    let active = true;
+    setCourseData(null);
+    setContentError('');
+    setLoadingContent(true);
+    const encodedSubject = encodeURIComponent(selectedSubject);
+    const requests = [
+      api.get('/timetable'),
+      api.get('/timetable/official'),
+      api.get('/syllabi'),
+      api.get(`/resources?subject=${encodedSubject}`),
+      api.get(`/questions?subject=${encodedSubject}`),
+      api.get('/deadlines'),
+      api.get('/deadlines/official'),
+    ];
+    Promise.allSettled(requests).then((results) => {
+      if (!active) return;
+      const value = (index, key) => results[index].status === 'fulfilled' ? results[index].value[key] || [] : [];
+      const bySubject = (items) => items.filter((item) => isSameSubject(item.subject, selectedSubject));
+      setCourseData({
+        personalSlots: bySubject(value(0, 'slots')).map((slot) => ({ ...slot, schedule: 'personal' })),
+        officialSlots: bySubject(value(1, 'slots')).map((slot) => ({ ...slot, schedule: 'official' })),
+        syllabi: bySubject(value(2, 'syllabi')),
+        resources: bySubject(value(3, 'resources')),
+        questions: bySubject(value(4, 'questions')),
+        personalDeadlines: bySubject(value(5, 'deadlines')),
+        officialDeadlines: bySubject(value(6, 'deadlines')),
+      });
+      const failed = results.filter((result) => result.status === 'rejected').length;
+      setContentError(failed ? 'Some course information could not load. Try Refresh to check again.' : '');
+      setLoadingContent(false);
     });
-    setNotice('');
+    return () => { active = false; };
+  }, [selectedSubject, reload]);
+
+  const visible = useMemo(() => {
+    if (!courseData) return null;
+    const needle = search.trim().toLocaleLowerCase();
+    const keep = (item, text) => !needle || text.toLocaleLowerCase().includes(needle);
+    const schedule = [...courseData.personalSlots, ...courseData.officialSlots]
+      .filter((slot) => keep(slot, `${slot.subject} ${slot.room} ${slot.kind} ${slot.schedule}`))
+      .sort((a, b) => a.day - b.day || a.start_time.localeCompare(b.start_time));
+    return {
+      schedule,
+      syllabi: courseData.syllabi.filter((entry) => keep(entry, `${entry.subject} ${entry.exam_type} ${entry.content_text || ''} ${entry.file_name || ''}`)),
+      resources: courseData.resources.filter((resource) => keep(resource, `${resource.title} ${resource.kind} ${resource.chapter || ''} ${resource.year || ''}`)),
+      questions: courseData.questions.filter((question) => keep(question, `${question.subject} ${question.body} ${question.author_name}`)),
+      deadlines: [
+        ...courseData.personalDeadlines.map((deadline) => ({ ...deadline, scope: 'personal' })),
+        ...courseData.officialDeadlines.map((deadline) => ({ ...deadline, scope: 'official' })),
+      ].filter((deadline) => keep(deadline, `${deadline.title} ${deadline.subject} ${deadline.scope}`)),
+    };
+  }, [courseData, search]);
+
+  const chooseSubject = (event) => {
+    const value = event.target.value;
+    setSelectedSubject(value);
+    setSearch('');
+    saveMyCourses(user?.id, value ? [value] : []);
   };
 
-  const save = () => {
-    saveMyCourses(user?.id, [...draft]);
-    setNotice(`Saved ${selectedCount} ${selectedCount === 1 ? 'course' : 'courses'}. Your timetable, syllabus, and PYQ views now use this selection by default.`);
+  const refresh = async () => {
+    setLoadingSubjects(true);
+    try {
+      const { subjects: available } = await api.get('/syllabi/subjects');
+      const names = new Map();
+      [...(available || []), ...savedCourses].forEach((name) => {
+        const label = String(name || '').trim().replace(/\s+/g, ' ');
+        const key = normalizeSubject(label);
+        if (key && !names.has(key)) names.set(key, label);
+      });
+      setSubjects([...names.values()].sort((a, b) => a.localeCompare(b)));
+      setError('');
+    } catch (err) {
+      setError(err.message || 'Could not refresh subjects.');
+    } finally {
+      setLoadingSubjects(false);
+    }
+    if (selectedSubject) setReload((current) => current + 1);
   };
+
+  const subjectParam = selectedSubject ? encodeURIComponent(selectedSubject) : '';
+  const total = visible ? visible.schedule.length + visible.syllabi.length + visible.resources.length
+    + visible.questions.length + visible.deadlines.length : 0;
 
   return (
     <section className="page my-courses-page">
       <header className="page-header">
         <div>
-          <p className="eyebrow">Personalize CampusOS</p>
+          <p className="eyebrow">Course finder</p>
           <h1>My courses</h1>
-          <p className="muted">Choose your subjects once. Your timetable, syllabus, and PYQs can then focus on these courses.</p>
+          <p className="muted">Choose a subject to see its timetable, syllabus, PYQs, questions, and deadlines together.</p>
         </div>
-        <Link className="ghost" to="/timetable">Open timetable</Link>
+        <button className="ghost" type="button" onClick={refresh} disabled={loadingSubjects || loadingContent}>Refresh</button>
       </header>
 
-      {error && <p className="notice error" role="alert">{error}</p>}
-      {notice && <p className="notice success" role="status">{notice}</p>}
-
-      <section className="card my-courses-picker">
-        <div className="my-courses-toolbar">
-          <p className="muted small">Selected: <strong>{selectedCount}</strong></p>
-          <div className="row-actions">
-            <button type="button" className="ghost" onClick={() => { setDraft(new Set(subjects.map((subject) => subject.name))); setNotice(''); }} disabled={!subjects.length}>Select all</button>
-            <button type="button" className="ghost" onClick={() => { setDraft(new Set()); setNotice(''); }} disabled={!selectedCount}>Clear selection</button>
-          </div>
-        </div>
-
-        <label className="field my-courses-search">Find a subject
-          <input className="in" type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search subjects…" />
+      <section className="card course-finder-picker">
+        <label className="field">Choose a subject
+          <select className="in" value={selectedSubject} onChange={chooseSubject} disabled={loadingSubjects}>
+            <option value="">{loadingSubjects ? 'Loading subjects…' : 'Select a subject'}</option>
+            {subjects.map((subject) => <option key={normalizeSubject(subject)} value={subject}>{subject}</option>)}
+          </select>
         </label>
+        {selectedSubject && <p className="muted small">Showing everything we found for <strong>{selectedSubject}</strong>. The selected subject is remembered on this device.</p>}
+      </section>
 
-        {loading && <p className="muted" role="status">Finding subjects from your timetable, published syllabi, and shared files…</p>}
-        {!loading && !filteredSubjects.length && (
-          <p className="empty">{subjects.length ? 'No subjects match that search.' : 'No subjects found yet. Subjects appear here after they are added to a timetable, syllabus, or shared file folder.'}</p>
-        )}
-        {!!filteredSubjects.length && (
-          <div className="my-courses-list">
-            {filteredSubjects.map((subject) => {
-              const checked = [...draft].some((selected) => normalizeSubject(selected) === normalizeSubject(subject.name));
+      {error && <p className="notice error" role="alert">{error}</p>}
+      {contentError && <p className="notice error" role="alert">{contentError}</p>}
+
+      {!selectedSubject && <section className="card empty">Choose a subject above to see all related course material in one place.</section>}
+      {loadingContent && <section className="card" role="status"><p className="muted">Finding course material…</p></section>}
+      {selectedSubject && !loadingContent && courseData && (
+        <>
+          <div className="course-finder-results-heading">
+            <div><h2>{selectedSubject}</h2><p className="muted small">{total} related {total === 1 ? 'item' : 'items'}</p></div>
+            <label className="field course-finder-search">Search this course
+              <input className="in" type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search classes, files, or questions…" />
+            </label>
+          </div>
+
+          <SummarySection title="Timetable" count={visible.schedule.length} emptyText="No timetable entries for this subject yet.">
+            {visible.schedule.map((slot) => (
+              <Link className="course-finder-item" key={`${slot.schedule}-${slot.id}`} to={`/timetable?section=${slot.schedule}&day=${slot.day}#timetable-slot-${slot.id}`}>
+                <span className="course-finder-item-title">{DAY_NAMES[slot.day]} · {timeRange(slot.start_time, slot.end_time)}</span>
+                <span className="muted small">{slot.kind}{slot.room ? ` · ${slot.room}` : ''} · {slot.schedule === 'official' ? 'Official timetable' : 'My timetable'}</span>
+              </Link>
+            ))}
+          </SummarySection>
+
+          <SummarySection title="Syllabus" count={visible.syllabi.length} emptyText="No syllabus has been published for this subject yet.">
+            {visible.syllabi.map((entry) => (
+              <Link className="course-finder-item" key={entry.id} to={`/syllabus${subjectQuery(selectedSubject, { entry: entry.id })}`}>
+                <span className="course-finder-item-title">{entry.exam_type === 'midterm' ? 'Midterm' : 'Endterm'} syllabus</span>
+                <span className="muted small">{entry.has_image ? entry.file_name || 'Image syllabus' : 'Text syllabus'} · Updated {new Date(entry.updated_at).toLocaleDateString()}</span>
+              </Link>
+            ))}
+          </SummarySection>
+
+          <SummarySection title="Notes and PYQs" count={visible.resources.length} emptyText="No shared notes or PYQs for this subject yet.">
+            {visible.resources.map((resource) => (
+              <Link className="course-finder-item" key={resource.id} to={`/library${subjectQuery(selectedSubject, { kind: resource.kind, open: resource.id })}`}>
+                <span className="course-finder-item-title">{resource.title}</span>
+                <span className="muted small">{resource.kind}{resource.chapter ? ` · ${resource.chapter}` : ''}{resource.year ? ` · ${resource.year}` : ''} · {resource.file_name}</span>
+              </Link>
+            ))}
+          </SummarySection>
+
+          <SummarySection title="Course Q&A" count={visible.questions.length} emptyText="No questions for this subject yet.">
+            {visible.questions.map((question) => (
+              <Link className="course-finder-item" key={question.id} to={`/questions${subjectQuery(selectedSubject)}#question-${question.id}`}>
+                <span className="course-finder-item-title">{question.body}</span>
+                <span className="muted small">{question.status === 'resolved' ? 'Resolved' : 'Open'} · {question.answers?.length || 0} {(question.answers?.length || 0) === 1 ? 'answer' : 'answers'} · {question.author_name}</span>
+              </Link>
+            ))}
+          </SummarySection>
+
+          <SummarySection title="Deadlines" count={visible.deadlines.length} emptyText="No personal or official deadlines are tagged with this subject yet.">
+            {visible.deadlines.map((deadline) => {
+              const due = dueLabel(deadline.due_date, deadline.done);
               return (
-                <label className="my-course-option" key={normalizeSubject(subject.name)}>
-                  <input type="checkbox" checked={checked} onChange={() => toggle(subject.name)} />
-                  <span className="my-course-option-name">{subject.name}</span>
-                  <span className="my-course-sources">{subject.sources.join(' · ')}</span>
-                </label>
+                <Link className="course-finder-item" key={`${deadline.scope}-${deadline.id}`} to={`/deadlines?scope=${deadline.scope}&subject=${subjectParam}#deadline-${deadline.id}`}>
+                  <span className="course-finder-item-title">{deadline.title}</span>
+                  <span className="muted small">{deadline.scope === 'official' ? 'Official' : 'Personal'} · {due.text}{deadline.done ? ' · Done' : ''}</span>
+                </Link>
               );
             })}
-          </div>
-        )}
-
-        <div className="my-courses-save-row">
-          <span className="muted small">Saved on this device for your account. You can change this anytime.</span>
-          <button className="btn" type="button" onClick={save} disabled={loading}>Save my courses</button>
-        </div>
-      </section>
-
-      <section className="card my-courses-help">
-        <h2>Where your selection applies</h2>
-        <ul>
-          <li><Link to="/timetable">Timetable</Link> — focus the schedule on your chosen courses.</li>
-          <li><Link to="/syllabus">Syllabus</Link> — filter published midterm and endterm syllabi.</li>
-          <li><Link to="/library">Notes and PYQs</Link> — filter PYQ files while keeping notes available.</li>
-        </ul>
-        <p className="muted small">You can switch to all subjects on each page whenever you need to browse beyond your selection.</p>
-      </section>
+          </SummarySection>
+        </>
+      )}
     </section>
   );
 }

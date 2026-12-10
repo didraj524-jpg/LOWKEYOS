@@ -5,9 +5,7 @@ import FilePreviewModal from '../components/FilePreviewModal.jsx';
 import { usePageActivation } from '../components/usePageActivation.js';
 import { fileSize } from '../format.js';
 import { markActivityRead } from '../notifications.js';
-import { useAuth } from '../auth.jsx';
-import CourseScope from '../components/CourseScope.jsx';
-import { isMyCourse, useMyCourses } from '../myCourses.js';
+import { useSearchParams } from 'react-router-dom';
 
 const FILTERS = [['all', 'All'], ['Notes', 'Notes'], ['PYQ', 'PYQs'], ['saved', 'Saved']];
 const EMPTY_FORM = { title: '', subject: '', chapter: '', kind: 'PYQ', year: '' };
@@ -82,9 +80,7 @@ function UploadForm({ onDone, onCancel, folders }) {
 }
 
 export default function Library() {
-  const { user } = useAuth();
-  const myCourses = useMyCourses(user?.id);
-  const [courseView, setCourseView] = useState('mine');
+  const [searchParams] = useSearchParams();
   const [items, setItems] = useState(null);
   const [folders, setFolders] = useState([]);
   const [years, setYears] = useState([]);
@@ -98,6 +94,13 @@ export default function Library() {
   const [error, setError] = useState('');
   const [preview, setPreview] = useState(null);
   const [previewingId, setPreviewingId] = useState(null);
+
+  useEffect(() => {
+    const subjectParam = searchParams.get('subject');
+    const kindParam = searchParams.get('kind');
+    if (subjectParam !== null) setSubject(subjectParam);
+    if (kindParam === 'PYQ' || kindParam === 'Notes') setFilter(kindParam);
+  }, [searchParams]);
 
   useEffect(() => { markActivityRead('files'); }, []);
   usePageActivation('/library', () => setReload((current) => current + 1));
@@ -113,8 +116,7 @@ export default function Library() {
     ? folders.filter((folder) => folder.subject.trim().toLocaleLowerCase() === subject.toLocaleLowerCase()).flatMap((folder) => folder.chapters || [])
     : folders.flatMap((folder) => folder.chapters || [])).filter(Boolean))].sort((a, b) => a.localeCompare(b));
   const hasFilters = Boolean(q.trim() || filter !== 'all' || subject || chapter || year);
-  const visibleItems = (items || []).filter((item) => !(myCourses.length && courseView === 'mine')
-    || item.kind !== 'PYQ' || isMyCourse(item.subject, myCourses));
+  const visibleItems = items || [];
 
   // Search and filters run on the server (so they stay fast with thousands of files).
   useEffect(() => {
@@ -159,13 +161,19 @@ export default function Library() {
       const blobUrl = await api.previewBlobUrl(`/resources/${item.id}/download?inline=true`, {
         version: `${item.created_at}:${item.size_bytes}:${item.file_name}`,
       });
-      setPreview({ blobUrl, name: item.file_name, contentType: item.mime_type, download: () => api.download(`/resources/${item.id}/download`, item.file_name) });
+      setPreview({ resourceId: item.id, blobUrl, name: item.file_name, contentType: item.mime_type, download: () => api.download(`/resources/${item.id}/download`, item.file_name) });
     } catch (err) {
       setError(err.message);
     } finally {
       setPreviewingId(null);
     }
   };
+
+  useEffect(() => {
+    const resourceId = searchParams.get('open');
+    const item = items?.find((resource) => String(resource.id) === resourceId);
+    if (item && previewingId !== item.id && preview?.resourceId !== item.id) previewFile(item);
+  }, [searchParams, items]);
 
   const remove = async (item) => {
     if (!window.confirm(`Delete "${item.title}" for everyone?`)) return;
@@ -235,14 +243,12 @@ export default function Library() {
 
       <p className="muted small">Downloads of shared notes and PYQs are recorded and visible to admins.</p>
 
-      <CourseScope subjects={myCourses} value={courseView} onChange={setCourseView} contentLabel="PYQs" />
-
       <section className="card">
         {!items && <p className="muted">Loading…</p>}
         {items && visibleItems.length > 0 && <p className="muted small library-result-count">{visibleItems.length} {visibleItems.length === 1 ? 'file' : 'files'} found</p>}
         {items && visibleItems.length === 0 && (
           <p className="empty">
-            {filter === 'saved' && !q && !subject && !chapter && !year ? 'You have not saved anything yet. Tap the bookmark on a file.' : hasFilters || (myCourses.length && courseView === 'mine') ? 'Nothing matches these filters yet. Switch to all subjects to browse beyond your courses.' : 'No files yet. Be the first to share one.'}
+            {filter === 'saved' && !q && !subject && !chapter && !year ? 'You have not saved anything yet. Tap the bookmark on a file.' : hasFilters ? 'Nothing matches these filters yet.' : 'No files yet. Be the first to share one.'}
           </p>
         )}
         {visibleItems.length > 0 && Object.values(visibleItems.reduce((groups, resource) => {

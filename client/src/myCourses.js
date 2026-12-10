@@ -47,8 +47,3 @@ export function useMyCourses(userId) {
 
   return subjects;
 }
-
-export function isMyCourse(subject, selectedSubjects) {
-  const key = normalizeSubject(subject);
-  return Boolean(key && selectedSubjects.some((selected) => normalizeSubject(selected) === key));
-}
