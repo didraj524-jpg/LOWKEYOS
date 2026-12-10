@@ -45,6 +45,7 @@ export default function Board() {
   const [body, setBody] = useState('');
   const [file, setFile] = useState(null);
   const [compressingAttachment, setCompressingAttachment] = useState(false);
+  const [uploadProgress, setUploadProgress] = useState(null);
   const [commentDrafts, setCommentDrafts] = useState({});
   const [postLikers, setPostLikers] = useState({});
   const [pendingLikes, setPendingLikes] = useState({});
@@ -106,12 +107,15 @@ export default function Board() {
     }
     setBusy(true);
     setError('');
+    setUploadProgress(file ? { phase: 'sending', percent: 0 } : null);
     try {
       const form = new FormData();
       form.append('category', category);
       form.append('body', body.trim());
       if (file) form.append('attachment', file);
-      await api.upload('/board/posts', form);
+      if (file) await api.uploadWithProgress('/board/posts', form, setUploadProgress);
+      else await api.upload('/board/posts', form);
+      if (file) setUploadProgress({ phase: 'refreshing', percent: 100 });
       setBody('');
       setFile(null);
       const input = document.getElementById('board-attachment');
@@ -121,6 +125,7 @@ export default function Board() {
       setError(err.message);
     } finally {
       setBusy(false);
+      setUploadProgress(null);
     }
   };
 
@@ -295,7 +300,7 @@ export default function Board() {
 
       {error && <div className="notice error" role="alert">{error}</div>}
 
-      <form className="card board-compose" onSubmit={submitPost}>
+      <form className="card board-compose" onSubmit={submitPost} aria-busy={busy || compressingAttachment}>
         <div className="board-compose-heading">
           <h2>Start a conversation</h2>
           {quota?.exempt
@@ -322,7 +327,7 @@ export default function Board() {
             <input id="board-attachment" className="in" type="file" accept=".pdf,.png,.jpg,.jpeg,.webp"
               disabled={busy || compressingAttachment} onChange={selectAttachment} />
             <span className="muted small">PDF or image. Images are optimized on this device; PDFs are optimized on the server. Students share 5 MB per calendar month; admins are exempt from student upload limits.</span>
-            {compressingAttachment && <span className="muted small" role="status">Compressing image on this device…</span>}
+            {compressingAttachment && <span className="board-compressing muted small" role="status"><span className="board-upload-spinner" aria-hidden="true" />Preparing image on this device…</span>}
             {file && <span className="tag soon">Selected · {file.name} · {formatBytes(file.size)}{isPdfAttachment ? ' before server optimization' : ' after image optimization'}</span>}
           </label>
           <div className="board-compose-actions">
@@ -330,6 +335,26 @@ export default function Board() {
             <button className="btn" disabled={busy || compressingAttachment || !body.trim()}>{compressingAttachment ? 'Compressing image…' : busy ? 'Posting…' : 'Post to board'}</button>
           </div>
         </div>
+        {busy && uploadProgress && (
+          <div className="board-upload-status" role="status" aria-live="polite">
+            <div className="board-upload-status-copy">
+              <span className="board-upload-spinner" aria-hidden="true" />
+              <strong>{uploadProgress?.phase === 'sending'
+                ? `Uploading attachment… ${uploadProgress.percent}%`
+                : uploadProgress?.phase === 'refreshing'
+                  ? 'Post saved. Refreshing the board…'
+                  : 'File received. Compressing and saving…'}</strong>
+            </div>
+            <div className={`board-upload-progress${uploadProgress?.phase === 'sending' ? '' : ' is-indeterminate'}`}
+              role="progressbar"
+              aria-label={uploadProgress?.phase === 'sending' ? 'Attachment upload progress' : 'Saving attachment'}
+              aria-valuemin="0" aria-valuemax="100"
+              {...(uploadProgress?.phase === 'sending' ? { 'aria-valuenow': uploadProgress.percent } : {})}>
+              <span style={uploadProgress?.phase === 'sending' ? { width: `${uploadProgress.percent}%` } : undefined} />
+            </div>
+            <span className="muted small">Keep this page open until the post appears.</span>
+          </div>
+        )}
       </form>
 
       <section className="board-feed" aria-label="Campus posts">

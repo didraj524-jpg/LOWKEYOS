@@ -298,6 +298,15 @@ body, .sidebar, .main, .card, .dropzone, .library-tools, .subject-folder, .auth-
 .board-attachment-field { flex: 1 1 280px; }
 .board-attachment-field input { padding: 8px; }
 .board-compose-actions { justify-content: flex-end; }
+.board-compressing, .board-upload-status-copy { display: flex; align-items: center; gap: 9px; }
+.board-upload-status { display: flex; flex-direction: column; gap: 9px; width: 100%; padding: 12px 14px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface-soft); }
+.board-upload-progress { height: 7px; overflow: hidden; border-radius: 99px; background: var(--accent-soft); }
+.board-upload-progress span { display: block; height: 100%; border-radius: inherit; background: var(--accent); transition: width 180ms ease; }
+.board-upload-progress.is-indeterminate span { width: 36%; animation: board-upload-sweep 1.15s ease-in-out infinite alternate; }
+.board-upload-spinner { flex: 0 0 16px; width: 16px; height: 16px; border: 2px solid var(--border-control); border-top-color: var(--accent); border-radius: 50%; animation: board-upload-spin .8s linear infinite; }
+@keyframes board-upload-spin { to { transform: rotate(360deg); } }
+@keyframes board-upload-sweep { from { transform: translateX(-100%); } to { transform: translateX(280%); } }
+@media (prefers-reduced-motion: reduce) { .board-upload-spinner, .board-upload-progress.is-indeterminate span { animation-duration: 2.5s; } }
 .board-feed { display: flex; flex-direction: column; gap: 12px; }
 .board-feed-heading { padding: 0 2px; }
 .board-post { display: flex; flex-direction: column; gap: 14px; }

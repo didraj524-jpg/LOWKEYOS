@@ -84,6 +84,39 @@ export const api = {
   patch: (url, json) => request('PATCH', url, { json }),
   del: (url, headers) => request('DELETE', url, { headers }),
   upload: (url, form, headers) => request('POST', url, { form, headers }),
+  uploadWithProgress: (url, form, onProgress = () => {}) => new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    const token = getToken();
+    xhr.open('POST', `/api${url}`);
+    if (token) xhr.setRequestHeader('Authorization', `Bearer ${token}`);
+    xhr.upload.addEventListener('progress', (event) => {
+      if (!event.lengthComputable) return;
+      onProgress({ phase: 'sending', percent: Math.min(100, Math.round((event.loaded / event.total) * 100)) });
+    });
+    xhr.upload.addEventListener('load', () => onProgress({ phase: 'processing', percent: 100 }));
+    xhr.addEventListener('load', () => {
+      emitApiOnline();
+      if (xhr.status === 401 && token) onUnauthorized();
+      if (xhr.status === 204) {
+        resolve(null);
+        return;
+      }
+      const isJson = (xhr.getResponseHeader('content-type') || '').includes('application/json');
+      let data = null;
+      if (isJson) {
+        try { data = JSON.parse(xhr.responseText); }
+        catch { reject(new Error('The server returned an invalid response.')); return; }
+      }
+      if (xhr.status < 200 || xhr.status >= 300) {
+        reject(new Error(data?.error || `Request failed (${xhr.status})`));
+        return;
+      }
+      resolve(data);
+    });
+    xhr.addEventListener('error', () => reject(new Error('Cannot reach the server. Check your internet connection.')));
+    xhr.addEventListener('abort', () => reject(new Error('The upload was cancelled.')));
+    xhr.send(form);
+  }),
   uploadPut: (url, form, headers) => request('PUT', url, { form, headers }),
 
   async previewBlobUrl(url, { version = '', maxAgeMs = DEFAULT_PREVIEW_CACHE_AGE_MS } = {}) {
