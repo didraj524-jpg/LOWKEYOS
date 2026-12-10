@@ -45,6 +45,9 @@ export default function Board() {
   const [body, setBody] = useState('');
   const [file, setFile] = useState(null);
   const [compressingAttachment, setCompressingAttachment] = useState(false);
+  const [compressionProgress, setCompressionProgress] = useState(null);
+  const [attachmentNotice, setAttachmentNotice] = useState('');
+  const [fileWasOptimized, setFileWasOptimized] = useState(false);
   const [uploadProgress, setUploadProgress] = useState(null);
   const [commentDrafts, setCommentDrafts] = useState({});
   const [postLikers, setPostLikers] = useState({});
@@ -72,22 +75,60 @@ export default function Board() {
   const selectAttachment = async (event) => {
     const selected = event.target.files?.[0];
     setFile(null);
+    setFileWasOptimized(false);
+    setAttachmentNotice('');
     setError('');
     if (!selected) return;
+    if (/\.pdf$/i.test(selected.name) || selected.type === 'application/pdf') {
+      const adminUpload = Boolean(user?.isAdmin);
+      setCompressingAttachment(true);
+      setCompressionProgress({ kind: 'pdf', phase: 'Loading PDF optimizer', percent: 0 });
+      try {
+        const { compressPDF } = await import('@fileslim/compress');
+        const result = await compressPDF(selected, {
+          mode: adminUpload ? 'balanced' : 'high',
+          ...(adminUpload ? {} : { targetSize: MAX_ATTACHMENT_BYTES }),
+          onProgress: (phase, percent) => setCompressionProgress({ kind: 'pdf', phase, percent }),
+        });
+        const optimizedFile = new File([result.blob], selected.name, {
+          type: 'application/pdf',
+          lastModified: selected.lastModified,
+        });
+        if (!adminUpload && optimizedFile.size > MAX_ATTACHMENT_BYTES) {
+          setFile(selected);
+          setAttachmentNotice('This PDF could not be reduced enough in the browser. The server will try once after upload.');
+          return;
+        }
+        setFile(optimizedFile);
+        setFileWasOptimized(optimizedFile.size < selected.size);
+      } catch {
+        setFile(selected);
+        setAttachmentNotice(adminUpload
+          ? 'Browser optimization was unavailable; the original PDF will be uploaded.'
+          : 'Browser optimization was unavailable; the server will try once after upload.');
+      } finally {
+        setCompressingAttachment(false);
+        setCompressionProgress(null);
+      }
+      return;
+    }
     if (/\.(png|jpe?g|webp)$/i.test(selected.name) || selected.type.startsWith('image/')) {
       const adminUpload = Boolean(user?.isAdmin);
       setCompressingAttachment(true);
+      setCompressionProgress({ kind: 'image', phase: 'Optimizing image', percent: null });
       try {
         const compressed = await compressBoardImage(selected, { bestEffort: adminUpload });
         if (!adminUpload && compressed.size > MAX_ATTACHMENT_BYTES) {
           throw new Error('This image is too large after compression. Try a smaller image.');
         }
         setFile(compressed);
+        setFileWasOptimized(compressed.size < selected.size);
       } catch (err) {
         setError(err.message);
         event.target.value = '';
       } finally {
         setCompressingAttachment(false);
+        setCompressionProgress(null);
       }
       return;
     }
@@ -118,6 +159,8 @@ export default function Board() {
       if (file) setUploadProgress({ phase: 'refreshing', percent: 100 });
       setBody('');
       setFile(null);
+      setFileWasOptimized(false);
+      setAttachmentNotice('');
       const input = document.getElementById('board-attachment');
       if (input) input.value = '';
       await refresh();
@@ -326,9 +369,17 @@ export default function Board() {
           <label className="field board-attachment-field">Optional attachment
             <input id="board-attachment" className="in" type="file" accept=".pdf,.png,.jpg,.jpeg,.webp"
               disabled={busy || compressingAttachment} onChange={selectAttachment} />
-            <span className="muted small">PDF or image. Images are optimized on this device; PDFs are optimized on the server. Students share 5 MB per calendar month; admins are exempt from student upload limits.</span>
-            {compressingAttachment && <span className="board-compressing muted small" role="status"><span className="board-upload-spinner" aria-hidden="true" />Preparing image on this device…</span>}
-            {file && <span className="tag soon">Selected · {file.name} · {formatBytes(file.size)}{isPdfAttachment ? ' before server optimization' : ' after image optimization'}</span>}
+            <span className="muted small">PDFs and images are optimized in this browser before upload. Students share 5 MB per calendar month; admins are exempt from student upload limits.</span>
+            {compressingAttachment && <span className="board-compressing muted small" role="status">
+              <span className="board-upload-spinner" aria-hidden="true" />
+              {compressionProgress?.kind === 'pdf'
+                ? `Optimizing PDF in browser${compressionProgress.phase ? ` · ${compressionProgress.phase}` : ''}${Number.isFinite(compressionProgress.percent) ? ` · ${compressionProgress.percent}%` : ''}…`
+                : 'Preparing image on this device…'}
+            </span>}
+            {attachmentNotice && <span className="muted small" role="status">{attachmentNotice}</span>}
+            {file && <span className="tag soon">Selected · {file.name} · {formatBytes(file.size)}{isPdfAttachment
+              ? fileWasOptimized ? ' after browser optimization' : ' original file size'
+              : fileWasOptimized ? ' after image optimization' : ' original file size'}</span>}
           </label>
           <div className="board-compose-actions">
             <span className="muted small">{body.length}/{MAX_POST_LENGTH}</span>

@@ -205,9 +205,7 @@ router.post('/posts', writeLimiter, upload.single('attachment'), asyncHandler(as
 
     if (file) {
       await checkSignature(file);
-      if (path.extname(file.originalname).toLowerCase() === '.pdf') {
-        await compressBoardPdf(file, { bestEffort: adminUpload });
-      }
+      if (!adminUpload && path.extname(file.originalname).toLowerCase() === '.pdf') await compressBoardPdf(file);
       if (!adminUpload && file.size > MAX_ATTACHMENT_BYTES) {
         throw new HttpError(413, 'This attachment is too large after compression. Try a smaller file.');
       }

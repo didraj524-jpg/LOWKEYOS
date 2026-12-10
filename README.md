@@ -6,7 +6,7 @@ A student productivity and college management platform, built first for students
 
 **Stack:** React (Vite) · Node.js + Express · PostgreSQL · plain JavaScript.
 
-Campus Board student attachments are compressed to at most 300 KB (images in the browser, PDFs on the server); files that cannot meet the cap are rejected. Students' 5 MB monthly quota counts the compressed attachment size. Admin uploads are exempt from the student attachment cap and monthly quota; image and PDF compression is best-effort and keeps the original when it cannot reduce size. File previews across CampusOS are saved in account-specific browser storage for reuse across app restarts, with a 100 MB per-account cache limit; signing out clears that account's preview cache.
+Campus Board student attachments are optimized in the browser to at most 300 KB; student PDFs that cannot meet the target get one server-side compression fallback. Students' 5 MB monthly quota counts the optimized attachment size. Admin uploads are exempt from the student attachment cap and monthly quota; image and PDF optimization is best-effort and keeps the original when it cannot reduce size. File previews across CampusOS are saved in account-specific browser storage for reuse across app restarts, with a 100 MB per-account cache limit; signing out clears that account's preview cache.
 
 ```
 campusos/
