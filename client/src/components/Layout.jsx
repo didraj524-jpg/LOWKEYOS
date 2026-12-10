@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { NavLink, useNavigate } from 'react-router-dom';
 import { useAuth } from '../auth.jsx';
 import { api } from '../api.js';
@@ -51,6 +51,7 @@ export default function Layout() {
   const [activityCounts, setActivityCounts] = useState({});
   const [mobileMenuExpanded, setMobileMenuExpanded] = useState(false);
   const [wallpaperSrc, setWallpaperSrc] = useState('');
+  const wallpaperVideoRef = useRef(null);
 
   useEffect(() => {
     let active = true;
@@ -67,6 +68,51 @@ export default function Layout() {
       if (objectUrl) URL.revokeObjectURL(objectUrl);
     };
   }, []);
+
+  useEffect(() => {
+    const video = wallpaperVideoRef.current;
+    if (!video) return undefined;
+    let resumeTimer;
+    const restart = () => {
+      if (!Number.isFinite(video.duration) || video.duration <= 0 || video.seeking) return;
+      if (video.duration - video.currentTime > 0.18) return;
+      video.currentTime = 0;
+      video.play().catch(() => {});
+    };
+    const restartAtEnd = () => {
+      video.currentTime = 0;
+      video.play().catch(() => {});
+    };
+    const resumeIfVisible = () => {
+      if (document.visibilityState !== 'visible') return;
+      window.clearTimeout(resumeTimer);
+      resumeTimer = window.setTimeout(() => {
+        if (document.visibilityState !== 'visible' || video.ended) return;
+        if (video.paused && video.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA) {
+          video.play().catch(() => {});
+        }
+      }, 150);
+    };
+    const handlePause = () => {
+      if (!video.ended) resumeIfVisible();
+    };
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'visible') resumeIfVisible();
+    };
+    video.addEventListener('timeupdate', restart);
+    video.addEventListener('ended', restartAtEnd);
+    video.addEventListener('pause', handlePause);
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    window.addEventListener('focus', resumeIfVisible);
+    return () => {
+      window.clearTimeout(resumeTimer);
+      video.removeEventListener('timeupdate', restart);
+      video.removeEventListener('ended', restartAtEnd);
+      video.removeEventListener('pause', handlePause);
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+      window.removeEventListener('focus', resumeIfVisible);
+    };
+  }, [wallpaperSrc]);
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
@@ -182,7 +228,7 @@ export default function Layout() {
       </aside>
       <main className="main">
         {wallpaperSrc && (
-          <video className="main-live-wallpaper" src={wallpaperSrc} autoPlay muted loop playsInline preload="auto"
+          <video ref={wallpaperVideoRef} className="main-live-wallpaper" src={wallpaperSrc} autoPlay muted playsInline preload="auto"
             aria-hidden="true" tabIndex={-1} />
         )}
         <div className="desktop-app-toolbar">
