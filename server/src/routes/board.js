@@ -2,15 +2,19 @@ import { Router } from 'express';
 import multer from 'multer';
 import rateLimit from 'express-rate-limit';
 import crypto from 'node:crypto';
+import { execFile } from 'node:child_process';
 import fs from 'node:fs/promises';
 import path from 'node:path';
+import { promisify } from 'node:util';
 import { config } from '../config.js';
 import { query } from '../db.js';
 import { deleteUpload, isPreviewableContentType, sendUpload, storeUpload } from '../storage.js';
 import { asyncHandler, HttpError, badRequest, notFound, parseId, requiredText } from '../utils.js';
 
 const router = Router();
+const execFileAsync = promisify(execFile);
 const MONTHLY_STUDENT_UPLOAD_BYTES = 5 * 1024 * 1024;
+const MAX_ATTACHMENT_BYTES = 150 * 1024;
 const CATEGORIES = new Set(['thought', 'question', 'idea', 'issue']);
 const STATUSES = new Set(['open', 'in_progress', 'resolved', 'hidden']);
 const uploadDir = path.resolve(config.uploadDir);
@@ -70,6 +74,31 @@ async function checkSignature(file) {
   } finally {
     await handle.close();
   }
+}
+
+async function compressBoardPdf(file) {
+  if (file.size <= MAX_ATTACHMENT_BYTES) return;
+  const optimizedPath = `${file.path}.compressed.pdf`;
+  for (const profile of ['/ebook', '/screen']) {
+    try {
+      await execFileAsync('gs', [
+        '-sDEVICE=pdfwrite', '-dCompatibilityLevel=1.4', `-dPDFSETTINGS=${profile}`,
+        '-dNOPAUSE', '-dBATCH', '-dSAFER', '-dQUIET', '-dDetectDuplicateImages=true',
+        `-sOutputFile=${optimizedPath}`, file.path,
+      ], { timeout: 120_000, maxBuffer: 1024 * 1024 });
+      const optimized = await fs.stat(optimizedPath);
+      if (optimized.size > 0 && optimized.size <= MAX_ATTACHMENT_BYTES) {
+        await fs.rename(optimizedPath, file.path);
+        file.size = optimized.size;
+        return;
+      }
+    } catch (err) {
+      if (err.code !== 'ENOENT') console.warn(`Campus Board PDF compression (${profile}) failed:`, err.message);
+    } finally {
+      await fs.unlink(optimizedPath).catch(() => {});
+    }
+  }
+  throw new HttpError(413, 'This PDF could not be compressed to 150 KB. Try a smaller PDF or fewer pages.');
 }
 
 async function reserveStudentUpload(userId, bytes) {
@@ -172,6 +201,10 @@ router.post('/posts', writeLimiter, upload.single('attachment'), asyncHandler(as
 
     if (file) {
       await checkSignature(file);
+      if (path.extname(file.originalname).toLowerCase() === '.pdf') await compressBoardPdf(file);
+      if (file.size > MAX_ATTACHMENT_BYTES) {
+        throw new HttpError(413, 'Campus Board attachments must be 150 KB or smaller after compression.');
+      }
       if (!isAdmin(req)) {
         monthStart = await reserveStudentUpload(req.userId, file.size);
         reserved = true;

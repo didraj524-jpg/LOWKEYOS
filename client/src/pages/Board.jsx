@@ -5,6 +5,7 @@ import { useAuth } from '../auth.jsx';
 import { markActivityRead } from '../notifications.js';
 import FilePreviewModal from '../components/FilePreviewModal.jsx';
 import { usePageActivation } from '../components/usePageActivation.js';
+import { compressBoardImage } from '../imageCompression.js';
 
 const CATEGORIES = [
   ['thought', 'Thought'],
@@ -19,6 +20,7 @@ const STATUSES = [
   ['hidden', 'Hidden from students'],
 ];
 const MAX_POST_LENGTH = 4000;
+const MAX_ATTACHMENT_BYTES = 150 * 1024;
 const formatBytes = (bytes) => bytes >= 1024 * 1024
   ? `${(bytes / (1024 * 1024)).toFixed(1)} MB`
   : `${Math.ceil(bytes / 1024)} KB`;
@@ -42,6 +44,7 @@ export default function Board() {
   const [category, setCategory] = useState('thought');
   const [body, setBody] = useState('');
   const [file, setFile] = useState(null);
+  const [compressingAttachment, setCompressingAttachment] = useState(false);
   const [commentDrafts, setCommentDrafts] = useState({});
   const [postLikers, setPostLikers] = useState({});
   const [pendingLikes, setPendingLikes] = useState({});
@@ -50,6 +53,7 @@ export default function Board() {
   const [busy, setBusy] = useState(false);
   const [preview, setPreview] = useState(null);
   const [previewingPostId, setPreviewingPostId] = useState(null);
+  const isPdfAttachment = Boolean(file && (/\.pdf$/i.test(file.name) || file.type === 'application/pdf'));
 
   const refresh = async () => {
     const [feed, allowance] = await Promise.all([api.get('/board/posts'), api.get('/board/quota')]);
@@ -64,10 +68,36 @@ export default function Board() {
   }, []);
   usePageActivation('/board', () => refresh().catch((err) => setError(err.message)));
 
+  const selectAttachment = async (event) => {
+    const selected = event.target.files?.[0];
+    setFile(null);
+    setError('');
+    if (!selected) return;
+    if (/\.(png|jpe?g|webp)$/i.test(selected.name) || selected.type.startsWith('image/')) {
+      setCompressingAttachment(true);
+      try {
+        const compressed = await compressBoardImage(selected);
+        if (compressed.size > MAX_ATTACHMENT_BYTES) throw new Error('The compressed image must be 150 KB or smaller.');
+        setFile(compressed);
+      } catch (err) {
+        setError(err.message);
+        event.target.value = '';
+      } finally {
+        setCompressingAttachment(false);
+      }
+      return;
+    }
+    setFile(selected);
+  };
+
   const submitPost = async (event) => {
     event.preventDefault();
-    if (!body.trim()) return;
-    if (file && quota && !quota.exempt && file.size > quota.remainingBytes) {
+    if (!body.trim() || compressingAttachment) return;
+    if (file && quota && !quota.exempt && quota.remainingBytes <= 0) {
+      setError('You have reached the 5 MB monthly attachment limit. It resets next month.');
+      return;
+    }
+    if (file && !isPdfAttachment && quota && !quota.exempt && file.size > quota.remainingBytes) {
       setError(`That file is larger than your remaining monthly allowance (${formatBytes(quota.remainingBytes)}).`);
       return;
     }
@@ -233,7 +263,9 @@ export default function Board() {
     setError('');
     setPreviewingPostId(post.id);
     try {
-      const blobUrl = await api.previewBlobUrl(`/board/posts/${post.id}/attachment?inline=true`);
+      const blobUrl = await api.previewBlobUrl(`/board/posts/${post.id}/attachment?inline=true`, {
+        version: `${post.attachment_bytes}:${post.attachment_name}`,
+      });
       setPreview({ blobUrl, name: post.attachment_name, contentType: post.attachment_type,
         download: () => api.download(`/board/posts/${post.id}/attachment`, post.attachment_name) });
     } catch (err) {
@@ -265,7 +297,7 @@ export default function Board() {
           <h2>Start a conversation</h2>
           {quota?.exempt
             ? <span className="pill">Admin uploads are unlimited</span>
-            : quota && <span className="muted small">Monthly attachment use: {formatBytes(quota.usedBytes)} / 5 MB</span>}
+            : quota && <span className="muted small">Monthly compressed attachment use: {formatBytes(quota.usedBytes)} / 5 MB</span>}
         </div>
         {!quota?.exempt && quota && (
           <div className="board-quota-track" role="progressbar" aria-label="Monthly attachment allowance"
@@ -285,12 +317,14 @@ export default function Board() {
         <div className="board-compose-footer">
           <label className="field board-attachment-field">Optional attachment
             <input id="board-attachment" className="in" type="file" accept=".pdf,.png,.jpg,.jpeg,.webp"
-              onChange={(event) => setFile(event.target.files?.[0] || null)} />
-            <span className="muted small">PDF or image. Students share 5 MB per calendar month; admins are exempt.</span>
+              disabled={busy || compressingAttachment} onChange={selectAttachment} />
+            <span className="muted small">PDF or image. Images are compressed on this device; PDFs are compressed on the server. Attachments must be 150 KB or smaller. Students share 5 MB per calendar month; admins are exempt.</span>
+            {compressingAttachment && <span className="muted small" role="status">Compressing image on this device…</span>}
+            {file && <span className="tag soon">Selected · {file.name} · {formatBytes(file.size)}{isPdfAttachment ? ' before PDF compression' : ' after compression'}</span>}
           </label>
           <div className="board-compose-actions">
             <span className="muted small">{body.length}/{MAX_POST_LENGTH}</span>
-            <button className="btn" disabled={busy || !body.trim()}>{busy ? 'Posting…' : 'Post to board'}</button>
+            <button className="btn" disabled={busy || compressingAttachment || !body.trim()}>{compressingAttachment ? 'Compressing image…' : busy ? 'Posting…' : 'Post to board'}</button>
           </div>
         </div>
       </form>

@@ -2,6 +2,7 @@ const OFFLINE_USER_KEY = 'campusos_pwa_user_v1';
 const TIMETABLE_KEY_PREFIX = 'campusos_pwa_timetable_v1:';
 const OFFLINE_DB_NAME = 'campusos-offline-v1';
 const OFFLINE_RESPONSE_LIMIT = 80;
+const OFFLINE_PREVIEW_LIMIT_BYTES = 100 * 1024 * 1024;
 
 let offlineDbPromise;
 
@@ -9,7 +10,7 @@ function getOfflineDb() {
   if (!('indexedDB' in window)) return Promise.resolve(null);
   if (!offlineDbPromise) {
     offlineDbPromise = new Promise((resolve, reject) => {
-      const request = indexedDB.open(OFFLINE_DB_NAME, 1);
+      const request = indexedDB.open(OFFLINE_DB_NAME, 2);
       request.onupgradeneeded = () => {
         const db = request.result;
         if (!db.objectStoreNames.contains('responses')) {
@@ -17,8 +18,19 @@ function getOfflineDb() {
           store.createIndex('userId', 'userId', { unique: false });
           store.createIndex('savedAt', 'savedAt', { unique: false });
         }
+        if (!db.objectStoreNames.contains('previews')) {
+          const store = db.createObjectStore('previews', { keyPath: 'key' });
+          store.createIndex('userId', 'userId', { unique: false });
+        }
+        if (!db.objectStoreNames.contains('previewMetadata')) {
+          const store = db.createObjectStore('previewMetadata', { keyPath: 'key' });
+          store.createIndex('userId', 'userId', { unique: false });
+        }
       };
-      request.onsuccess = () => resolve(request.result);
+      request.onsuccess = () => {
+        request.result.onversionchange = () => request.result.close();
+        resolve(request.result);
+      };
       request.onerror = () => reject(request.error);
       request.onblocked = () => reject(new Error('Offline storage is busy'));
     }).catch(() => null);
@@ -69,6 +81,68 @@ export async function getOfflineApiResponse(userId, url) {
   });
 }
 
+export async function getOfflinePreview(userId, cacheKey, maxAgeMs) {
+  if (!userId || !cacheKey) return null;
+  const db = await getOfflineDb();
+  if (!db) return null;
+  const key = `${userId}:${cacheKey}`;
+  return new Promise((resolve) => {
+    let preview = null;
+    const transaction = db.transaction(['previews', 'previewMetadata'], 'readwrite');
+    const previews = transaction.objectStore('previews');
+    const metadata = transaction.objectStore('previewMetadata');
+    const request = previews.get(key);
+    request.onsuccess = () => {
+      const record = request.result;
+      const now = Date.now();
+      if (!record || record.expiresAt <= now || now - record.savedAt > maxAgeMs) {
+        previews.delete(key);
+        metadata.delete(key);
+      } else {
+        preview = record.blob;
+        metadata.put({ key, userId: String(userId), sizeBytes: record.blob.size, lastAccessedAt: now });
+      }
+    };
+    transaction.oncomplete = () => resolve(preview);
+    transaction.onerror = () => resolve(null);
+    transaction.onabort = () => resolve(null);
+  });
+}
+
+export async function saveOfflinePreview(userId, cacheKey, blob, maxAgeMs) {
+  if (!userId || !cacheKey || !blob?.size || blob.size > OFFLINE_PREVIEW_LIMIT_BYTES) return;
+  const db = await getOfflineDb();
+  if (!db) return;
+  const key = `${userId}:${cacheKey}`;
+  const userKey = String(userId);
+  const now = Date.now();
+  return new Promise((resolve) => {
+    const transaction = db.transaction(['previews', 'previewMetadata'], 'readwrite');
+    const previews = transaction.objectStore('previews');
+    const metadata = transaction.objectStore('previewMetadata');
+    const request = metadata.index('userId').getAll(userKey);
+    request.onsuccess = () => {
+      const records = request.result;
+      const retained = records.filter((record) => record.key !== key);
+      let totalBytes = blob.size + retained.reduce((sum, record) => sum + Number(record.sizeBytes || 0), 0);
+      retained.sort((a, b) => a.lastAccessedAt - b.lastAccessedAt);
+      while (totalBytes > OFFLINE_PREVIEW_LIMIT_BYTES && retained.length) {
+        const oldest = retained.shift();
+        totalBytes -= Number(oldest.sizeBytes || 0);
+        metadata.delete(oldest.key);
+        previews.delete(oldest.key);
+      }
+
+      const expiresAt = now + maxAgeMs;
+      previews.put({ key, userId: userKey, blob, savedAt: now, expiresAt });
+      metadata.put({ key, userId: userKey, sizeBytes: blob.size, lastAccessedAt: now });
+    };
+    transaction.oncomplete = resolve;
+    transaction.onerror = resolve;
+    transaction.onabort = resolve;
+  });
+}
+
 async function removeOfflineApiResponses(userId) {
   if (!userId) return;
   const db = await getOfflineDb();
@@ -78,6 +152,25 @@ async function removeOfflineApiResponses(userId) {
     const store = transaction.objectStore('responses');
     const request = store.index('userId').getAllKeys(String(userId));
     request.onsuccess = () => request.result.forEach((key) => store.delete(key));
+    transaction.oncomplete = resolve;
+    transaction.onerror = resolve;
+    transaction.onabort = resolve;
+  });
+}
+
+async function removeOfflinePreviews(userId) {
+  if (!userId) return;
+  const db = await getOfflineDb();
+  if (!db) return;
+  await new Promise((resolve) => {
+    const transaction = db.transaction(['previews', 'previewMetadata'], 'readwrite');
+    const previews = transaction.objectStore('previews');
+    const metadata = transaction.objectStore('previewMetadata');
+    const request = metadata.index('userId').getAllKeys(String(userId));
+    request.onsuccess = () => request.result.forEach((key) => {
+      previews.delete(key);
+      metadata.delete(key);
+    });
     transaction.oncomplete = resolve;
     transaction.onerror = resolve;
     transaction.onabort = resolve;
@@ -134,6 +227,7 @@ export function getOfflineTimetable(userId) {
 export function clearOfflineData() {
   const userId = getOfflineUser()?.id;
   removeOfflineApiResponses(userId).catch(() => {});
+  removeOfflinePreviews(userId).catch(() => {});
   try {
     localStorage.removeItem(OFFLINE_USER_KEY);
     for (let index = localStorage.length - 1; index >= 0; index -= 1) {

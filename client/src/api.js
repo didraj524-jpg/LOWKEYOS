@@ -1,5 +1,10 @@
 // All communication with the Express backend goes through this file.
-import { getOfflineUser, getOfflineApiResponse, saveOfflineApiResponse } from './offline.js';
+import {
+  getOfflineUser, getOfflineApiResponse, getOfflinePreview,
+  saveOfflineApiResponse, saveOfflinePreview,
+} from './offline.js';
+
+const DEFAULT_PREVIEW_CACHE_AGE_MS = 180 * 24 * 60 * 60 * 1000;
 
 const TOKEN_KEY = 'campusos_token';
 
@@ -81,8 +86,14 @@ export const api = {
   upload: (url, form, headers) => request('POST', url, { form, headers }),
   uploadPut: (url, form, headers) => request('PUT', url, { form, headers }),
 
-  async previewBlobUrl(url) {
+  async previewBlobUrl(url, { version = '', maxAgeMs = DEFAULT_PREVIEW_CACHE_AGE_MS } = {}) {
     const token = getToken();
+    const userId = getOfflineUser()?.id;
+    const cacheKey = `${url}::${version}`;
+    if (userId) {
+      const cachedBlob = await getOfflinePreview(userId, cacheKey, maxAgeMs).catch(() => null);
+      if (cachedBlob) return URL.createObjectURL(cachedBlob);
+    }
     let res;
     try {
       res = await fetch(`/api${url}`, { headers: token ? { Authorization: `Bearer ${token}` } : {} });
@@ -94,7 +105,9 @@ export const api = {
       const data = (res.headers.get('content-type') || '').includes('application/json') ? await res.json() : null;
       throw new Error(data?.error || 'Could not preview this file');
     }
-    return URL.createObjectURL(await res.blob());
+    const blob = await res.blob();
+    if (userId) await saveOfflinePreview(userId, cacheKey, blob, maxAgeMs).catch(() => {});
+    return URL.createObjectURL(blob);
   },
 
   // Downloads need the login header, so we fetch the file and save it ourselves.

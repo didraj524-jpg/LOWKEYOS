@@ -152,7 +152,7 @@ export default function Syllabus() {
     setOpeningImageId(entry.id);
     setError('');
     try {
-      const url = await api.previewBlobUrl(`/syllabi/${entry.id}/image`);
+      const url = await api.previewBlobUrl(`/syllabi/${entry.id}/image`, { version: entry.updated_at });
       setExpandedImage({ id: entry.id, url, name: entry.file_name || `${entry.subject} syllabus` });
     } catch (err) {
       setError(err.message);

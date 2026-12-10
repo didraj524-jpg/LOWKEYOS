@@ -149,7 +149,10 @@ export default function CourseQuestions() {
     setOpeningImageId(question.id);
     setError('');
     try {
-      const url = await api.previewBlobUrl(`/questions/${question.id}/image`);
+      const url = await api.previewBlobUrl(`/questions/${question.id}/image`, {
+        version: `${question.created_at}:${question.image_bytes}`,
+        maxAgeMs: 7 * 24 * 60 * 60 * 1000,
+      });
       setExpandedDiagram({ questionId: question.id, name: question.image_name || 'Question diagram', url });
     } catch (err) {
       setError(err.message);
