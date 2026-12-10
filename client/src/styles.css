@@ -13,6 +13,8 @@
   --accent-hover: #3030B8;
   --accent-soft: #E8E8FB;
   --accent-text: #2B2BB0;
+  --composer-header-bg: #D8D8F4;
+  --composer-header-hover: #CCCCEF;
   --secondary: #4A4A5C;
   --hover-bg: #EEEDE7;
   --tag-bg: #EEEDE7;
@@ -47,6 +49,8 @@
   --accent-hover: #BDBAFF;
   --accent-soft: #302F4C;
   --accent-text: #C9C7FF;
+  --composer-header-bg: #292C3B;
+  --composer-header-hover: #32364A;
   --secondary: #C3C8D3;
   --hover-bg: #2A2F39;
   --tag-bg: #303540;
@@ -156,11 +160,11 @@ textarea.in { padding: 12px; line-height: 1.55; resize: vertical; }
 .field { display: flex; flex-direction: column; gap: 6px; font-size: 14px; font-weight: 600; flex: 1 1 160px; min-width: 0; }
 .form-row { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; }
 .composer-disclosure { padding: 0; overflow: hidden; }
-.composer-disclosure > summary { display: flex; align-items: center; justify-content: space-between; gap: 14px; min-height: 62px; padding: 12px 18px; background: var(--accent-soft); color: var(--accent-text); cursor: pointer; list-style: none; transition: background-color 140ms ease; }
+.composer-disclosure > summary { display: flex; align-items: center; justify-content: space-between; gap: 14px; min-height: 62px; padding: 12px 18px; background: var(--composer-header-bg); color: var(--accent-text); cursor: pointer; list-style: none; transition: background-color 140ms ease; }
 .composer-disclosure > summary::-webkit-details-marker { display: none; }
 .composer-disclosure > summary:focus-visible { outline: 2px solid var(--accent); outline-offset: -3px; }
-.composer-disclosure > summary:hover { background: var(--hover-bg); }
-.composer-disclosure[open] > summary { border-bottom: 1px solid var(--border-subtle); background: var(--accent-soft); }
+.composer-disclosure > summary:hover { background: var(--composer-header-hover); }
+.composer-disclosure[open] > summary { border-bottom: 1px solid var(--border-subtle); background: var(--composer-header-bg); }
 .composer-disclosure-copy { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .composer-disclosure-copy strong { font-size: 16px; }
 .composer-disclosure-copy > span { line-height: 1.35; }
