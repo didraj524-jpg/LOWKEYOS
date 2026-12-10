@@ -6,6 +6,7 @@ import Icon from '../components/Icon.jsx';
 import { compressSyllabusImage } from '../imageCompression.js';
 
 const MAX_SYLLABUS_IMAGE_BYTES = 300 * 1024;
+const RECENT_UPDATE_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
 const formatBytes = (bytes) => `${Math.max(1, Math.ceil(Number(bytes || 0) / 1024))} KB`;
 const dateLabel = (value) => new Date(value).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
 const CUSTOM_SUBJECT = '__custom_subject__';
@@ -288,6 +289,8 @@ export default function Syllabus() {
         {syllabi?.length > 0 && visibleSyllabi.length === 0 && <div className="card empty">No syllabi match these filters.</div>}
         {Object.entries(syllabusGroups).map(([folderSubject, entries]) => {
           const isOpen = openSubjects.has(folderSubject);
+          const latestUpdate = Math.max(...entries.map((entry) => Date.parse(entry.updated_at) || 0));
+          const updatedRecently = latestUpdate >= Date.now() - RECENT_UPDATE_WINDOW_MS;
           return (
           <section className={`syllabus-folder${isOpen ? ' is-open' : ''}`} key={folderSubject}>
             <button className="syllabus-folder-toggle" type="button" aria-expanded={isOpen}
@@ -296,6 +299,7 @@ export default function Syllabus() {
               <span className="syllabus-folder-heading">
                 <strong>{folderSubject}</strong>
                 <span className="muted small">{entries.length} {entries.length === 1 ? 'syllabus' : 'syllabi'}</span>
+                {updatedRecently && <span className="tag soon">Updated recently</span>}
               </span>
               <Icon name={isOpen ? 'chevronDown' : 'chevronRight'} size={20} />
             </button>
