@@ -1,4 +1,4 @@
-const SHELL_CACHE = 'campusos-shell-v2';
+const SHELL_CACHE = 'campusos-shell-v3';
 
 self.addEventListener('install', (event) => {
   event.waitUntil((async () => {
