@@ -20,7 +20,7 @@ const STATUSES = [
   ['hidden', 'Hidden from students'],
 ];
 const MAX_POST_LENGTH = 4000;
-const MAX_ATTACHMENT_BYTES = 150 * 1024;
+const MAX_ATTACHMENT_BYTES = 250 * 1024;
 const formatBytes = (bytes) => bytes >= 1024 * 1024
   ? `${(bytes / (1024 * 1024)).toFixed(1)} MB`
   : `${Math.ceil(bytes / 1024)} KB`;
@@ -77,7 +77,7 @@ export default function Board() {
       setCompressingAttachment(true);
       try {
         const compressed = await compressBoardImage(selected);
-        if (compressed.size > MAX_ATTACHMENT_BYTES) throw new Error('The compressed image must be 150 KB or smaller.');
+        if (compressed.size > MAX_ATTACHMENT_BYTES) throw new Error('This image could not be compressed enough to upload. Try a smaller image.');
         setFile(compressed);
       } catch (err) {
         setError(err.message);
@@ -316,9 +316,9 @@ export default function Board() {
         </label>
         <div className="board-compose-footer">
           <label className="field board-attachment-field">Optional attachment
-            <input id="board-attachment" className="in" type="file" accept=".pdf,.png,.jpg,.jpeg,.webp"
+            <input id="board-attachment" className="in" type="file" accept="application/pdf,image/*"
               disabled={busy || compressingAttachment} onChange={selectAttachment} />
-            <span className="muted small">PDF or image. Images are compressed on this device; PDFs are compressed on the server. Attachments must be 150 KB or smaller. Students share 5 MB per calendar month; admins are exempt.</span>
+            <span className="muted small">Choose a PDF or image. Images are compressed on this device; PDFs are compressed on the server. Students share 5 MB per calendar month; admins are exempt.</span>
             {compressingAttachment && <span className="muted small" role="status">Compressing image on this device…</span>}
             {file && <span className="tag soon">Selected · {file.name} · {formatBytes(file.size)}{isPdfAttachment ? ' before PDF compression' : ' after compression'}</span>}
           </label>
