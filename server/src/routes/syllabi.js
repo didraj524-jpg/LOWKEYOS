@@ -179,6 +179,7 @@ router.post('/', requireAdmin, writeLimiter, parseSyllabusImage, asyncHandler(as
       [subject, type, contentText, saved?.key || null, saved?.name || null,
         saved?.type || null, saved?.bytes || null, req.userId],
     );
+    await query("INSERT INTO campus_activity (activity_type, actor_id) VALUES ('syllabus', $1)", [req.userId]);
     res.status(201).json({ syllabus: responseEntry(entry) });
   } catch (err) {
     if (saved) await removeImage(saved.key).catch(() => {});
@@ -227,6 +228,7 @@ router.put('/:id', requireAdmin, writeLimiter, parseSyllabusImage, asyncHandler(
     if (current.file_key && current.file_key !== entry.file_key) {
       await removeImage(current.file_key).catch((err) => console.error('Could not delete the replaced syllabus image:', err.message));
     }
+    await query("INSERT INTO campus_activity (activity_type, actor_id) VALUES ('syllabus', $1)", [req.userId]);
     res.json({ syllabus: responseEntry(entry) });
   } catch (err) {
     if (saved) await removeImage(saved.key).catch(() => {});
@@ -242,6 +244,7 @@ router.delete('/:id', requireAdmin, writeLimiter, asyncHandler(async (req, res) 
   if (!entry) throw notFound('Syllabus not found');
   if (entry.file_key) await removeImage(entry.file_key);
   await query('DELETE FROM syllabus_entries WHERE id = $1', [id]);
+  await query("INSERT INTO campus_activity (activity_type, actor_id) VALUES ('syllabus', $1)", [req.userId]);
   res.status(204).end();
 }));
 

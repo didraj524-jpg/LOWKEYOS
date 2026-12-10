@@ -259,16 +259,16 @@ CREATE TABLE IF NOT EXISTS campus_activity_reads (
 -- Expand the activity types as new shared sections gain badges.
 ALTER TABLE campus_activity DROP CONSTRAINT IF EXISTS campus_activity_activity_type_check;
 ALTER TABLE campus_activity ADD CONSTRAINT campus_activity_activity_type_check
-  CHECK (activity_type IN ('files', 'timetable', 'polls', 'board', 'deadlines', 'students'));
+  CHECK (activity_type IN ('files', 'timetable', 'polls', 'board', 'deadlines', 'students', 'syllabus'));
 ALTER TABLE campus_activity_reads DROP CONSTRAINT IF EXISTS campus_activity_reads_activity_type_check;
 ALTER TABLE campus_activity_reads ADD CONSTRAINT campus_activity_reads_activity_type_check
-  CHECK (activity_type IN ('files', 'timetable', 'polls', 'board', 'deadlines', 'students'));
+  CHECK (activity_type IN ('files', 'timetable', 'polls', 'board', 'deadlines', 'students', 'syllabus'));
 
 -- Start existing accounts with a clean badge when notifications first ship.
 INSERT INTO campus_activity_reads (user_id, activity_type)
 SELECT u.id, kinds.activity_type
   FROM users u
- CROSS JOIN unnest(ARRAY['files', 'timetable', 'polls', 'board', 'deadlines', 'students']::text[]) AS kinds(activity_type)
+ CROSS JOIN unnest(ARRAY['files', 'timetable', 'polls', 'board', 'deadlines', 'students', 'syllabus']::text[]) AS kinds(activity_type)
 ON CONFLICT (user_id, activity_type) DO NOTHING;
 
 -- Subject-based Course Q&A with optional, short-lived diagrams in object storage.

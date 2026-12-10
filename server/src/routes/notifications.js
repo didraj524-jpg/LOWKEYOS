@@ -3,7 +3,7 @@ import { query } from '../db.js';
 import { asyncHandler, badRequest } from '../utils.js';
 
 const router = Router();
-const TYPES = ['files', 'timetable', 'polls', 'board', 'deadlines', 'students'];
+const TYPES = ['files', 'timetable', 'polls', 'board', 'deadlines', 'students', 'syllabus'];
 
 router.get('/', asyncHandler(async (req, res) => {
   await query(

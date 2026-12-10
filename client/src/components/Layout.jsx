@@ -12,7 +12,7 @@ const NAV = [
   { to: '/', label: 'Dashboard', icon: 'dashboard', end: true },
   { to: '/board', label: 'Campus Board', icon: 'message', activityType: 'board' },
   { to: '/questions', label: 'Course Q&A', icon: 'message' },
-  { to: '/syllabus', label: 'Syllabus', icon: 'library' },
+  { to: '/syllabus', label: 'Syllabus', icon: 'library', activityType: 'syllabus' },
   { to: '/polls', label: 'Polls', icon: 'dashboard', activityType: 'polls' },
   { to: '/timetable', label: 'Timetable', icon: 'timetable', activityType: 'timetable' },
   { to: '/deadlines', label: 'Deadlines', icon: 'deadlines', activityType: 'deadlines' },

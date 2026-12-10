@@ -4,6 +4,7 @@ import { useAuth } from '../auth.jsx';
 import { usePageActivation } from '../components/usePageActivation.js';
 import Icon from '../components/Icon.jsx';
 import { compressSyllabusImage } from '../imageCompression.js';
+import { markActivityRead } from '../notifications.js';
 
 const MAX_SYLLABUS_IMAGE_BYTES = 300 * 1024;
 const RECENT_UPDATE_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
@@ -41,9 +42,13 @@ export default function Syllabus() {
   };
 
   useEffect(() => {
+    markActivityRead('syllabus');
     refresh().catch((err) => setError(err.message));
   }, []);
-  usePageActivation('/syllabus', () => refresh().catch((err) => setError(err.message)));
+  usePageActivation('/syllabus', () => {
+    markActivityRead('syllabus');
+    refresh().catch((err) => setError(err.message));
+  });
 
   useEffect(() => {
     if (!expandedImage) return undefined;
