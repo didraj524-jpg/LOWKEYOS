@@ -55,7 +55,7 @@ async function request(method, url, { json, form, headers: extraHeaders = {} } =
   try {
     res = await fetch(`/api${url}`, { method, headers, body });
   } catch {
-    if (canCacheOffline(method, url)) {
+    if (!navigator.onLine && canCacheOffline(method, url)) {
       const cached = await readCachedResponse(url);
       if (cached !== null) return cached;
     }
