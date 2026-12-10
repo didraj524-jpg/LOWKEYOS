@@ -102,6 +102,8 @@ button { cursor: pointer; }
 .desktop-app-toolbar { display: flex; align-items: center; justify-content: flex-end; gap: 10px; min-height: 44px; }
 .app-refresh-button { display: inline-flex; align-items: center; justify-content: center; gap: 7px; white-space: nowrap; }
 .app-refresh-button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.wallpaper-playback-button { display: inline-flex; align-items: center; justify-content: center; gap: 7px; white-space: nowrap; }
+.wallpaper-playback-button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .offline-app-banner { padding: 11px 14px; border: 1px solid var(--border); border-radius: 12px; background: var(--accent-soft); color: var(--text); font-size: 13px; line-height: 1.45; }
 .auth-toolbar { position: absolute; z-index: 30; top: 16px; right: 20px; display: flex; align-items: center; gap: 10px; }
 .theme-top-toggle { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 42px; padding: 0 12px; border: 1px solid var(--border-control); border-radius: 11px; background: var(--surface); color: var(--text); font: inherit; font-size: 13px; font-weight: 650; white-space: nowrap; }
@@ -623,6 +625,8 @@ body, .sidebar, .main, .card, .dropzone, .library-tools, .subject-folder, .auth-
   .mobile-topbar { display: flex; align-items: center; justify-content: space-between; min-height: 58px; gap: 8px; }
   .topbar-actions { display: flex; gap: 6px; }
   .mobile-refresh-button { flex: 0 0 38px; width: 38px; height: 40px; padding: 0; border: 1px solid var(--border-control); border-radius: 10px; background: var(--surface); color: var(--text); }
+  .topbar-actions .wallpaper-playback-button { flex: 0 0 38px; width: 38px; height: 40px; padding: 0; border: 1px solid var(--border-control); border-radius: 10px; background: var(--surface); color: var(--text); }
+  .topbar-actions .wallpaper-playback-button span { display: none; }
   .brand { padding: 4px 0; }
   .brand-lockup { width: min(100%, 140px); }
   .desktop-nav, .sidebar-spacer, .sidebar-user, .desktop-app-toolbar { display: none; }

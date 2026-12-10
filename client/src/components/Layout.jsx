@@ -51,6 +51,8 @@ export default function Layout() {
   const [activityCounts, setActivityCounts] = useState({});
   const [mobileMenuExpanded, setMobileMenuExpanded] = useState(false);
   const [wallpaperSrc, setWallpaperSrc] = useState('');
+  const [wallpaperPaused, setWallpaperPaused] = useState(() => localStorage.getItem('campusos_wallpaper_paused') === 'true');
+  const wallpaperPausedRef = useRef(wallpaperPaused);
   const wallpaperVideoRef = useRef(null);
 
   useEffect(() => {
@@ -73,9 +75,11 @@ export default function Layout() {
     const video = wallpaperVideoRef.current;
     if (!video) return undefined;
     let resumeTimer;
+    if (wallpaperPausedRef.current) video.pause();
     const restart = () => {
+      if (wallpaperPausedRef.current) return;
       if (!Number.isFinite(video.duration) || video.duration <= 0 || video.seeking) return;
-      if (video.duration - video.currentTime > 1.5) return;
+      if (video.duration - video.currentTime > 3) return;
       video.currentTime = 0;
       video.play().catch(() => {});
     };
@@ -84,10 +88,10 @@ export default function Layout() {
       video.play().catch(() => {});
     };
     const resumeIfVisible = () => {
-      if (document.visibilityState !== 'visible') return;
+      if (wallpaperPausedRef.current || document.visibilityState !== 'visible') return;
       window.clearTimeout(resumeTimer);
       resumeTimer = window.setTimeout(() => {
-        if (document.visibilityState !== 'visible' || video.ended) return;
+        if (wallpaperPausedRef.current || document.visibilityState !== 'visible' || video.ended) return;
         if (video.paused && video.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA) {
           video.play().catch(() => {});
         }
@@ -167,6 +171,20 @@ export default function Layout() {
     navigate('/login');
   };
   const toggleTheme = () => setTheme((current) => current === 'dark' ? 'light' : 'dark');
+  const toggleWallpaperPlayback = () => {
+    const paused = !wallpaperPausedRef.current;
+    wallpaperPausedRef.current = paused;
+    setWallpaperPaused(paused);
+    localStorage.setItem('campusos_wallpaper_paused', String(paused));
+    const video = wallpaperVideoRef.current;
+    if (!video) return;
+    if (paused) {
+      video.pause();
+    } else {
+      if (Number.isFinite(video.duration) && video.duration - video.currentTime <= 3) video.currentTime = 0;
+      video.play().catch(() => {});
+    }
+  };
 
   const visibleNav = NAV.filter((item) => (!offlineMode || !item.adminOnly)
     && (!item.adminOnly || user?.isAdmin) && (!item.studentOnly || !user?.isAdmin));
@@ -200,6 +218,11 @@ export default function Layout() {
               <Icon name="refresh" size={19} />
             </button>
             {!offlineMode && <InstallAppButton location="topbar" />}
+            <button className="ghost wallpaper-playback-button" type="button" onClick={toggleWallpaperPlayback}
+              aria-label={wallpaperPaused ? 'Play background video' : 'Pause background video'}
+              title={wallpaperPaused ? 'Play background video' : 'Pause background video'}>
+              <Icon name={wallpaperPaused ? 'play' : 'pause'} size={19} />
+            </button>
             <ThemeToggleButton theme={theme} onToggle={toggleTheme} />
             <AccountMenu user={user} onSignOut={signOut} />
           </div>
@@ -228,7 +251,7 @@ export default function Layout() {
       </aside>
       <main className="main">
         {wallpaperSrc && (
-          <video ref={wallpaperVideoRef} className="main-live-wallpaper" src={wallpaperSrc} autoPlay muted playsInline preload="auto"
+          <video ref={wallpaperVideoRef} className="main-live-wallpaper" src={wallpaperSrc} autoPlay={!wallpaperPaused} muted playsInline preload="auto"
             aria-hidden="true" tabIndex={-1} />
         )}
         <div className="desktop-app-toolbar">
@@ -236,6 +259,12 @@ export default function Layout() {
             onClick={() => window.location.reload()}>
             <Icon name="refresh" size={18} />
             <span>Refresh</span>
+          </button>
+          <button className="ghost wallpaper-playback-button" type="button" onClick={toggleWallpaperPlayback}
+            aria-label={wallpaperPaused ? 'Play background video' : 'Pause background video'}
+            title={wallpaperPaused ? 'Play background video' : 'Pause background video'}>
+            <Icon name={wallpaperPaused ? 'play' : 'pause'} size={18} />
+            <span>{wallpaperPaused ? 'Play background' : 'Pause background'}</span>
           </button>
           <ThemeToggleButton theme={theme} onToggle={toggleTheme} />
           <AccountMenu user={user} onSignOut={signOut} />
