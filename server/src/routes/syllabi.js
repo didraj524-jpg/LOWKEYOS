@@ -102,7 +102,7 @@ function responseEntry(entry) {
 const entryColumns = `id, subject, exam_type, content_text, file_key, file_name, file_type,
                       file_bytes, created_by, created_at, updated_at`;
 
-router.get('/subjects', asyncHandler(async (_req, res) => {
+router.get('/subjects', asyncHandler(async (req, res) => {
   const rows = await query(
     `SELECT DISTINCT subject FROM (
        SELECT subject FROM resources
@@ -110,9 +110,12 @@ router.get('/subjects', asyncHandler(async (_req, res) => {
        UNION ALL SELECT subject FROM timetable_slots
        UNION ALL SELECT subject FROM course_questions
        UNION ALL SELECT subject FROM syllabus_entries
+       UNION ALL SELECT subject FROM official_deadlines
+       UNION ALL SELECT subject FROM deadlines WHERE user_id = $1
      ) subjects
      WHERE NULLIF(btrim(subject), '') IS NOT NULL
      ORDER BY subject ASC LIMIT 200`,
+    [req.userId],
   );
   res.json({ subjects: rows.map((row) => row.subject) });
 }));
