@@ -162,7 +162,9 @@ router.post('/upload-url', pinAttemptLimiter, requireUploadPin, asyncHandler(asy
   try {
     uploadUrl = await createDirectUploadUrl(key, ALLOWED[ext]);
   } catch (err) {
-    if (/unavailable for local storage/i.test(err.message)) throw new HttpError(503, 'Direct uploads are unavailable; use the standard upload.');
+    if (/unavailable for local storage|need a separate S3-compatible application key/i.test(err.message)) {
+      throw new HttpError(503, 'Direct uploads are not configured; use the standard upload.');
+    }
     throw err;
   }
   res.json({ key, uploadUrl, contentType: ALLOWED[ext], expiresIn: 300 });

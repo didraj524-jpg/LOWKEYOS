@@ -30,12 +30,18 @@ export const isPreviewableContentType = (contentType) => PREVIEWABLE_CONTENT_TYP
 
 export async function createDirectUploadUrl(key, contentType) {
   if (!directUploadS3) throw new Error('Direct uploads are unavailable for local storage.');
+  if (config.uploadStorage === 'b2' && !storage.directAccessKeyId) {
+    throw new Error('Direct B2 uploads need a separate S3-compatible application key.');
+  }
   const command = new PutObjectCommand({ Bucket: storage.bucket, Key: key, ContentType: contentType });
   return getSignedUrl(directUploadS3, command, { expiresIn: 300 });
 }
 
 export async function inspectDirectUpload(key) {
   if (!directUploadS3) throw new Error('Direct uploads are unavailable for local storage.');
+  if (config.uploadStorage === 'b2' && !storage.directAccessKeyId) {
+    throw new Error('Direct B2 uploads need a separate S3-compatible application key.');
+  }
   const head = await directUploadS3.send(new HeadObjectCommand({ Bucket: storage.bucket, Key: key }));
   const firstBytes = await directUploadS3.send(new GetObjectCommand({
     Bucket: storage.bucket, Key: key, Range: 'bytes=0-11',
