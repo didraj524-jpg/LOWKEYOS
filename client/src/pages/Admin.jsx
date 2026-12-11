@@ -3,6 +3,18 @@ import { api } from '../api.js';
 import { markActivityRead } from '../notifications.js';
 import { usePageActivation } from '../components/usePageActivation.js';
 
+const ONLINE_WINDOW_MS = 5 * 60 * 1000;
+
+function lastActiveLabel(value, now) {
+  if (!value) return 'No activity recorded yet';
+  const timestamp = new Date(value);
+  const elapsed = Math.max(0, now - timestamp.getTime());
+  if (elapsed < 60_000) return 'Just now';
+  if (elapsed < 60 * 60_000) return `${Math.floor(elapsed / 60_000)} min ago`;
+  if (elapsed < 24 * 60 * 60_000) return `${Math.floor(elapsed / (60 * 60_000))} hr ago`;
+  return timestamp.toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+}
+
 export default function Admin() {
   const [section, setSection] = useState('students');
   const [roster, setRoster] = useState(null);
@@ -17,6 +29,7 @@ export default function Admin() {
   const [recoveryBusyId, setRecoveryBusyId] = useState(null);
   const [error, setError] = useState('');
   const [busyId, setBusyId] = useState(null);
+  const [clockNow, setClockNow] = useState(Date.now());
 
   const refreshRoster = () => api.get('/admin/students').then(setRoster);
   const refreshViews = () => api.get('/admin/resource-views').then(setViews);
@@ -30,6 +43,12 @@ export default function Admin() {
     markActivityRead('students');
     refreshRoster().catch((err) => setError(err.message));
   }, []);
+
+  useEffect(() => {
+    if (section !== 'students') return undefined;
+    const timer = window.setInterval(() => setClockNow(Date.now()), 30_000);
+    return () => window.clearInterval(timer);
+  }, [section]);
 
   useEffect(() => {
     if (section === 'views') refreshViews().catch((err) => setError(err.message));
@@ -203,6 +222,7 @@ export default function Admin() {
               </article>
               <section className="card">
                 <h2>Student accounts</h2>
+                <p className="muted small">Online means the app was used within the last 5 minutes.</p>
                 {roster.students.length ? (
                   <div style={{ overflowX: 'auto' }}>
                     <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left' }}>
@@ -221,6 +241,12 @@ export default function Admin() {
                               <span className="student-name-cell">
                                 <span>{student.name}</span>
                                 {student.is_admin && <span className="tag admin-tag">Admin</span>}
+                                {student.last_seen_at && clockNow - new Date(student.last_seen_at).getTime() < ONLINE_WINDOW_MS
+                                  && <span className="tag student-online-tag">Online</span>}
+                              </span>
+                              <span className="muted small student-last-active"
+                                title={student.last_seen_at ? new Date(student.last_seen_at).toLocaleString() : undefined}>
+                                Last active: {lastActiveLabel(student.last_seen_at, clockNow)}
                               </span>
                             </td>
                             <td style={{ padding: '10px 8px' }}>{student.email}</td>
