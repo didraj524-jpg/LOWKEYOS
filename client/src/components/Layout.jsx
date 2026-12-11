@@ -261,6 +261,7 @@ export default function Layout() {
           </div>
         )}
         <KeepAliveOutlet />
+        <footer className="app-credits">Created by <strong>Dipjyoti &amp; Lakshya</strong></footer>
       </main>
     </div>
   );
