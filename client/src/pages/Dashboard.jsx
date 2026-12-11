@@ -20,8 +20,6 @@ export default function Dashboard() {
   const cacheKey = `${user.id}:${day}`;
   const [data, setData] = useState(() => dashboardCache.get(cacheKey) || null);
   const [error, setError] = useState('');
-  const guideKey = `campusos_quick_guide_${user.id}`;
-  const [showGuide, setShowGuide] = useState(() => localStorage.getItem(guideKey) !== 'dismissed');
 
   const refresh = () => {
     api.get(`/dashboard?day=${day}`)
@@ -98,41 +96,6 @@ export default function Dashboard() {
           <span>{totalOpenDeadlines} {totalOpenDeadlines === 1 ? 'deadline' : 'deadlines'}</span>
         </div>
       </header>
-
-      {!user.isAdmin && (
-        <section className="card first-use-guide" aria-labelledby="quick-guide-title">
-          <div className="first-use-guide-heading">
-            <div>
-              <h2 id="quick-guide-title">{showGuide ? 'Your CampusOS quick start' : 'New to CampusOS?'}</h2>
-              {showGuide && <p className="muted small">Jump straight to the tools students use most.</p>}
-            </div>
-            {showGuide ? (
-              <button className="ghost" type="button" onClick={() => {
-                localStorage.setItem(guideKey, 'dismissed');
-                setShowGuide(false);
-              }}>Got it</button>
-            ) : (
-              <button className="ghost" type="button" onClick={() => setShowGuide(true)}>Show guide</button>
-            )}
-          </div>
-          {showGuide && (
-            <div className="first-use-guide-links">
-              <Link className="first-use-guide-link" to="/timetable">
-                <strong>Timetable</strong><span>View official classes or set up your own schedule.</span>
-              </Link>
-              <Link className="first-use-guide-link" to="/notes">
-                <strong>My notes</strong><span>Write personal notes saved in this browser.</span>
-              </Link>
-              <Link className="first-use-guide-link" to="/library">
-                <strong>PYQs and shared notes</strong><span>Browse past papers and files shared by students.</span>
-              </Link>
-              <Link className="first-use-guide-link" to="/support">
-                <strong>Message admin</strong><span>Ask an admin for help or report an issue.</span>
-              </Link>
-            </div>
-          )}
-        </section>
-      )}
 
       {error && <p className="muted small" role="status">Couldn’t refresh the dashboard. Showing the last loaded data.</p>}
 
