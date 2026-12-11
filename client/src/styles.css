@@ -290,7 +290,11 @@ body, .sidebar, .main, .card, .dropzone, .library-tools, .subject-folder, .auth-
 .main .page-header .eyebrow, .main .page-head .eyebrow { color: #D0CEFF; }
 .main .page-header .muted, .main .page-head .muted { color: #C5CAD4; }
 :root[data-theme="light"] .main .campus-board .page-header h1,
-:root[data-theme="light"] .main .campus-board .board-feed-heading h2 { color: #F4F5FA; }
+:root[data-theme="light"] .main .campus-board .board-feed-heading h2,
+:root[data-theme="light"] .main .course-questions .question-feed-heading h2,
+:root[data-theme="light"] .main .course-questions .question-filter,
+:root[data-theme="light"] .main .campus-polls .poll-feed-heading h2,
+:root[data-theme="light"] .main .my-courses-page .course-finder-results-heading h2 { color: #F4F5FA; }
 .dashboard-heading, .dashboard-section-heading { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
 .dashboard-heading h1 { margin: 0; }
 .dashboard-heading p { margin: 4px 0 0; }
