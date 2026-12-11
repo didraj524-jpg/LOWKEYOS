@@ -29,7 +29,7 @@ const DESKTOP_NAV_GROUPS = [
 ];
 const wallpaperBlobPromises = {};
 function loadWallpaperBlob(theme) {
-  const wallpaperPath = theme === 'light' ? '/dashboard-wallpaper-light.mp4' : '/dashboard-wallpaper.mp4';
+  const wallpaperPath = theme === 'light' ? '/dashboard-wallpaper-light-v2.mp4' : '/dashboard-wallpaper.mp4';
   if (!wallpaperBlobPromises[wallpaperPath]) {
     wallpaperBlobPromises[wallpaperPath] = fetch(wallpaperPath)
       .then((response) => {
@@ -75,7 +75,6 @@ export default function Layout() {
   useEffect(() => {
     const video = wallpaperVideoRef.current;
     if (!video) return undefined;
-    video.playbackRate = theme === 'light' ? 0.5 : 1;
     let resumeTimer;
     if (wallpaperPausedRef.current) video.pause();
     const resumeIfVisible = () => {
