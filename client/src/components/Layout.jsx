@@ -75,6 +75,7 @@ export default function Layout() {
   useEffect(() => {
     const video = wallpaperVideoRef.current;
     if (!video) return undefined;
+    video.playbackRate = theme === 'light' ? 0.5 : 1;
     let resumeTimer;
     if (wallpaperPausedRef.current) video.pause();
     const resumeIfVisible = () => {
@@ -102,7 +103,7 @@ export default function Layout() {
       document.removeEventListener('visibilitychange', handleVisibilityChange);
       window.removeEventListener('focus', resumeIfVisible);
     };
-  }, [wallpaperSrc]);
+  }, [wallpaperSrc, theme]);
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
