@@ -210,6 +210,8 @@ textarea.in { padding: 12px; line-height: 1.55; resize: vertical; }
 .two-col > .card { flex: 1 1 320px; }
 .student-name-cell { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 8px; }
 .admin-tag { background: var(--accent-soft); color: var(--accent-text); }
+.student-last-active { display: block; margin-top: 4px; }
+.student-online-tag { background: var(--success-bg); color: var(--success-text); }
 
 /* ---------- Notes ---------- */
 .notes-layout { display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-start; }

@@ -14,6 +14,8 @@ CREATE TABLE IF NOT EXISTS users (
 ALTER TABLE users ADD COLUMN IF NOT EXISTS banned_at TIMESTAMPTZ;
 -- Incremented after a password reset to invalidate existing JWT sessions.
 ALTER TABLE users ADD COLUMN IF NOT EXISTS auth_version INTEGER NOT NULL DEFAULT 0;
+-- Last authenticated app activity, used for the admin roster's last-active indicator.
+ALTER TABLE users ADD COLUMN IF NOT EXISTS last_seen_at TIMESTAMPTZ;
 
 -- Manual account recovery requests are verified by an admin out of band.
 CREATE TABLE IF NOT EXISTS account_recovery_requests (
