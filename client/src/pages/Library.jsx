@@ -15,6 +15,7 @@ function UploadForm({ onDone, onCancel, folders }) {
   const [pin, setPin] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [uploadProgress, setUploadProgress] = useState(null);
   const update = (field) => (e) => setForm({ ...form, [field]: e.target.value });
   const existingChapters = folders.find((folder) => folder.subject.trim().toLocaleLowerCase() === form.subject.trim().toLocaleLowerCase())?.chapters || [];
   const normalizedChapters = [...new Set(existingChapters.filter(Boolean))];
@@ -22,17 +23,70 @@ function UploadForm({ onDone, onCancel, folders }) {
   const submit = async (e) => {
     e.preventDefault();
     if (!file) return setError('Choose a file to upload');
+    if (file.size > 50 * 1024 * 1024) return setError('File must be 50 MB or smaller');
     setError('');
     setBusy(true);
-    try {
+    setUploadProgress({ phase: 'starting', percent: 0 });
+    const progress = (value) => setUploadProgress(value);
+    const metadata = {
+      title: form.title,
+      subject: form.subject,
+      chapter: form.chapter,
+      kind: form.kind,
+      year: form.year,
+      fileName: file.name,
+    };
+    const extension = file.name.split('.').pop()?.toLowerCase();
+    const contentType = ({ pdf: 'application/pdf', png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp' })[extension];
+    if (!contentType) {
+      setError('Only PDF, PNG, JPG or WEBP files are allowed');
+      setBusy(false);
+      setUploadProgress(null);
+      return;
+    }
+
+    const uploadThroughServer = async () => {
       const data = new FormData();
       Object.entries(form).forEach(([k, v]) => v && data.append(k, v));
-      data.append('file', file); // keep the file last so the server sees the text fields first
-      await api.upload('/resources', data, { 'X-Upload-PIN': pin });
+      data.append('file', file);
+      progress({ phase: 'sending', percent: 0 });
+      await api.uploadWithProgress('/resources', data, progress, { 'X-Upload-PIN': pin });
+    };
+
+    try {
+      let uploadTarget;
+      try {
+        uploadTarget = await api.post('/resources/upload-url', {
+          fileName: file.name,
+          fileSize: file.size,
+          contentType,
+        }, { 'X-Upload-PIN': pin });
+      } catch (err) {
+        // Keep uploads working with local storage or a temporarily unavailable signer.
+        if (err.status !== 503 && err.status < 500) throw err;
+      }
+
+      if (!uploadTarget) {
+        await uploadThroughServer();
+      } else {
+        try {
+          progress({ phase: 'sending', percent: 0 });
+          await api.uploadToUrl(uploadTarget.uploadUrl, file, uploadTarget.contentType, progress);
+        } catch {
+          // Clean up an unfinalized object (including a successful PUT whose CORS
+          // response was blocked) before using the compatible server fallback.
+          await api.post('/resources/abort-upload', { key: uploadTarget.key }, { 'X-Upload-PIN': pin }).catch(() => {});
+          await uploadThroughServer();
+        }
+
+        progress({ phase: 'finalizing', percent: 100 });
+        await api.post('/resources/complete-upload', { ...metadata, key: uploadTarget.key }, { 'X-Upload-PIN': pin });
+      }
       onDone();
     } catch (err) {
       setError(err.message);
       setBusy(false);
+      setUploadProgress(null);
     }
   };
 
@@ -70,6 +124,25 @@ function UploadForm({ onDone, onCancel, folders }) {
         <input className="in" type="password" value={pin} onChange={(e) => setPin(e.target.value)} required autoComplete="current-password" placeholder="Ask an admin for the PIN" />
       </label>
       {error && <p className="error" role="alert">{error}</p>}
+      {busy && uploadProgress && (
+        <div className="board-upload-status library-upload-status" role="status" aria-live="polite">
+          <strong>{uploadProgress.phase === 'sending'
+            ? `Uploading PDF or image… ${uploadProgress.percent}%`
+            : uploadProgress.phase === 'finalizing'
+              ? 'Verifying and saving the file…'
+              : uploadProgress.phase === 'processing'
+                ? 'File sent. Finishing the upload…'
+                : 'Preparing upload…'}</strong>
+          <div className={`board-upload-progress${uploadProgress.phase === 'sending' ? '' : ' is-indeterminate'}`}
+            role="progressbar"
+            aria-label={uploadProgress.phase === 'sending' ? 'File upload progress' : 'Saving uploaded file'}
+            aria-valuemin="0" aria-valuemax="100"
+            {...(uploadProgress.phase === 'sending' ? { 'aria-valuenow': uploadProgress.percent } : {})}>
+            <span style={uploadProgress.phase === 'sending' ? { width: `${uploadProgress.percent}%` } : undefined} />
+          </div>
+          <span className="muted small">You can keep using CampusOS while the file uploads.</span>
+        </div>
+      )}
       <div className="form-row">
         <button className="btn" disabled={busy}>{busy ? 'Uploading…' : 'Share with everyone'}</button>
         <button type="button" className="ghost" onClick={onCancel}>Cancel</button>

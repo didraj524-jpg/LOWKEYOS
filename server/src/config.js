@@ -31,6 +31,8 @@ export const config = {
     bucketId: process.env.OBJECT_STORAGE_BUCKET_ID || '',
     accessKeyId: process.env.OBJECT_STORAGE_ACCESS_KEY_ID || '',
     secretAccessKey: process.env.OBJECT_STORAGE_SECRET_ACCESS_KEY || '',
+    directAccessKeyId: process.env.OBJECT_STORAGE_S3_ACCESS_KEY_ID || '',
+    directSecretAccessKey: process.env.OBJECT_STORAGE_S3_SECRET_ACCESS_KEY || '',
   },
   uploadPin: process.env.UPLOAD_PIN || '',
   adminEmails: (process.env.ADMIN_EMAILS || '').split(',').map((email) => email.trim().toLowerCase()).filter(Boolean),
@@ -58,6 +60,10 @@ if (config.uploadStorage === 'b2') {
   const requiredB2 = [config.objectStorage.bucket, config.objectStorage.accessKeyId, config.objectStorage.secretAccessKey];
   if (requiredB2.some((value) => !value)) {
     console.error('OBJECT_STORAGE_BUCKET, OBJECT_STORAGE_ACCESS_KEY_ID, and OBJECT_STORAGE_SECRET_ACCESS_KEY are required when UPLOAD_STORAGE=b2.');
+    process.exit(1);
+  }
+  if (Boolean(config.objectStorage.directAccessKeyId) !== Boolean(config.objectStorage.directSecretAccessKey)) {
+    console.error('Set both OBJECT_STORAGE_S3_ACCESS_KEY_ID and OBJECT_STORAGE_S3_SECRET_ACCESS_KEY, or leave both empty.');
     process.exit(1);
   }
 }

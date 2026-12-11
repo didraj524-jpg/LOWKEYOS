@@ -2,14 +2,24 @@ import { createReadStream } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 import { Readable } from 'node:stream';
-import { S3Client, PutObjectCommand, GetObjectCommand, DeleteObjectCommand } from '@aws-sdk/client-s3';
+import { S3Client, PutObjectCommand, GetObjectCommand, DeleteObjectCommand, HeadObjectCommand } from '@aws-sdk/client-s3';
+import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import { config } from './config.js';
 
 const { objectStorage: storage } = config;
+const directCredentials = config.uploadStorage === 'b2' && storage.directAccessKeyId
+  ? { accessKeyId: storage.directAccessKeyId, secretAccessKey: storage.directSecretAccessKey }
+  : { accessKeyId: storage.accessKeyId, secretAccessKey: storage.secretAccessKey };
 const s3 = config.uploadStorage === 's3' ? new S3Client({
   region: storage.region,
   endpoint: storage.endpoint,
   credentials: { accessKeyId: storage.accessKeyId, secretAccessKey: storage.secretAccessKey },
+}) : null;
+const directUploadS3 = ['s3', 'b2'].includes(config.uploadStorage) ? new S3Client({
+  region: storage.region || storage.endpoint.match(/s3\.([^.]+)\.backblazeb2\.com/i)?.[1] || 'us-east-1',
+  endpoint: storage.endpoint,
+  forcePathStyle: config.uploadStorage === 'b2',
+  credentials: directCredentials,
 }) : null;
 
 let b2Authorization;
@@ -17,6 +27,27 @@ let b2AuthorizationExpiresAt = 0;
 const PREVIEWABLE_CONTENT_TYPES = new Set(['application/pdf', 'image/png', 'image/jpeg', 'image/webp']);
 
 export const isPreviewableContentType = (contentType) => PREVIEWABLE_CONTENT_TYPES.has(contentType);
+
+export async function createDirectUploadUrl(key, contentType) {
+  if (!directUploadS3) throw new Error('Direct uploads are unavailable for local storage.');
+  const command = new PutObjectCommand({ Bucket: storage.bucket, Key: key, ContentType: contentType });
+  return getSignedUrl(directUploadS3, command, { expiresIn: 300 });
+}
+
+export async function inspectDirectUpload(key) {
+  if (!directUploadS3) throw new Error('Direct uploads are unavailable for local storage.');
+  const head = await directUploadS3.send(new HeadObjectCommand({ Bucket: storage.bucket, Key: key }));
+  const firstBytes = await directUploadS3.send(new GetObjectCommand({
+    Bucket: storage.bucket, Key: key, Range: 'bytes=0-11',
+  }));
+  const chunks = [];
+  for await (const chunk of firstBytes.Body) chunks.push(chunk);
+  return {
+    size: Number(head.ContentLength) || 0,
+    contentType: head.ContentType || '',
+    signature: Buffer.concat(chunks).subarray(0, 12),
+  };
+}
 
 function setFileResponseHeaders(res, downloadName, { inline, contentType }) {
   if (inline) res.set('Content-Disposition', 'inline');
