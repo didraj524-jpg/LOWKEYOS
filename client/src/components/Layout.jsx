@@ -27,20 +27,21 @@ const DESKTOP_NAV_GROUPS = [
   { label: 'Campus', routes: ['/board', '/questions', '/polls'] },
   { label: 'Account', routes: ['/support', '/admin'] },
 ];
-let wallpaperBlobPromise;
-function loadWallpaperBlob() {
-  if (!wallpaperBlobPromise) {
-    wallpaperBlobPromise = fetch('/dashboard-wallpaper.mp4')
+const wallpaperBlobPromises = {};
+function loadWallpaperBlob(theme) {
+  const wallpaperPath = theme === 'light' ? '/dashboard-wallpaper-light.mp4' : '/dashboard-wallpaper.mp4';
+  if (!wallpaperBlobPromises[wallpaperPath]) {
+    wallpaperBlobPromises[wallpaperPath] = fetch(wallpaperPath)
       .then((response) => {
         if (!response.ok) throw new Error('Could not load the wallpaper video.');
         return response.blob();
       })
       .catch((error) => {
-        wallpaperBlobPromise = null;
+        wallpaperBlobPromises[wallpaperPath] = null;
         throw error;
       });
   }
-  return wallpaperBlobPromise;
+  return wallpaperBlobPromises[wallpaperPath];
 }
 
 export default function Layout() {
@@ -58,7 +59,7 @@ export default function Layout() {
   useEffect(() => {
     let active = true;
     let objectUrl = '';
-    loadWallpaperBlob()
+    loadWallpaperBlob(theme)
       .then((blob) => {
         if (!active) return;
         objectUrl = URL.createObjectURL(blob);
@@ -69,7 +70,7 @@ export default function Layout() {
       active = false;
       if (objectUrl) URL.revokeObjectURL(objectUrl);
     };
-  }, []);
+  }, [theme]);
 
   useEffect(() => {
     const video = wallpaperVideoRef.current;

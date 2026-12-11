@@ -289,13 +289,16 @@ body, .sidebar, .main, .card, .dropzone, .library-tools, .subject-folder, .auth-
 .main h1 { color: #F4F5FA; }
 .main .page-header .eyebrow, .main .page-head .eyebrow { color: #D0CEFF; }
 .main .page-header .muted, .main .page-head .muted { color: #C5CAD4; }
-:root[data-theme="light"] .main .campus-board .page-header h1,
-:root[data-theme="light"] .main .campus-board .board-feed-heading h2,
-:root[data-theme="light"] .main .course-questions .question-feed-heading h2,
-:root[data-theme="light"] .main .course-questions .question-filter,
-:root[data-theme="light"] .main .campus-polls .poll-feed-heading h2,
-:root[data-theme="light"] .main .my-courses-page .course-finder-results-heading h2,
-:root[data-theme="light"] .main .syllabus-page .syllabus-filters .field { color: #F4F5FA; }
+:root[data-theme="light"] .main .page h1 { color: var(--text); }
+:root[data-theme="light"] .main .page-header .eyebrow,
+:root[data-theme="light"] .main .page-head .eyebrow { color: var(--accent-text); }
+:root[data-theme="light"] .main .page-header .muted,
+:root[data-theme="light"] .main .page-head .muted { color: var(--muted); }
+:root[data-theme="light"] .dashboard-page { color: var(--text); }
+:root[data-theme="light"] .dashboard-page h1 { color: var(--text); }
+:root[data-theme="light"] .dashboard-page .muted { color: var(--muted); }
+:root[data-theme="light"] .dashboard-page .text-link,
+:root[data-theme="light"] .dashboard-page .dashboard-eyebrow { color: var(--accent-text); }
 .dashboard-heading, .dashboard-section-heading { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
 .dashboard-heading h1 { margin: 0; }
 .dashboard-heading p { margin: 4px 0 0; }
