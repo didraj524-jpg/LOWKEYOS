@@ -2,18 +2,15 @@ import { Router } from 'express';
 import multer from 'multer';
 import rateLimit from 'express-rate-limit';
 import crypto from 'node:crypto';
-import { execFile } from 'node:child_process';
 import fs from 'node:fs/promises';
 import path from 'node:path';
-import { promisify } from 'node:util';
 import { config } from '../config.js';
 import { query } from '../db.js';
-import { deleteUpload, isPreviewableContentType, sendUpload, storeUpload } from '../storage.js';
+import { createDirectUploadUrl, deleteUpload, inspectDirectUpload, isPreviewableContentType, sendUpload, storeUpload } from '../storage.js';
 import { likePattern } from './notes.js';
 import { asyncHandler, HttpError, badRequest, notFound, parseId, requiredText } from '../utils.js';
 
 const router = Router();
-const execFileAsync = promisify(execFile);
 
 // Limit incorrect shared PIN attempts once the library is exposed to the internet.
 const pinAttemptLimiter = rateLimit({
@@ -50,6 +47,7 @@ const ALLOWED = {
   '.jpeg': 'image/jpeg',
   '.webp': 'image/webp',
 };
+const MAX_DIRECT_UPLOAD_BYTES = config.maxUploadBytes;
 
 const upload = multer({
   // Save with a random name so two uploads never clash and names can't escape the folder.
@@ -83,39 +81,12 @@ const matchesSignature = async (filePath, ext) => {
 
 const removeFile = (filePath) => fs.unlink(filePath).catch(() => {});
 
-// Compress PDFs when possible. Ghostscript's ebook profile keeps text/vector
-// content sharp while reducing scanned-image resolution. Keep the upload if
-// compression fails or produces a larger file.
-const optimizePdf = async (file) => {
-  const optimizedPath = `${file.path}.optimized.pdf`;
-  try {
-    await execFileAsync('gs', [
-      '-sDEVICE=pdfwrite',
-      '-dCompatibilityLevel=1.4',
-      '-dPDFSETTINGS=/ebook',
-      '-dNOPAUSE',
-      '-dBATCH',
-      '-dSAFER',
-      '-dQUIET',
-      '-dDetectDuplicateImages=true',
-      `-sOutputFile=${optimizedPath}`,
-      file.path,
-    ], { timeout: 120_000, maxBuffer: 1024 * 1024 });
-
-    const [original, optimized] = await Promise.all([
-      fs.stat(file.path),
-      fs.stat(optimizedPath),
-    ]);
-    if (optimized.size > 0 && optimized.size < original.size) {
-      await fs.rename(optimizedPath, file.path);
-      return optimized.size;
-    }
-  } catch (err) {
-    console.warn('PDF compression skipped:', err.message);
-  } finally {
-    await removeFile(optimizedPath);
-  }
-  return file.size;
+const signatureMatches = (signature, ext) => {
+  if (ext === '.pdf') return signature.subarray(0, 4).toString('latin1') === '%PDF';
+  if (ext === '.png') return signature.subarray(0, 4).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47]));
+  if (ext === '.jpg' || ext === '.jpeg') return signature.subarray(0, 3).equals(Buffer.from([0xff, 0xd8, 0xff]));
+  if (ext === '.webp') return signature.subarray(0, 4).toString('latin1') === 'RIFF' && signature.subarray(8, 12).toString('latin1') === 'WEBP';
+  return false;
 };
 
 // ---- Routes -------------------------------------------------------------
@@ -175,7 +146,78 @@ router.get('/', asyncHandler(async (req, res) => {
   res.json({ resources });
 }));
 
-// POST /api/resources  (multipart form: file, title, subject, kind, year)
+// POST /api/resources/upload-url — issue a short-lived, exact-object upload URL.
+router.post('/upload-url', pinAttemptLimiter, requireUploadPin, asyncHandler(async (req, res) => {
+  const originalName = path.basename(requiredText(req.body.fileName, 'File name', 200));
+  const ext = path.extname(originalName).toLowerCase();
+  if (!ALLOWED[ext]) throw badRequest('Only PDF, PNG, JPG or WEBP files are allowed');
+  const size = Number(req.body.fileSize);
+  if (!Number.isSafeInteger(size) || size < 1 || size > MAX_DIRECT_UPLOAD_BYTES) {
+    throw new HttpError(413, 'File must be 50 MB or smaller');
+  }
+  if (req.body.contentType !== ALLOWED[ext]) throw badRequest('File type does not match its extension');
+
+  const key = `resources/${crypto.randomUUID()}${ext}`;
+  let uploadUrl;
+  try {
+    uploadUrl = await createDirectUploadUrl(key, ALLOWED[ext]);
+  } catch (err) {
+    if (/unavailable for local storage/i.test(err.message)) throw new HttpError(503, 'Direct uploads are unavailable; use the standard upload.');
+    throw err;
+  }
+  res.json({ key, uploadUrl, contentType: ALLOWED[ext], expiresIn: 300 });
+}));
+
+// POST /api/resources/complete-upload — verify the object and save its metadata.
+router.post('/complete-upload', pinAttemptLimiter, requireUploadPin, asyncHandler(async (req, res) => {
+  const key = String(req.body.key || '');
+  const match = key.match(/^resources\/[0-9a-f-]{36}\.(pdf|png|jpe?g|webp)$/i);
+  if (!match) throw badRequest('Invalid upload reference');
+  const ext = `.${match[1].toLowerCase()}`;
+  const title = requiredText(req.body.title, 'Title', 150);
+  const subject = requiredText(req.body.subject, 'Subject', 100);
+  const chapter = req.body.chapter ? requiredText(req.body.chapter, 'Chapter', 100) : '';
+  const kind = req.body.kind;
+  if (kind !== 'Notes' && kind !== 'PYQ') throw badRequest('Type must be Notes or PYQ');
+  let year = null;
+  if (req.body.year) {
+    year = Number(req.body.year);
+    if (!Number.isInteger(year) || year < 1990 || year > 2100) throw badRequest('Enter a valid year');
+  }
+  const fileName = path.basename(requiredText(req.body.fileName, 'File name', 200));
+  if (path.extname(fileName).toLowerCase() !== ext) throw badRequest('File name does not match the upload');
+
+  let resource;
+  try {
+    const uploaded = await inspectDirectUpload(key);
+    if (!uploaded.size || uploaded.size > MAX_DIRECT_UPLOAD_BYTES) throw new HttpError(413, 'File must be 50 MB or smaller');
+    if (uploaded.contentType !== ALLOWED[ext] || !signatureMatches(uploaded.signature, ext)) {
+      throw badRequest(`That file does not look like a real ${ext.slice(1).toUpperCase()}`);
+    }
+    [resource] = await query(
+      `INSERT INTO resources (uploader_id, title, subject, chapter, kind, year, file_name, stored_name, mime_type, size_bytes)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+       RETURNING id, title, subject, chapter, kind, year, file_name, mime_type, size_bytes, created_at`,
+      [req.userId, title, subject, chapter, kind, year, fileName, key, ALLOWED[ext], uploaded.size],
+    );
+  } catch (err) {
+    await deleteUpload(key).catch(() => {});
+    throw err;
+  }
+  await query('INSERT INTO campus_activity (activity_type, actor_id) VALUES (\'files\', $1)', [req.userId]);
+  res.status(201).json({ resource: { ...resource, is_mine: true, bookmarked: false } });
+}));
+
+// Remove an unfinalized direct upload before falling back to the server upload path.
+router.post('/abort-upload', pinAttemptLimiter, requireUploadPin, asyncHandler(async (req, res) => {
+  const key = String(req.body.key || '');
+  if (!/^resources\/[0-9a-f-]{36}\.(pdf|png|jpe?g|webp)$/i.test(key)) throw badRequest('Invalid upload reference');
+  const [existing] = await query('SELECT id FROM resources WHERE stored_name = $1 LIMIT 1', [key]);
+  if (!existing) await deleteUpload(key);
+  res.status(204).end();
+}));
+
+// POST /api/resources  (multipart form fallback: file, title, subject, kind, year)
 router.post('/', pinAttemptLimiter, requireUploadPin, upload.single('file'), asyncHandler(async (req, res) => {
   const file = req.file;
   if (!file) throw badRequest('Choose a file to upload');
@@ -194,7 +236,7 @@ router.post('/', pinAttemptLimiter, requireUploadPin, upload.single('file'), asy
 
     const ext = path.extname(file.originalname).toLowerCase();
     if (!(await matchesSignature(file.path, ext))) throw badRequest('That file does not look like a real ' + ext.slice(1).toUpperCase());
-    const storedSize = ext === '.pdf' ? await optimizePdf(file) : file.size;
+    const storedSize = file.size;
 
     if (['s3', 'b2'].includes(config.uploadStorage)) await storeUpload(file.filename, file.path, ALLOWED[ext], storedSize);
 

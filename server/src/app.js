@@ -24,6 +24,8 @@ import syllabusRoutes from './routes/syllabi.js';
 import { requireAdmin } from './middleware/requireAdmin.js';
 
 export const app = express();
+let objectStorageOrigin = '';
+try { objectStorageOrigin = new URL(config.objectStorage.endpoint).origin; } catch {}
 
 // Hosts like Render sit behind a proxy; this lets rate limiting see the real client IP.
 app.set('trust proxy', 1);
@@ -32,6 +34,7 @@ app.use(helmet({
   referrerPolicy: { policy: 'no-referrer' },
   contentSecurityPolicy: {
     directives: {
+      'connect-src': ["'self'", ...(objectStorageOrigin ? [objectStorageOrigin] : [])],
       'img-src': ["'self'", 'data:', 'blob:'],
       'frame-src': ["'self'", 'blob:'],
       'media-src': ["'self'", 'blob:'],

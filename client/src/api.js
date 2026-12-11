@@ -69,7 +69,11 @@ async function request(method, url, { json, form, headers: extraHeaders = {} } =
   if (res.status === 204) return null;
   const isJson = (res.headers.get('content-type') || '').includes('application/json');
   const data = isJson ? await res.json() : null;
-  if (!res.ok) throw new Error(data?.error || `Request failed (${res.status})`);
+  if (!res.ok) {
+    const error = new Error(data?.error || `Request failed (${res.status})`);
+    error.status = res.status;
+    throw error;
+  }
   if (canCacheOffline(method, url) && data !== null) {
     const cachedUser = getOfflineUser();
     if (cachedUser?.id) await saveOfflineApiResponse(cachedUser.id, url, data).catch(() => {});
@@ -79,16 +83,17 @@ async function request(method, url, { json, form, headers: extraHeaders = {} } =
 
 export const api = {
   get: (url) => request('GET', url),
-  post: (url, json) => request('POST', url, { json }),
+  post: (url, json, headers) => request('POST', url, { json, headers }),
   put: (url, json) => request('PUT', url, { json }),
   patch: (url, json) => request('PATCH', url, { json }),
   del: (url, headers) => request('DELETE', url, { headers }),
   upload: (url, form, headers) => request('POST', url, { form, headers }),
-  uploadWithProgress: (url, form, onProgress = () => {}) => new Promise((resolve, reject) => {
+  uploadWithProgress: (url, form, onProgress = () => {}, extraHeaders = {}) => new Promise((resolve, reject) => {
     const xhr = new XMLHttpRequest();
     const token = getToken();
     xhr.open('POST', `/api${url}`);
     if (token) xhr.setRequestHeader('Authorization', `Bearer ${token}`);
+    Object.entries(extraHeaders).forEach(([name, value]) => xhr.setRequestHeader(name, value));
     xhr.upload.addEventListener('progress', (event) => {
       if (!event.lengthComputable) return;
       onProgress({ phase: 'sending', percent: Math.min(100, Math.round((event.loaded / event.total) * 100)) });
@@ -116,6 +121,23 @@ export const api = {
     xhr.addEventListener('error', () => reject(new Error('Cannot reach the server. Check your internet connection.')));
     xhr.addEventListener('abort', () => reject(new Error('The upload was cancelled.')));
     xhr.send(form);
+  }),
+  uploadToUrl: (url, file, contentType, onProgress = () => {}) => new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open('PUT', url);
+    xhr.setRequestHeader('Content-Type', contentType);
+    xhr.upload.addEventListener('progress', (event) => {
+      if (!event.lengthComputable) return;
+      onProgress({ phase: 'sending', percent: Math.min(100, Math.round((event.loaded / event.total) * 100)) });
+    });
+    xhr.upload.addEventListener('load', () => onProgress({ phase: 'processing', percent: 100 }));
+    xhr.addEventListener('load', () => {
+      if (xhr.status >= 200 && xhr.status < 300) resolve();
+      else reject(new Error(`Object storage rejected the upload (${xhr.status}).`));
+    });
+    xhr.addEventListener('error', () => reject(new Error('Direct upload could not connect to storage.')));
+    xhr.addEventListener('abort', () => reject(new Error('The upload was cancelled.')));
+    xhr.send(file);
   }),
   uploadPut: (url, form, headers) => request('PUT', url, { form, headers }),
 
