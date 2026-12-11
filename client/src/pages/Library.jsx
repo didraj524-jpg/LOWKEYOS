@@ -69,9 +69,11 @@ function UploadForm({ onDone, onCancel, folders }) {
       if (!uploadTarget) {
         await uploadThroughServer();
       } else {
+        let directUploadSucceeded = false;
         try {
           progress({ phase: 'sending', percent: 0 });
           await api.uploadToUrl(uploadTarget.uploadUrl, file, uploadTarget.contentType, progress);
+          directUploadSucceeded = true;
         } catch {
           // Clean up an unfinalized object (including a successful PUT whose CORS
           // response was blocked) before using the compatible server fallback.
@@ -79,8 +81,10 @@ function UploadForm({ onDone, onCancel, folders }) {
           await uploadThroughServer();
         }
 
-        progress({ phase: 'finalizing', percent: 100 });
-        await api.post('/resources/complete-upload', { ...metadata, key: uploadTarget.key }, { 'X-Upload-PIN': pin });
+        if (directUploadSucceeded) {
+          progress({ phase: 'finalizing', percent: 100 });
+          await api.post('/resources/complete-upload', { ...metadata, key: uploadTarget.key }, { 'X-Upload-PIN': pin });
+        }
       }
       onDone();
     } catch (err) {
