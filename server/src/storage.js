@@ -61,10 +61,15 @@ export async function createMultipartPartUrls(key, uploadId, partCount) {
   requireDirectUploadStorage();
   return Promise.all(Array.from({ length: partCount }, (_, index) => {
     const partNumber = index + 1;
-    return getSignedUrl(directUploadS3, new UploadPartCommand({
-      Bucket: storage.bucket, Key: key, UploadId: uploadId, PartNumber: partNumber,
-    }), { expiresIn: 900 }).then((uploadUrl) => ({ partNumber, uploadUrl }));
+    return createMultipartPartUrl(key, uploadId, partNumber).then((uploadUrl) => ({ partNumber, uploadUrl }));
   }));
+}
+
+export async function createMultipartPartUrl(key, uploadId, partNumber) {
+  requireDirectUploadStorage();
+  return getSignedUrl(directUploadS3, new UploadPartCommand({
+    Bucket: storage.bucket, Key: key, UploadId: uploadId, PartNumber: partNumber,
+  }), { expiresIn: 900 });
 }
 
 export async function finishMultipartUpload(key, uploadId) {
