@@ -6,7 +6,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { config } from '../config.js';
 import { query } from '../db.js';
-import { deleteUpload, sendUpload, storeUpload } from '../storage.js';
+import { createDirectDownloadUrl, deleteUpload, sendUpload, storeUpload } from '../storage.js';
 import { asyncHandler, HttpError, badRequest, notFound, parseId, requiredText } from '../utils.js';
 
 const router = Router();
@@ -201,6 +201,12 @@ router.get('/:id/image', asyncHandler(async (req, res) => {
     [parseId(req.params.id)],
   );
   if (!question?.image_key) throw notFound('This diagram has expired or was removed');
+  if (req.query.direct === 'true') {
+    const url = await createDirectDownloadUrl(question.image_key, question.image_name || 'diagram.webp', {
+      inline: true, contentType: question.image_type || 'image/webp',
+    });
+    if (url) return res.json({ url });
+  }
   if (await sendUpload(res, question.image_key, question.image_name || 'diagram.webp', {
     inline: true,
     contentType: question.image_type || 'image/webp',

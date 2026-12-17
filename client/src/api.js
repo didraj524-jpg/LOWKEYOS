@@ -5,6 +5,8 @@ import {
 } from './offline.js';
 
 const DEFAULT_PREVIEW_CACHE_AGE_MS = 180 * 24 * 60 * 60 * 1000;
+const GET_CACHE_AGE_MS = 4_000;
+const getCache = new Map();
 
 const TOKEN_KEY = 'campusos_token';
 
@@ -16,11 +18,16 @@ export const setToken = (token) =>
 let onUnauthorized = () => {};
 export const setUnauthorizedHandler = (fn) => { onUnauthorized = fn; };
 
+export function invalidateGetCache() {
+  getCache.clear();
+}
+
 const OFFLINE_CACHEABLE_PATHS = new Set([
   '/dashboard', '/timetable', '/timetable/official', '/deadlines', '/deadlines/official',
   '/board/posts', '/board/quota', '/polls', '/resources', '/resources/folders', '/support',
 ]);
 const canCacheOffline = (method, url) => method === 'GET' && OFFLINE_CACHEABLE_PATHS.has(url.split('?')[0]);
+const directQuery = (url) => `${url}${url.includes('?') ? '&' : '?'}direct=true`;
 
 function emitApiOnline() {
   window.dispatchEvent(new Event('campusos:api-online'));
@@ -81,13 +88,110 @@ async function request(method, url, { json, form, headers: extraHeaders = {} } =
   return data;
 }
 
+async function cachedGet(url) {
+  const token = getToken() || '';
+  const key = `${token}:${url}`;
+  const current = getCache.get(key);
+  if (current && current.expiresAt > Date.now()) return current.promise;
+  const promise = request('GET', url).catch((error) => {
+    getCache.delete(key);
+    throw error;
+  });
+  while (getCache.size >= 100) getCache.delete(getCache.keys().next().value);
+  getCache.set(key, { expiresAt: Date.now() + GET_CACHE_AGE_MS, promise });
+  return promise;
+}
+
+async function mutate(method, url, options = {}) {
+  const result = await request(method, url, options);
+  invalidateGetCache();
+  return result;
+}
+
+async function subscribeLiveUpdates(onUpdate) {
+  let stopped = false;
+  let activeController = null;
+
+  const connect = async () => {
+    if (stopped || activeController || document.visibilityState !== 'visible' || !navigator.onLine) return;
+    const controller = new AbortController();
+    activeController = controller;
+    try {
+      const token = getToken();
+      if (!token) return;
+      const response = await fetch('/api/events', {
+        headers: { Authorization: `Bearer ${token}`, Accept: 'text/event-stream' },
+        cache: 'no-store',
+        signal: controller.signal,
+      });
+      if (response.status === 401) onUnauthorized();
+      if (!response.ok || !response.body) throw new Error('Live update stream unavailable');
+      invalidateGetCache();
+      onUpdate({ kind: 'reconnected' });
+      const reader = response.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = '';
+      while (!stopped) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+        const frames = buffer.split(/\r?\n\r?\n/);
+        buffer = frames.pop() || '';
+        for (const frame of frames) {
+          const dataLine = frame.split(/\r?\n/).find((line) => line.startsWith('data:'));
+          if (!dataLine) continue;
+          try {
+            const event = JSON.parse(dataLine.slice(5).trim());
+            invalidateGetCache();
+            onUpdate(event);
+          } catch { /* Ignore malformed event frames and keep the stream alive. */ }
+        }
+      }
+      if (!stopped && document.visibilityState === 'visible' && navigator.onLine) throw new Error('Live update stream ended');
+    } catch {
+      // Reconnect on foreground/network recovery or the next real API request.
+      // Avoid a retry timer that would keep Render's free service awake.
+    } finally {
+      if (activeController === controller) activeController = null;
+    }
+  };
+
+  const handleActivity = () => {
+    if (stopped) return;
+    if (document.visibilityState === 'visible' && navigator.onLine) {
+      connect();
+    } else {
+      const controller = activeController;
+      activeController = null;
+      controller?.abort();
+    }
+  };
+  document.addEventListener('visibilitychange', handleActivity);
+  window.addEventListener('online', handleActivity);
+  window.addEventListener('offline', handleActivity);
+  window.addEventListener('focus', handleActivity);
+  window.addEventListener('campusos:api-online', handleActivity);
+  const stop = () => {
+    stopped = true;
+    document.removeEventListener('visibilitychange', handleActivity);
+    window.removeEventListener('online', handleActivity);
+    window.removeEventListener('offline', handleActivity);
+    window.removeEventListener('focus', handleActivity);
+    window.removeEventListener('campusos:api-online', handleActivity);
+    activeController?.abort();
+  };
+  connect();
+  return stop;
+}
+
 export const api = {
-  get: (url) => request('GET', url),
-  post: (url, json, headers) => request('POST', url, { json, headers }),
-  put: (url, json) => request('PUT', url, { json }),
-  patch: (url, json) => request('PATCH', url, { json }),
-  del: (url, headers) => request('DELETE', url, { headers }),
-  upload: (url, form, headers) => request('POST', url, { form, headers }),
+  get: cachedGet,
+  post: (url, json, headers) => mutate('POST', url, { json, headers }),
+  put: (url, json) => mutate('PUT', url, { json }),
+  patch: (url, json) => mutate('PATCH', url, { json }),
+  del: (url, headers) => mutate('DELETE', url, { headers }),
+  subscribeLiveUpdates,
+  upload: (url, form, headers) => mutate('POST', url, { form, headers }),
   uploadWithProgress: (url, form, onProgress = () => {}, extraHeaders = {}) => new Promise((resolve, reject) => {
     const xhr = new XMLHttpRequest();
     const token = getToken();
@@ -116,6 +220,7 @@ export const api = {
         reject(new Error(data?.error || `Request failed (${xhr.status})`));
         return;
       }
+      invalidateGetCache();
       resolve(data);
     });
     xhr.addEventListener('error', () => reject(new Error('Cannot reach the server. Check your internet connection.')));
@@ -139,7 +244,7 @@ export const api = {
     xhr.addEventListener('abort', () => reject(new Error('The upload was cancelled.')));
     xhr.send(file);
   }),
-  uploadPut: (url, form, headers) => request('PUT', url, { form, headers }),
+  uploadPut: (url, form, headers) => mutate('PUT', url, { form, headers }),
 
   async previewBlobUrl(url, { version = '', maxAgeMs = DEFAULT_PREVIEW_CACHE_AGE_MS } = {}) {
     const token = getToken();
@@ -151,9 +256,21 @@ export const api = {
     }
     let res;
     try {
-      res = await fetch(`/api${url}`, { headers: token ? { Authorization: `Bearer ${token}` } : {} });
+      const headers = token ? { Authorization: `Bearer ${token}` } : {};
+      res = await fetch(`/api${directQuery(url)}`, { headers });
+      if (res.ok && (res.headers.get('content-type') || '').includes('application/json')) {
+        const direct = await res.json();
+        if (direct?.url) {
+          try { res = await fetch(direct.url, { mode: 'cors' }); }
+          catch { res = null; }
+          if (!res?.ok) res = await fetch(`/api${url}`, { headers });
+        } else {
+          res = await fetch(`/api${url}`, { headers });
+        }
+      }
     } catch {
-      throw new Error('Cannot reach the server. Check your internet connection.');
+      try { res = await fetch(`/api${url}`, { headers: token ? { Authorization: `Bearer ${token}` } : {} }); }
+      catch { throw new Error('Cannot reach the server. Check your internet connection.'); }
     }
     if (res.status === 401 && token) onUnauthorized();
     if (!res.ok) {
@@ -167,10 +284,22 @@ export const api = {
 
   // Downloads need the login header, so we fetch the file and save it ourselves.
   async download(url, fileName) {
-    const res = await fetch(`/api${url}`, { headers: { Authorization: `Bearer ${getToken()}` } });
+    const headers = { Authorization: `Bearer ${getToken()}` };
+    let res = await fetch(`/api${directQuery(url)}`, { headers });
+    if (!res.ok) res = await fetch(`/api${url}`, { headers });
     if (!res.ok) throw new Error('Could not download this file');
-    const blobUrl = URL.createObjectURL(await res.blob());
     const link = document.createElement('a');
+    if ((res.headers.get('content-type') || '').includes('application/json')) {
+      const direct = await res.json();
+      if (direct?.url) {
+        link.href = direct.url;
+        link.rel = 'noopener';
+        link.download = fileName;
+        link.click();
+        return;
+      }
+    }
+    const blobUrl = URL.createObjectURL(await res.blob());
     link.href = blobUrl;
     link.download = fileName;
     link.click();

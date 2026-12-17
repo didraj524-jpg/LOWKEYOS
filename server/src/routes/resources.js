@@ -6,7 +6,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { config } from '../config.js';
 import { query } from '../db.js';
-import { createDirectUploadUrl, deleteUpload, inspectDirectUpload, isPreviewableContentType, sendUpload, storeUpload } from '../storage.js';
+import { createDirectDownloadUrl, createDirectUploadUrl, deleteUpload, inspectDirectUpload, isPreviewableContentType, sendUpload, storeUpload } from '../storage.js';
 import { likePattern } from './notes.js';
 import { asyncHandler, HttpError, badRequest, notFound, parseId, requiredText } from '../utils.js';
 
@@ -278,6 +278,12 @@ router.get('/:id/download', asyncHandler(async (req, res) => {
     });
   }
   res.set('X-Content-Type-Options', 'nosniff');
+  if (req.query.direct === 'true') {
+    const url = await createDirectDownloadUrl(resource.stored_name, resource.file_name, {
+      inline, contentType: resource.mime_type,
+    });
+    if (url) return res.json({ url });
+  }
   if (await sendUpload(res, resource.stored_name, resource.file_name, { inline, contentType: resource.mime_type })) return;
   if (inline) {
     res.set('Content-Disposition', 'inline');

@@ -6,7 +6,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { config } from '../config.js';
 import { query } from '../db.js';
-import { deleteUpload, sendUpload, storeUpload } from '../storage.js';
+import { createDirectDownloadUrl, deleteUpload, sendUpload, storeUpload } from '../storage.js';
 import { asyncHandler, HttpError, badRequest, notFound, parseId, requiredText } from '../utils.js';
 import { requireAdmin } from '../middleware/requireAdmin.js';
 
@@ -134,6 +134,10 @@ router.get('/:id/image', asyncHandler(async (req, res) => {
     [parseId(req.params.id)],
   );
   if (!entry?.file_key) throw notFound('Syllabus image not found');
+  if (req.query.direct === 'true') {
+    const url = await createDirectDownloadUrl(entry.file_key, entry.file_name, { inline: true, contentType: entry.file_type });
+    if (url) return res.json({ url });
+  }
   if (await sendUpload(res, entry.file_key, entry.file_name, { inline: true, contentType: entry.file_type })) return;
   res.type(entry.file_type).set('Content-Disposition', 'inline');
   res.sendFile(localImagePath(entry.file_key));
@@ -153,6 +157,10 @@ router.get('/:id/download', asyncHandler(async (req, res) => {
     return res.send(entry.content_text);
   }
   const downloadName = entry.file_name || `${subjectPart}-${termPart}-Syllabus`;
+  if (req.query.direct === 'true') {
+    const url = await createDirectDownloadUrl(entry.file_key, downloadName, { contentType: entry.file_type });
+    if (url) return res.json({ url });
+  }
   if (await sendUpload(res, entry.file_key, downloadName, { contentType: entry.file_type })) return;
   res.download(localImagePath(entry.file_key), downloadName);
 }));

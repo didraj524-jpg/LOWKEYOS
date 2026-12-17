@@ -21,6 +21,8 @@ import pollRoutes from './routes/polls.js';
 import notificationRoutes from './routes/notifications.js';
 import questionRoutes from './routes/questions.js';
 import syllabusRoutes from './routes/syllabi.js';
+import eventRoutes from './routes/events.js';
+import { notifySuccessfulWrites } from './liveUpdates.js';
 import { requireAdmin } from './middleware/requireAdmin.js';
 
 export const app = express();
@@ -46,6 +48,11 @@ if (process.env.NODE_ENV !== 'production') app.use(cors({ origin: config.clientO
 app.use(express.json({ limit: '200kb' }));
 
 app.get('/api/health', (req, res) => res.json({ ok: true }));
+
+// Long-lived updates are authenticated separately; successful writes below
+// publish small invalidation hints without polling PostgreSQL.
+app.use('/api/events', requireAuth, eventRoutes);
+app.use('/api', notifySuccessfulWrites);
 
 // Limit login/register attempts so passwords can't be guessed quickly.
 const authLimiter = rateLimit({

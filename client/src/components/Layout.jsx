@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { NavLink, useNavigate } from 'react-router-dom';
+import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../auth.jsx';
 import { api } from '../api.js';
 import Icon from './Icon.jsx';
@@ -47,6 +47,9 @@ function loadWallpaperBlob(theme) {
 export default function Layout() {
   const { user, logout, offlineMode } = useAuth();
   const navigate = useNavigate();
+  const { pathname } = useLocation();
+  const pathnameRef = useRef(pathname);
+  pathnameRef.current = pathname;
   const [theme, setTheme] = useState(() => document.documentElement.dataset.theme || 'light');
   const [supportUnreadCount, setSupportUnreadCount] = useState(0);
   const [activityCounts, setActivityCounts] = useState({});
@@ -121,12 +124,10 @@ export default function Layout() {
         .catch(() => {});
     };
     refreshSupportUnread();
-    const timer = window.setInterval(refreshSupportUnread, 30_000);
     window.addEventListener('focus', refreshSupportUnread);
     window.addEventListener('campusos:support-read', refreshSupportUnread);
     return () => {
       active = false;
-      window.clearInterval(timer);
       window.removeEventListener('focus', refreshSupportUnread);
       window.removeEventListener('campusos:support-read', refreshSupportUnread);
     };
@@ -141,16 +142,54 @@ export default function Layout() {
         .catch(() => {});
     };
     refreshActivity();
-    const timer = window.setInterval(refreshActivity, 30_000);
     window.addEventListener('focus', refreshActivity);
     window.addEventListener('campusos:notifications-read', refreshActivity);
     return () => {
       active = false;
-      window.clearInterval(timer);
       window.removeEventListener('focus', refreshActivity);
       window.removeEventListener('campusos:notifications-read', refreshActivity);
     };
   }, [user?.id, offlineMode]);
+
+  useEffect(() => {
+    if (!user?.id || offlineMode) return undefined;
+    let active = true;
+    let stop;
+    const refreshBadges = () => {
+      api.get('/notifications').then(({ counts }) => {
+        if (active) setActivityCounts(counts || {});
+      }).catch(() => {});
+    };
+    const onUpdate = (event) => {
+      if (!active) return;
+      const kind = event?.kind;
+      window.dispatchEvent(new CustomEvent('campusos:shared-update', { detail: { kind } }));
+      if (kind === 'support' || kind === 'reconnected') {
+        const endpoint = user.isAdmin ? '/admin/support/unread-count' : '/support/unread-count';
+        api.get(endpoint).then(({ unreadCount }) => setSupportUnreadCount(Number(unreadCount) || 0)).catch(() => {});
+      }
+      refreshBadges();
+      const commonPages = ['/', '/courses'];
+      const matchingPages = {
+        board: ['/board'], questions: ['/questions'], syllabus: ['/syllabus'],
+        polls: ['/polls'], timetable: ['/timetable'], deadlines: ['/deadlines'],
+        files: ['/library'], support: ['/support', '/admin'], students: ['/admin'],
+        'personal-timetable': ['/timetable'], 'personal-deadlines': ['/deadlines'],
+      };
+      const activePath = pathnameRef.current;
+      if (kind === 'reconnected' || commonPages.includes(activePath) || (matchingPages[kind] || []).includes(activePath)) {
+        window.dispatchEvent(new CustomEvent('campusos:page-activated', { detail: { pathname: activePath } }));
+      }
+    };
+    api.subscribeLiveUpdates(onUpdate).then((stopFn) => {
+      if (active) stop = stopFn;
+      else stopFn();
+    });
+    return () => {
+      active = false;
+      stop?.();
+    };
+  }, [user?.id, user?.isAdmin, offlineMode]);
 
   const signOut = () => {
     logout();
