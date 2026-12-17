@@ -2,7 +2,11 @@ import { createReadStream } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 import { Readable } from 'node:stream';
-import { S3Client, PutObjectCommand, GetObjectCommand, DeleteObjectCommand, HeadObjectCommand } from '@aws-sdk/client-s3';
+import {
+  S3Client, PutObjectCommand, GetObjectCommand, DeleteObjectCommand, HeadObjectCommand,
+  CreateMultipartUploadCommand, UploadPartCommand, ListPartsCommand,
+  CompleteMultipartUploadCommand, AbortMultipartUploadCommand,
+} from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import { config } from './config.js';
 
@@ -35,6 +39,57 @@ export async function createDirectUploadUrl(key, contentType) {
   }
   const command = new PutObjectCommand({ Bucket: storage.bucket, Key: key, ContentType: contentType });
   return getSignedUrl(directUploadS3, command, { expiresIn: 300 });
+}
+
+function requireDirectUploadStorage() {
+  if (!directUploadS3) throw new Error('Direct uploads are unavailable for local storage.');
+  if (config.uploadStorage === 'b2' && !storage.directAccessKeyId) {
+    throw new Error('Direct B2 uploads need a separate S3-compatible application key.');
+  }
+}
+
+export async function createMultipartUpload(key, contentType) {
+  requireDirectUploadStorage();
+  const result = await directUploadS3.send(new CreateMultipartUploadCommand({
+    Bucket: storage.bucket, Key: key, ContentType: contentType,
+  }));
+  if (!result.UploadId) throw new Error('Object storage did not start the multipart upload.');
+  return result.UploadId;
+}
+
+export async function createMultipartPartUrls(key, uploadId, partCount) {
+  requireDirectUploadStorage();
+  return Promise.all(Array.from({ length: partCount }, (_, index) => {
+    const partNumber = index + 1;
+    return getSignedUrl(directUploadS3, new UploadPartCommand({
+      Bucket: storage.bucket, Key: key, UploadId: uploadId, PartNumber: partNumber,
+    }), { expiresIn: 900 }).then((uploadUrl) => ({ partNumber, uploadUrl }));
+  }));
+}
+
+export async function finishMultipartUpload(key, uploadId) {
+  requireDirectUploadStorage();
+  const parts = [];
+  let partMarker;
+  do {
+    const result = await directUploadS3.send(new ListPartsCommand({
+      Bucket: storage.bucket, Key: key, UploadId: uploadId, PartNumberMarker: partMarker,
+    }));
+    parts.push(...(result.Parts || []).map(({ PartNumber, ETag }) => ({ PartNumber, ETag })));
+    partMarker = result.IsTruncated ? result.NextPartNumberMarker : undefined;
+  } while (partMarker);
+  if (!parts.length || parts.some((part) => !part.ETag)) throw new Error('Multipart upload is missing completed parts.');
+  parts.sort((a, b) => a.PartNumber - b.PartNumber);
+  await directUploadS3.send(new CompleteMultipartUploadCommand({
+    Bucket: storage.bucket, Key: key, UploadId: uploadId, MultipartUpload: { Parts: parts },
+  }));
+}
+
+export async function abortMultipartUpload(key, uploadId) {
+  requireDirectUploadStorage();
+  await directUploadS3.send(new AbortMultipartUploadCommand({
+    Bucket: storage.bucket, Key: key, UploadId: uploadId,
+  }));
 }
 
 export async function inspectDirectUpload(key) {
