@@ -372,25 +372,30 @@ export const api = {
     const generation = previewGeneration;
     const cacheKey = `${generation}:${userId || 'session'}:${url}::${version}`;
     const memory = previewMemory.get(cacheKey);
-    if (memory && memory.expiresAt > Date.now()) {
-      previewMemory.delete(cacheKey);
-      previewMemory.set(cacheKey, memory);
-      return URL.createObjectURL(memory.blob);
-    }
-    if (memory) {
-      previewMemoryBytes -= memory.blob.size;
-      previewMemory.delete(cacheKey);
+    if (!navigator.onLine) {
+      if (memory && memory.expiresAt > Date.now()) {
+        previewMemory.delete(cacheKey);
+        previewMemory.set(cacheKey, memory);
+        return URL.createObjectURL(memory.blob);
+      }
+      if (memory) {
+        previewMemoryBytes -= memory.blob.size;
+        previewMemory.delete(cacheKey);
+      }
     }
     const stream = previewStreamUrls.get(cacheKey);
     if (stream && stream.expiresAt > Date.now()) return stream.url;
     if (stream) previewStreamUrls.delete(cacheKey);
 
-    const cached = userId
-      ? await getOfflinePreview(userId, `${url}::${version}`, maxAgeMs).catch(() => null)
-      : null;
-    if (cached) {
-      if (generation === previewGeneration) rememberPreview(cacheKey, cached, maxAgeMs);
-      return URL.createObjectURL(cached);
+    // Online, prefer the signed URL even when an older full-file blob exists:
+    // that is what lets the browser render progressively instead of hiding the
+    // stream behind a stale cache hit. The saved copy remains the offline fallback.
+    if (!navigator.onLine && userId) {
+      const cached = await getOfflinePreview(userId, `${url}::${version}`, maxAgeMs).catch(() => null);
+      if (cached) {
+        if (generation === previewGeneration) rememberPreview(cacheKey, cached, maxAgeMs);
+        return URL.createObjectURL(cached);
+      }
     }
 
     let pending = previewUrlFetches.get(cacheKey);
@@ -414,6 +419,10 @@ export const api = {
             return URL.createObjectURL(blob);
           }
         } catch { /* Use the authenticated blob path as a compatibility fallback. */ }
+        if (userId) {
+          const cached = await getOfflinePreview(userId, `${url}::${version}`, maxAgeMs).catch(() => null);
+          if (cached) return URL.createObjectURL(cached);
+        }
         return this.previewBlobUrl(url, { version, maxAgeMs });
       })();
       previewUrlFetches.set(cacheKey, pending);
