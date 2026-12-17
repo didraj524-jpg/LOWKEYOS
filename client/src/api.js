@@ -12,8 +12,6 @@ const getCache = new Map();
 const PREVIEW_MEMORY_LIMIT_BYTES = 64 * 1024 * 1024;
 const previewMemory = new Map();
 const previewFetches = new Map();
-const previewStreamUrls = new Map();
-const previewUrlFetches = new Map();
 let previewMemoryBytes = 0;
 let previewGeneration = 0;
 
@@ -21,8 +19,6 @@ function clearPreviewMemory() {
   previewGeneration += 1;
   previewMemory.clear();
   previewFetches.clear();
-  previewStreamUrls.clear();
-  previewUrlFetches.clear();
   previewMemoryBytes = 0;
 }
 
@@ -346,9 +342,9 @@ export const api = {
             throw new Error(data?.error || 'Could not preview this file');
           }
           blob = await res.blob();
-          // Open the preview immediately; persistence is background work and
-          // must not keep a large PDF/image waiting on an IndexedDB write.
-          if (userId) saveOfflinePreview(userId, `${url}::${version}`, blob, maxAgeMs).catch(() => {});
+          // Persist before resolving so the next open can use this local copy
+          // without contacting B2 again.
+          if (userId) await saveOfflinePreview(userId, `${url}::${version}`, blob, maxAgeMs).catch(() => {});
         }
         if (generation === previewGeneration) rememberPreview(cacheKey, blob, maxAgeMs);
         return blob;
@@ -363,74 +359,10 @@ export const api = {
     }
   },
 
-  // Prefer a signed storage URL for a cold cache. The browser can render images
-  // directly and its PDF viewer can request pages/ranges without first buffering
-  // the entire document in JavaScript. Existing cached previews stay instant/offline.
-  async previewUrl(url, { version = '', maxAgeMs = DEFAULT_PREVIEW_CACHE_AGE_MS } = {}) {
-    const token = getToken();
-    const userId = getOfflineUser()?.id;
-    const generation = previewGeneration;
-    const cacheKey = `${generation}:${userId || 'session'}:${url}::${version}`;
-    const memory = previewMemory.get(cacheKey);
-    if (!navigator.onLine) {
-      if (memory && memory.expiresAt > Date.now()) {
-        previewMemory.delete(cacheKey);
-        previewMemory.set(cacheKey, memory);
-        return URL.createObjectURL(memory.blob);
-      }
-      if (memory) {
-        previewMemoryBytes -= memory.blob.size;
-        previewMemory.delete(cacheKey);
-      }
-    }
-    const stream = previewStreamUrls.get(cacheKey);
-    if (stream && stream.expiresAt > Date.now()) return stream.url;
-    if (stream) previewStreamUrls.delete(cacheKey);
-
-    // Online, prefer the signed URL even when an older full-file blob exists:
-    // that is what lets the browser render progressively instead of hiding the
-    // stream behind a stale cache hit. The saved copy remains the offline fallback.
-    if (!navigator.onLine && userId) {
-      const cached = await getOfflinePreview(userId, `${url}::${version}`, maxAgeMs).catch(() => null);
-      if (cached) {
-        if (generation === previewGeneration) rememberPreview(cacheKey, cached, maxAgeMs);
-        return URL.createObjectURL(cached);
-      }
-    }
-
-    let pending = previewUrlFetches.get(cacheKey);
-    if (!pending) {
-      pending = (async () => {
-        const headers = token ? { Authorization: `Bearer ${token}` } : {};
-        try {
-          const response = await fetch(`/api${directQuery(url)}`, { headers });
-          if (response.status === 401 && token) onUnauthorized();
-          if (response.ok && (response.headers.get('content-type') || '').includes('application/json')) {
-            const direct = await response.json();
-            if (direct?.url) {
-              if (generation === previewGeneration) previewStreamUrls.set(cacheKey, { url: direct.url, expiresAt: Date.now() + 14 * 60 * 1000 });
-              return direct.url;
-            }
-          }
-          if (response.ok) {
-            const blob = await response.blob();
-            if (userId) saveOfflinePreview(userId, `${url}::${version}`, blob, maxAgeMs).catch(() => {});
-            if (generation === previewGeneration) rememberPreview(cacheKey, blob, maxAgeMs);
-            return URL.createObjectURL(blob);
-          }
-        } catch { /* Use the authenticated blob path as a compatibility fallback. */ }
-        if (userId) {
-          const cached = await getOfflinePreview(userId, `${url}::${version}`, maxAgeMs).catch(() => null);
-          if (cached) return URL.createObjectURL(cached);
-        }
-        return this.previewBlobUrl(url, { version, maxAgeMs });
-      })();
-      previewUrlFetches.set(cacheKey, pending);
-    }
-    try { return await pending; }
-    finally {
-      if (previewUrlFetches.get(cacheKey) === pending) previewUrlFetches.delete(cacheKey);
-    }
+  // All sections use the same cache-first preview path. previewBlobUrl persists
+  // a cold preview once, then serves it from memory/IndexedDB on later opens.
+  async previewUrl(url, options = {}) {
+    return this.previewBlobUrl(url, options);
   },
 
   // Downloads need the login header, so we fetch the file and save it ourselves.

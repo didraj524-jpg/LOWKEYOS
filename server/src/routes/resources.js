@@ -355,7 +355,7 @@ router.get('/:id/download', asyncHandler(async (req, res) => {
   res.set('X-Content-Type-Options', 'nosniff');
   if (req.query.direct === 'true') {
     const url = await createDirectDownloadUrl(resource.stored_name, resource.file_name, {
-      inline, contentType: resource.mime_type, ...(inline ? { expiresIn: 900 } : {}),
+      inline, contentType: resource.mime_type,
     });
     if (url) return res.json({ url });
   }
