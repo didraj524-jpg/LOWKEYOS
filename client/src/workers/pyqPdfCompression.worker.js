@@ -2,7 +2,7 @@ import { PDFDocument } from 'pdf-lib';
 import { compressPDF } from '@fileslim/compress';
 
 const MIN_PDF_BYTES = 5 * 1024 * 1024;
-const MIN_SAMPLE_SAVINGS = 30;
+const MIN_SAMPLE_SAVINGS = 15;
 const MIN_FINAL_SAVINGS = 10;
 
 function installCanvasShim() {
@@ -83,18 +83,9 @@ self.addEventListener('message', async (event) => {
       return;
     }
 
-    const uploadMbps = Number.isFinite(estimatedUploadMbps) && estimatedUploadMbps > 0
-      ? estimatedUploadMbps
-      : 5;
-    const estimatedUploadSavingsMs = (file.size * sample.sampleSavings / 100 * 8) / (uploadMbps * 1_000_000) * 1_000;
-    if (sample.estimatedCompressionMs >= estimatedUploadSavingsMs) {
-      self.postMessage({
-        type: 'done', status: 'original', reason: 'Compression is estimated to take longer than the upload time it saves.',
-        sampleSavings: sample.sampleSavings, estimatedCompressionMs: sample.estimatedCompressionMs, estimatedUploadSavingsMs,
-      });
-      return;
-    }
-
+    // Page count is a poor proxy for image count. Don't reject promising scans
+    // using a whole-document time estimate extrapolated from one page.
+    void estimatedUploadMbps;
     report('Compressing scanned pages', 0);
     const result = await compressPDF(file, {
       mode: 'balanced', imageQuality: 0.7, targetDpi: 150, maxImageDimension: 2400,
