@@ -102,7 +102,11 @@ function UploadForm({ onDone, onCancel, folders, resources }) {
     worker.onmessage = (event) => {
       if (event.data?.type === 'progress') {
         if (compressionJob.current === job && !job.result) {
-          setCompressionInfo({ status: 'checking', phase: event.data.phase, percent: event.data.percent, file: selectedFile });
+          const nextInfo = { status: 'checking', phase: event.data.phase, percent: event.data.percent, file: selectedFile };
+          setCompressionInfo(nextInfo);
+          setUploadProgress((current) => current?.phase === 'compressing'
+            ? { phase: 'compressing', percent: event.data.percent }
+            : current);
         }
         return;
       }
@@ -161,26 +165,8 @@ function UploadForm({ onDone, onCancel, folders, resources }) {
     if (!result) {
       const waitStartedAt = performance.now();
       setUploadProgress({ phase: 'compressing', percent: compressionInfo?.percent || 0 });
-      result = await new Promise((resolve) => {
-        let settled = false;
-        const timer = window.setTimeout(() => {
-          if (settled) return;
-          settled = true;
-          finishCompression(job, {
-            status: 'original', file: originalFile,
-            reason: 'Compression took too long; uploading the original PDF.',
-          });
-          recordTimes({ waitingMs: Math.round(performance.now() - waitStartedAt) });
-          resolve(job.result);
-        }, 4_000);
-        job.promise.then((value) => {
-          if (settled) return;
-          settled = true;
-          window.clearTimeout(timer);
-          recordTimes({ waitingMs: Math.round(performance.now() - waitStartedAt) });
-          resolve(value);
-        });
-      });
+      result = await job.promise;
+      recordTimes({ waitingMs: Math.round(performance.now() - waitStartedAt) });
     }
     return result?.status === 'compressed' ? result.file : originalFile;
   };
