@@ -37,8 +37,8 @@ app.use(helmet({
   contentSecurityPolicy: {
     directives: {
       'connect-src': ["'self'", ...(objectStorageOrigin ? [objectStorageOrigin] : [])],
-      'img-src': ["'self'", 'data:', 'blob:'],
-      'frame-src': ["'self'", 'blob:'],
+      'img-src': ["'self'", 'data:', 'blob:', ...(objectStorageOrigin ? [objectStorageOrigin] : [])],
+      'frame-src': ["'self'", 'blob:', ...(objectStorageOrigin ? [objectStorageOrigin] : [])],
       'media-src': ["'self'", 'blob:'],
     },
   },

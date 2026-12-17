@@ -135,7 +135,7 @@ router.get('/:id/image', asyncHandler(async (req, res) => {
   );
   if (!entry?.file_key) throw notFound('Syllabus image not found');
   if (req.query.direct === 'true') {
-    const url = await createDirectDownloadUrl(entry.file_key, entry.file_name, { inline: true, contentType: entry.file_type });
+    const url = await createDirectDownloadUrl(entry.file_key, entry.file_name, { inline: true, contentType: entry.file_type, expiresIn: 900 });
     if (url) return res.json({ url });
   }
   if (await sendUpload(res, entry.file_key, entry.file_name, { inline: true, contentType: entry.file_type })) return;

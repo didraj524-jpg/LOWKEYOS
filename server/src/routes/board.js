@@ -343,7 +343,7 @@ router.get('/posts/:id/attachment', asyncHandler(async (req, res) => {
   res.set('X-Content-Type-Options', 'nosniff');
   if (req.query.direct === 'true') {
     const url = await createDirectDownloadUrl(post.attachment_key, post.attachment_name, {
-      inline, contentType: post.attachment_type,
+      inline, contentType: post.attachment_type, ...(inline ? { expiresIn: 900 } : {}),
     });
     if (url) return res.json({ url });
   }

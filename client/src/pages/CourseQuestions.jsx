@@ -44,7 +44,9 @@ export default function CourseQuestions() {
 
   useEffect(() => {
     if (!expandedDiagram) return undefined;
-    return () => URL.revokeObjectURL(expandedDiagram.url);
+    return () => {
+      if (expandedDiagram.url.startsWith('blob:')) URL.revokeObjectURL(expandedDiagram.url);
+    };
   }, [expandedDiagram]);
 
   useEffect(() => {
@@ -149,7 +151,7 @@ export default function CourseQuestions() {
     setOpeningImageId(question.id);
     setError('');
     try {
-      const url = await api.previewBlobUrl(`/questions/${question.id}/image`, {
+      const url = await api.previewUrl(`/questions/${question.id}/image`, {
         version: `${question.created_at}:${question.image_bytes}`,
         maxAgeMs: 7 * 24 * 60 * 60 * 1000,
       });

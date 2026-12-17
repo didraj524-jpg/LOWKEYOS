@@ -53,7 +53,9 @@ export default function Syllabus() {
 
   useEffect(() => {
     if (!expandedImage) return undefined;
-    return () => URL.revokeObjectURL(expandedImage.url);
+    return () => {
+      if (expandedImage.url.startsWith('blob:')) URL.revokeObjectURL(expandedImage.url);
+    };
   }, [expandedImage]);
 
   const resetForm = () => {
@@ -155,7 +157,7 @@ export default function Syllabus() {
     setOpeningImageId(entry.id);
     setError('');
     try {
-      const url = await api.previewBlobUrl(`/syllabi/${entry.id}/image`, { version: entry.updated_at });
+      const url = await api.previewUrl(`/syllabi/${entry.id}/image`, { version: entry.updated_at });
       setExpandedImage({ id: entry.id, url, name: entry.file_name || `${entry.subject} syllabus` });
     } catch (err) {
       setError(err.message);

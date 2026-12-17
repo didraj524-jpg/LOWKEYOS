@@ -354,7 +354,7 @@ export default function Board() {
     setError('');
     setPreviewingPostId(post.id);
     try {
-      const blobUrl = await api.previewBlobUrl(`/board/posts/${post.id}/attachment?inline=true`, {
+      const blobUrl = await api.previewUrl(`/board/posts/${post.id}/attachment?inline=true`, {
         version: `${post.attachment_bytes}:${post.attachment_name}`,
       });
       setPreview({ blobUrl, name: post.attachment_name, contentType: post.attachment_type,

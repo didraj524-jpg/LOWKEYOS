@@ -42,7 +42,7 @@ export default function FilePreviewModal({ file, onClose, onDownload }) {
       // Deferring cleanup lets React StrictMode re-run effects without revoking
       // the still-mounted preview URL during its development-only check.
       revokeTimer.current = window.setTimeout(() => {
-        URL.revokeObjectURL(file.blobUrl);
+        if (file.blobUrl.startsWith('blob:')) URL.revokeObjectURL(file.blobUrl);
         revokeTimer.current = null;
       }, 0);
       if (previousFocus instanceof HTMLElement) previousFocus.focus();

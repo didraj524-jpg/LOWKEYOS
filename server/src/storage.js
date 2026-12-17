@@ -115,7 +115,7 @@ export async function inspectDirectUpload(key) {
   };
 }
 
-export async function createDirectDownloadUrl(key, downloadName, { inline = false, contentType } = {}) {
+export async function createDirectDownloadUrl(key, downloadName, { inline = false, contentType, expiresIn = 300 } = {}) {
   // B2's S3-compatible API needs an application key. The separate direct
   // storage key is already proven to have object read rights by inspectDirectUpload.
   const client = s3 || (storage.directAccessKeyId ? directUploadS3 : null);
@@ -128,7 +128,7 @@ export async function createDirectDownloadUrl(key, downloadName, { inline = fals
     ResponseContentDisposition: disposition,
     ...(contentType ? { ResponseContentType: contentType } : {}),
   });
-  return getSignedUrl(client, command, { expiresIn: 300 });
+  return getSignedUrl(client, command, { expiresIn });
 }
 
 function encodedFileName(value) {

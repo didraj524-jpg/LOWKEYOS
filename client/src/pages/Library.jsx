@@ -561,7 +561,7 @@ export default function Library() {
     setError('');
     setPreviewingId(item.id);
     try {
-      const blobUrl = await api.previewBlobUrl(`/resources/${item.id}/download?inline=true`, {
+      const blobUrl = await api.previewUrl(`/resources/${item.id}/download?inline=true`, {
         version: `${item.created_at}:${item.size_bytes}:${item.file_name}`,
       });
       setPreview({ blobUrl, name: item.file_name, contentType: item.mime_type, download: () => api.download(`/resources/${item.id}/download`, item.file_name) });

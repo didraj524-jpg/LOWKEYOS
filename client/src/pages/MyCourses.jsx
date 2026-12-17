@@ -42,6 +42,10 @@ export default function MyCourses() {
     setSelectedSubject((current) => current === (savedCourses[0] || '') ? current : (savedCourses[0] || ''));
   }, [savedCourses]);
 
+  useEffect(() => () => {
+    if (detail?.diagramUrl?.startsWith('blob:')) URL.revokeObjectURL(detail.diagramUrl);
+  }, [detail?.diagramUrl]);
+
   useEffect(() => {
     let active = true;
     api.get('/syllabi/subjects')
@@ -161,7 +165,7 @@ export default function MyCourses() {
         const term = item.exam_type === 'midterm' ? 'Midterm' : 'Endterm';
         download = () => api.download(`/syllabi/${item.id}/download`, item.file_name || `${subjectSlug}-${term}-Syllabus.png`);
       }
-      const blobUrl = await api.previewBlobUrl(url, { version });
+      const blobUrl = await api.previewUrl(url, { version });
       setDetail(null);
       setFilePreview({ blobUrl, name, contentType, download });
     } catch (err) {
@@ -179,7 +183,7 @@ export default function MyCourses() {
       setOpeningItemId(itemId);
       setContentError('');
       try {
-        const diagramUrl = await api.previewBlobUrl(`/questions/${item.id}/image`, {
+        const diagramUrl = await api.previewUrl(`/questions/${item.id}/image`, {
           version: `${item.created_at}:${item.image_bytes || ''}`,
         });
         setDetail({ kind, item, diagramUrl });

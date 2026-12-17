@@ -203,7 +203,7 @@ router.get('/:id/image', asyncHandler(async (req, res) => {
   if (!question?.image_key) throw notFound('This diagram has expired or was removed');
   if (req.query.direct === 'true') {
     const url = await createDirectDownloadUrl(question.image_key, question.image_name || 'diagram.webp', {
-      inline: true, contentType: question.image_type || 'image/webp',
+      inline: true, contentType: question.image_type || 'image/webp', expiresIn: 900,
     });
     if (url) return res.json({ url });
   }
