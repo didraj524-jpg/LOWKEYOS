@@ -192,7 +192,7 @@ export const api = {
   del: (url, headers) => mutate('DELETE', url, { headers }),
   subscribeLiveUpdates,
   upload: (url, form, headers) => mutate('POST', url, { form, headers }),
-  uploadWithProgress: (url, form, onProgress = () => {}, extraHeaders = {}) => new Promise((resolve, reject) => {
+  uploadWithProgress: (url, form, onProgress = () => {}, extraHeaders = {}, { signal } = {}) => new Promise((resolve, reject) => {
     const xhr = new XMLHttpRequest();
     const token = getToken();
     xhr.open('POST', `/api${url}`);
@@ -225,9 +225,11 @@ export const api = {
     });
     xhr.addEventListener('error', () => reject(new Error('Cannot reach the server. Check your internet connection.')));
     xhr.addEventListener('abort', () => reject(new Error('The upload was cancelled.')));
+    if (signal?.aborted) { reject(new Error('The upload was cancelled.')); return; }
+    signal?.addEventListener('abort', () => xhr.abort(), { once: true });
     xhr.send(form);
   }),
-  uploadToUrl: (url, file, contentType, onProgress = () => {}) => new Promise((resolve, reject) => {
+  uploadToUrl: (url, file, contentType, onProgress = () => {}, { signal } = {}) => new Promise((resolve, reject) => {
     const xhr = new XMLHttpRequest();
     xhr.open('PUT', url);
     xhr.setRequestHeader('Content-Type', contentType);
@@ -242,9 +244,11 @@ export const api = {
     });
     xhr.addEventListener('error', () => reject(new Error('Direct upload could not connect to storage.')));
     xhr.addEventListener('abort', () => reject(new Error('The upload was cancelled.')));
+    if (signal?.aborted) { reject(new Error('The upload was cancelled.')); return; }
+    signal?.addEventListener('abort', () => xhr.abort(), { once: true });
     xhr.send(file);
   }),
-  uploadPartToUrl: (url, part, onProgress = () => {}) => new Promise((resolve, reject) => {
+  uploadPartToUrl: (url, part, onProgress = () => {}, { signal } = {}) => new Promise((resolve, reject) => {
     const xhr = new XMLHttpRequest();
     xhr.open('PUT', url);
     xhr.upload.addEventListener('progress', (event) => {
@@ -256,6 +260,8 @@ export const api = {
     });
     xhr.addEventListener('error', () => reject(new Error('Direct upload could not connect to storage.')));
     xhr.addEventListener('abort', () => reject(new Error('The upload was cancelled.')));
+    if (signal?.aborted) { reject(new Error('The upload was cancelled.')); return; }
+    signal?.addEventListener('abort', () => xhr.abort(), { once: true });
     xhr.send(part);
   }),
   uploadPut: (url, form, headers) => mutate('PUT', url, { form, headers }),

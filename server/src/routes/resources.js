@@ -7,7 +7,7 @@ import path from 'node:path';
 import { config } from '../config.js';
 import { query } from '../db.js';
 import {
-  abortMultipartUpload, createDirectDownloadUrl, createDirectUploadUrl, createMultipartPartUrls,
+  abortMultipartUpload, createDirectDownloadUrl, createDirectUploadUrl, createMultipartPartUrl, createMultipartPartUrls,
   createMultipartUpload, deleteUpload, finishMultipartUpload, inspectDirectUpload,
   isPreviewableContentType, sendUpload, storeUpload,
 } from '../storage.js';
@@ -174,6 +174,15 @@ router.post('/upload-url', pinAttemptLimiter, requireUploadPin, asyncHandler(asy
   res.json({ key, uploadUrl, contentType: ALLOWED[ext], expiresIn: 300 });
 }));
 
+router.post('/refresh-upload-url', pinAttemptLimiter, requireUploadPin, asyncHandler(async (req, res) => {
+  const key = String(req.body.key || '');
+  const match = key.match(/^resources\/([0-9a-f-]{36})\.(pdf|png|jpe?g|webp)$/i);
+  if (!match) throw badRequest('Invalid upload reference');
+  const contentType = ALLOWED[`.${match[2].toLowerCase()}`];
+  const uploadUrl = await createDirectUploadUrl(key, contentType);
+  res.json({ key, uploadUrl, contentType, expiresIn: 300 });
+}));
+
 // Large PDFs can use parallel B2/S3 parts; small files keep the simpler PUT path.
 router.post('/multipart-upload-urls', pinAttemptLimiter, requireUploadPin, asyncHandler(async (req, res) => {
   if (req.body.kind !== 'PYQ') throw badRequest('Multipart upload is available for PYQs only');
@@ -201,6 +210,19 @@ router.post('/multipart-upload-urls', pinAttemptLimiter, requireUploadPin, async
     }
     throw err;
   }
+}));
+
+router.post('/multipart-part-url', pinAttemptLimiter, requireUploadPin, asyncHandler(async (req, res) => {
+  const key = String(req.body.key || '');
+  const uploadId = String(req.body.uploadId || '');
+  const partNumber = Number(req.body.partNumber);
+  if (!/^resources\/[0-9a-f-]{36}\.(pdf|png|jpe?g|webp)$/i.test(key)
+    || !uploadId || uploadId.length > 512
+    || !Number.isInteger(partNumber) || partNumber < 1 || partNumber > 10_000) {
+    throw badRequest('Invalid multipart part reference');
+  }
+  const uploadUrl = await createMultipartPartUrl(key, uploadId, partNumber);
+  res.json({ partNumber, uploadUrl, expiresIn: 900 });
 }));
 
 router.post('/finish-multipart-upload', pinAttemptLimiter, requireUploadPin, asyncHandler(async (req, res) => {

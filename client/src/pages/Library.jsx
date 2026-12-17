@@ -8,8 +8,9 @@ import { markActivityRead } from '../notifications.js';
 
 const FILTERS = [['all', 'All'], ['Notes', 'Notes'], ['PYQ', 'PYQs'], ['saved', 'Saved']];
 const EMPTY_FORM = { title: '', subject: '', chapter: '', kind: 'PYQ', year: '' };
+const formatSeconds = (milliseconds) => `${(Math.max(0, milliseconds || 0) / 1000).toFixed(1)}s`;
 
-function UploadForm({ onDone, onCancel, folders }) {
+function UploadForm({ onDone, onCancel, folders, resources }) {
   const [form, setForm] = useState(EMPTY_FORM);
   const [file, setFile] = useState(null);
   const [pin, setPin] = useState('');
@@ -17,18 +18,57 @@ function UploadForm({ onDone, onCancel, folders }) {
   const [busy, setBusy] = useState(false);
   const [uploadProgress, setUploadProgress] = useState(null);
   const [compressionInfo, setCompressionInfo] = useState(null);
+  const [uploadOriginal, setUploadOriginal] = useState(false);
+  const [duplicates, setDuplicates] = useState([]);
+  const [stepTimes, setStepTimes] = useState({});
+  const stepTimesRef = useRef({});
   const compressionJob = useRef(null);
+  const uploadController = useRef(null);
+  const cancelRequested = useRef(false);
   const update = (field) => (e) => setForm({ ...form, [field]: e.target.value });
   const existingChapters = folders.find((folder) => folder.subject.trim().toLocaleLowerCase() === form.subject.trim().toLocaleLowerCase())?.chapters || [];
   const normalizedChapters = [...new Set(existingChapters.filter(Boolean))];
 
+  useEffect(() => {
+    // Wake a sleeping free-tier server when the upload form opens, before Submit.
+    fetch('/api/health', { cache: 'no-store' }).catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    const subject = form.subject.trim();
+    if (!subject) { setDuplicates([]); return undefined; }
+    const timer = window.setTimeout(() => {
+      const params = new URLSearchParams({ subject, kind: form.kind });
+      if (form.year) params.set('year', form.year);
+      api.get(`/resources?${params}`).then((data) => {
+        const normalizedSubject = subject.toLocaleLowerCase();
+        setDuplicates((data.resources || []).filter((item) =>
+          item.kind === form.kind
+          && item.subject.trim().toLocaleLowerCase() === normalizedSubject
+          && String(item.year || '') === String(form.year || ''),
+        ));
+      }).catch(() => setDuplicates([]));
+    }, 350);
+    return () => window.clearTimeout(timer);
+  }, [form.subject, form.kind, form.year]);
+
+  useEffect(() => {
+    if (!busy) return undefined;
+    const warnBeforeLeaving = (event) => {
+      event.preventDefault();
+      event.returnValue = '';
+    };
+    window.addEventListener('beforeunload', warnBeforeLeaving);
+    return () => window.removeEventListener('beforeunload', warnBeforeLeaving);
+  }, [busy]);
+
   const finishCompression = (job, result) => {
     if (job.result) return;
-    job.result = result;
+    job.result = { ...result, durationMs: result.durationMs ?? Math.round(performance.now() - job.startedAt) };
     job.worker?.terminate();
     job.worker = null;
-    job.resolve(result);
-    if (compressionJob.current === job) setCompressionInfo(result);
+    job.resolve(job.result);
+    if (compressionJob.current === job) setCompressionInfo(job.result);
   };
 
   const stopCompression = () => {
@@ -38,10 +78,10 @@ function UploadForm({ onDone, onCancel, folders }) {
     compressionJob.current = null;
   };
 
-  const startPdfCompression = (selectedFile, kind = form.kind) => {
+  const startPdfCompression = (selectedFile, kind = form.kind, force = false) => {
     stopCompression();
     setCompressionInfo(null);
-    if (!selectedFile || kind !== 'PYQ' || !/\.pdf$/i.test(selectedFile.name)) return;
+    if (!selectedFile || kind !== 'PYQ' || !/\.pdf$/i.test(selectedFile.name) || (uploadOriginal && !force)) return;
     if (selectedFile.size < 5 * 1024 * 1024) {
       setCompressionInfo({ status: 'original', file: selectedFile, reason: 'Small PDF; uploading original.' });
       return;
@@ -76,12 +116,15 @@ function UploadForm({ onDone, onCancel, folders }) {
         file: optimized || selectedFile,
         savings: message.savings || message.sampleSavings || 0,
         reason: message.reason || '',
+        durationMs: Math.round(performance.now() - job.startedAt),
       });
     };
     worker.onerror = () => finishCompression(job, {
       status: 'original', file: selectedFile, reason: 'Optimization failed; using the original PDF.',
     });
-    const storedMbps = Number(localStorage.getItem('campusos_pyq_upload_mbps'));
+    let storedMbps = 5;
+    try { storedMbps = Number(localStorage.getItem('campusos_pyq_upload_mbps')); }
+    catch { /* Use the default estimate if browser storage is unavailable. */ }
     const pdfFile = selectedFile.type === 'application/pdf'
       ? selectedFile
       : new File([selectedFile], selectedFile.name, { type: 'application/pdf', lastModified: selectedFile.lastModified });
@@ -91,21 +134,32 @@ function UploadForm({ onDone, onCancel, folders }) {
     });
   };
 
-  useEffect(() => () => stopCompression(), []);
+  useEffect(() => () => {
+    stopCompression();
+    uploadController.current?.abort();
+  }, []);
 
   const uploadMbps = (bytes, startedAt) => {
     const seconds = Math.max(0.1, (performance.now() - startedAt) / 1000);
     const measured = Math.min(500, Math.max(0.1, (bytes * 8) / seconds / 1_000_000));
-    const previous = Number(localStorage.getItem('campusos_pyq_upload_mbps'));
-    const smoothed = Number.isFinite(previous) && previous > 0 ? previous * 0.7 + measured * 0.3 : measured;
-    localStorage.setItem('campusos_pyq_upload_mbps', String(smoothed));
+    try {
+      const previous = Number(localStorage.getItem('campusos_pyq_upload_mbps'));
+      const smoothed = Number.isFinite(previous) && previous > 0 ? previous * 0.7 + measured * 0.3 : measured;
+      localStorage.setItem('campusos_pyq_upload_mbps', String(smoothed));
+    } catch { /* Use the default estimate if browser storage is unavailable. */ }
+  };
+
+  const recordTimes = (next) => {
+    stepTimesRef.current = { ...stepTimesRef.current, ...next };
+    setStepTimes(stepTimesRef.current);
   };
 
   const prepareUploadFile = async (originalFile) => {
     const job = compressionJob.current;
-    if (form.kind !== 'PYQ' || !/\.pdf$/i.test(originalFile.name) || !job || job.file !== originalFile) return originalFile;
+    if (uploadOriginal || form.kind !== 'PYQ' || !/\.pdf$/i.test(originalFile.name) || !job || job.file !== originalFile) return originalFile;
     let result = job.result;
     if (!result) {
+      const waitStartedAt = performance.now();
       setUploadProgress({ phase: 'compressing', percent: compressionInfo?.percent || 0 });
       result = await new Promise((resolve) => {
         let settled = false;
@@ -116,12 +170,14 @@ function UploadForm({ onDone, onCancel, folders }) {
             status: 'original', file: originalFile,
             reason: 'Compression took too long; uploading the original PDF.',
           });
+          recordTimes({ waitingMs: Math.round(performance.now() - waitStartedAt) });
           resolve(job.result);
         }, 4_000);
         job.promise.then((value) => {
           if (settled) return;
           settled = true;
           window.clearTimeout(timer);
+          recordTimes({ waitingMs: Math.round(performance.now() - waitStartedAt) });
           resolve(value);
         });
       });
@@ -134,6 +190,15 @@ function UploadForm({ onDone, onCancel, folders }) {
     if (!file) return setError('Choose a file to upload');
     if (file.size > 50 * 1024 * 1024) return setError('File must be 50 MB or smaller');
     setError('');
+    stepTimesRef.current = {};
+    setStepTimes({});
+    cancelRequested.current = false;
+    const controller = new AbortController();
+    uploadController.current = controller;
+    const { signal } = controller;
+    const totalStartedAt = performance.now();
+    let targetKey = null;
+    let activeMultipart = null;
     setBusy(true);
     setUploadProgress({ phase: 'starting', percent: 0 });
     const progress = (value) => setUploadProgress(value);
@@ -151,20 +216,32 @@ function UploadForm({ onDone, onCancel, folders }) {
       setError('Only PDF, PNG, JPG or WEBP files are allowed');
       setBusy(false);
       setUploadProgress(null);
+      controller.abort();
+      uploadController.current = null;
       return;
     }
 
+    const throwIfCancelled = () => {
+      if (signal.aborted) throw new Error('The upload was cancelled.');
+    };
     const uploadThroughServer = async () => {
       const data = new FormData();
       Object.entries(form).forEach(([k, v]) => v && data.append(k, v));
       data.append('file', uploadFile);
       progress({ phase: 'sending', percent: 0 });
-      await api.uploadWithProgress('/resources', data, progress, { 'X-Upload-PIN': pin });
+      const startedAt = performance.now();
+      await api.uploadWithProgress('/resources', data, progress, { 'X-Upload-PIN': pin }, { signal });
+      uploadMbps(uploadFile.size, startedAt);
+      recordTimes({ sendingMs: Math.round(performance.now() - startedAt) });
     };
 
     let uploadFile = file;
     try {
       uploadFile = await prepareUploadFile(file);
+      throwIfCancelled();
+      const compressionResult = compressionJob.current?.file === file ? compressionJob.current.result : null;
+      const compressionMs = compressionResult?.durationMs || 0;
+      recordTimes({ compressionMs });
       setUploadProgress({ phase: 'starting', percent: 0 });
       let uploadTarget;
       try {
@@ -177,6 +254,8 @@ function UploadForm({ onDone, onCancel, folders }) {
         // Keep uploads working with local storage or a temporarily unavailable signer.
         if (err.status !== 503 && err.status < 500) throw err;
       }
+      throwIfCancelled();
+      targetKey = uploadTarget?.key || null;
 
       if (!uploadTarget) {
         await uploadThroughServer();
@@ -196,6 +275,7 @@ function UploadForm({ onDone, onCancel, folders }) {
             // Older deployments or keys without multipart permission keep the single PUT route.
           }
         }
+        activeMultipart = multipart || null;
 
         if (multipart) {
           const sentParts = new Array(multipart.parts.length).fill(0);
@@ -203,20 +283,36 @@ function UploadForm({ onDone, onCancel, folders }) {
           let multipartFailed = false;
           const uploadPart = async () => {
             while (!multipartFailed && nextPartIndex < multipart.parts.length) {
+              throwIfCancelled();
               const index = nextPartIndex++;
-              const { partNumber, uploadUrl } = multipart.parts[index];
+              const { partNumber } = multipart.parts[index];
               const start = (partNumber - 1) * multipart.partSize;
               const blob = uploadFile.slice(start, Math.min(uploadFile.size, start + multipart.partSize));
-              try {
-                await api.uploadPartToUrl(uploadUrl, blob, (loaded) => {
-                  sentParts[index] = loaded;
-                  const sent = sentParts.reduce((sum, value) => sum + value, 0);
-                  progress({ phase: 'sending', percent: Math.min(99, Math.floor((sent / uploadFile.size) * 100)) });
-                });
-              } catch (err) {
-                multipartFailed = true;
-                throw err;
+              let uploadUrl = multipart.parts[index].uploadUrl;
+              let lastError;
+              for (let attempt = 0; attempt < 3; attempt += 1) {
+                throwIfCancelled();
+                try {
+                  await api.uploadPartToUrl(uploadUrl, blob, (loaded) => {
+                    sentParts[index] = loaded;
+                    const sent = sentParts.reduce((sum, value) => sum + value, 0);
+                    progress({ phase: 'sending', percent: Math.min(99, Math.floor((sent / uploadFile.size) * 100)) });
+                  }, { signal });
+                  lastError = null;
+                  break;
+                } catch (err) {
+                  lastError = err;
+                  if (signal.aborted) throw err;
+                  if (attempt < 2) {
+                    const refreshed = await api.post('/resources/multipart-part-url', {
+                      key: uploadTarget.key, uploadId: multipart.uploadId, partNumber,
+                    }, { 'X-Upload-PIN': pin });
+                    uploadUrl = refreshed.uploadUrl;
+                    sentParts[index] = 0;
+                  }
+                }
               }
+              if (lastError) { multipartFailed = true; throw lastError; }
               sentParts[index] = blob.size;
             }
           };
@@ -230,29 +326,44 @@ function UploadForm({ onDone, onCancel, folders }) {
             const failedWorker = workerResults.find((result) => result.status === 'rejected');
             if (failedWorker) throw failedWorker.reason;
             uploadMbps(uploadFile.size, transferStartedAt);
+            recordTimes({ sendingMs: Math.round(performance.now() - transferStartedAt) });
             progress({ phase: 'processing', percent: 100 });
             await api.post('/resources/finish-multipart-upload', {
               key: uploadTarget.key,
               uploadId: multipart.uploadId,
             }, { 'X-Upload-PIN': pin });
             directUploadSucceeded = true;
-          } catch {
+            activeMultipart = null;
+          } catch (err) {
             await api.post('/resources/abort-multipart-upload', {
               key: uploadTarget.key,
               uploadId: multipart.uploadId,
             }, { 'X-Upload-PIN': pin }).catch(() => {});
+            activeMultipart = null;
+            if (signal.aborted) throw err;
           }
         }
 
         if (!directUploadSucceeded) {
-          try {
-            progress({ phase: 'sending', percent: 0 });
-            const transferStartedAt = performance.now();
-            await api.uploadToUrl(uploadTarget.uploadUrl, uploadFile, uploadTarget.contentType, progress);
+          const transferStartedAt = performance.now();
+          for (let attempt = 0; attempt < 2; attempt += 1) {
+            throwIfCancelled();
+            try {
+              progress({ phase: 'sending', percent: 0 });
+              const signedUrl = attempt === 0
+                ? uploadTarget
+                : await api.post('/resources/refresh-upload-url', { key: uploadTarget.key }, { 'X-Upload-PIN': pin });
+              await api.uploadToUrl(signedUrl.uploadUrl, uploadFile, signedUrl.contentType, progress, { signal });
+              directUploadSucceeded = true;
+              break;
+            } catch (err) {
+              if (signal.aborted) throw err;
+            }
+          }
+          if (directUploadSucceeded) {
             uploadMbps(uploadFile.size, transferStartedAt);
-            directUploadSucceeded = true;
-          } catch {
-            // Clean up an incomplete object before using the compatible server fallback.
+            recordTimes({ sendingMs: Math.round(performance.now() - transferStartedAt) });
+          } else {
             await api.post('/resources/abort-upload', { key: uploadTarget.key }, { 'X-Upload-PIN': pin }).catch(() => {});
             await uploadThroughServer();
           }
@@ -260,15 +371,34 @@ function UploadForm({ onDone, onCancel, folders }) {
 
         if (directUploadSucceeded) {
           progress({ phase: 'finalizing', percent: 100 });
+          const savingStartedAt = performance.now();
           await api.post('/resources/complete-upload', { ...metadata, key: uploadTarget.key }, { 'X-Upload-PIN': pin });
+          recordTimes({ savingMs: Math.round(performance.now() - savingStartedAt) });
         }
       }
-      onDone();
+      throwIfCancelled();
+      const times = { ...stepTimesRef.current, ...(compressionResult?.durationMs ? { compressionMs: compressionResult.durationMs } : {}) };
+      const summary = { ...times, finalBytes: uploadFile.size, originalBytes: file.size, completedAt: new Date().toISOString(), totalMs: Math.round(performance.now() - totalStartedAt) };
+      try { localStorage.setItem('campusos_last_pyq_upload_timing', JSON.stringify(summary)); }
+      catch { /* The on-screen summary still works without browser storage. */ }
+      onDone(summary);
     } catch (err) {
-      setError(err.message);
+      if (activeMultipart && targetKey) await api.post('/resources/abort-multipart-upload', {
+        key: targetKey, uploadId: activeMultipart.uploadId,
+      }, { 'X-Upload-PIN': pin }).catch(() => {});
+      if (targetKey) await api.post('/resources/abort-upload', { key: targetKey }, { 'X-Upload-PIN': pin }).catch(() => {});
+      setError(signal.aborted || cancelRequested.current ? 'Upload cancelled. Temporary upload data was discarded.' : err.message);
       setBusy(false);
       setUploadProgress(null);
+    } finally {
+      if (uploadController.current === controller) uploadController.current = null;
     }
+  };
+
+  const cancelUpload = () => {
+    cancelRequested.current = true;
+    stopCompression();
+    uploadController.current?.abort();
   };
 
   return (
@@ -307,17 +437,36 @@ function UploadForm({ onDone, onCancel, folders }) {
             setFile(selected);
             startPdfCompression(selected);
           }} style={{ padding: '8px 12px' }} />
+          {file && <span className="muted small">Selected: {fileSize(file.size)}</span>}
+          {file?.type === 'application/pdf' && form.kind === 'PYQ' && (
+            <label className="small">
+              <input type="checkbox" checked={uploadOriginal} onChange={(event) => {
+                const useOriginal = event.target.checked;
+                setUploadOriginal(useOriginal);
+                if (useOriginal) {
+                  stopCompression();
+                  setCompressionInfo({ status: 'original', file, reason: 'Original PDF selected; scan quality will be preserved.' });
+                } else {
+                  startPdfCompression(file, form.kind, true);
+                }
+              }} />{' '}
+              Upload original PDF (preserve scan quality)
+            </label>
+          )}
           {compressionInfo?.status === 'checking' && <span className="muted small" role="status">
             Checking a sample and optimizing this PYQ in the background{compressionInfo.phase ? ` · ${compressionInfo.phase}` : ''}{Number.isFinite(compressionInfo.percent) ? ` · ${compressionInfo.percent}%` : ''}…
           </span>}
           {compressionInfo?.status === 'compressed' && <span className="muted small" role="status">
-            PYQ optimized in this browser · {Math.round(compressionInfo.savings)}% smaller
+            PDF ready: {fileSize(file.size)} → {fileSize(compressionInfo.file.size)} ({Math.round(compressionInfo.savings)}% smaller). Upload will start with this file.
           </span>}
           {compressionInfo?.status === 'original' && compressionInfo.reason && <span className="muted small" role="status">
-            {compressionInfo.reason}
+            PDF ready to upload · {fileSize(file?.size || 0)}. {compressionInfo.reason}
           </span>}
         </label>
       </div>
+      {duplicates.length > 0 && <div className="card" role="status">
+        <strong>Possible duplicate</strong>: {duplicates.length} {form.kind === 'PYQ' ? 'paper' : 'notes file'}{duplicates.length === 1 ? '' : 's'} already exist for {form.subject}{form.year ? ` (${form.year})` : ''}. Check the list before sharing another copy.
+      </div>}
       <label className="field" style={{ flexBasis: 260 }}>Admin upload PIN
         <input className="in" type="password" value={pin} onChange={(e) => setPin(e.target.value)} required autoComplete="current-password" placeholder="Ask an admin for the PIN" />
       </label>
@@ -341,11 +490,14 @@ function UploadForm({ onDone, onCancel, folders }) {
             <span style={uploadProgress.phase === 'sending' || uploadProgress.phase === 'compressing' ? { width: `${uploadProgress.percent}%` } : undefined} />
           </div>
           <span className="muted small">You can keep using CampusOS while the file uploads.</span>
+          {Object.keys(stepTimes).length > 0 && <span className="muted small">
+            Steps so far: compression {formatSeconds(stepTimes.compressionMs)} · waiting {formatSeconds(stepTimes.waitingMs)} · sending {formatSeconds(stepTimes.sendingMs)} · saving {formatSeconds(stepTimes.savingMs)}
+          </span>}
         </div>
       )}
       <div className="form-row">
         <button className="btn" disabled={busy}>{busy ? 'Uploading…' : 'Share with everyone'}</button>
-        <button type="button" className="ghost" onClick={onCancel}>Cancel</button>
+        <button type="button" className="ghost" onClick={busy ? cancelUpload : onCancel}>{busy ? 'Cancel upload' : 'Cancel'}</button>
       </div>
     </form>
   );
@@ -365,6 +517,7 @@ export default function Library() {
   const [error, setError] = useState('');
   const [preview, setPreview] = useState(null);
   const [previewingId, setPreviewingId] = useState(null);
+  const [lastUploadSummary, setLastUploadSummary] = useState(null);
 
   useEffect(() => { markActivityRead('files'); }, []);
   usePageActivation('/library', () => setReload((current) => current + 1));
@@ -460,9 +613,12 @@ export default function Library() {
         <UploadForm
           onCancel={() => setShowUpload(false)}
           folders={folders}
-          onDone={() => { setShowUpload(false); clearFilters(); setReload((n) => n + 1); }}
+          onDone={(summary) => { setLastUploadSummary(summary); setShowUpload(false); clearFilters(); setReload((n) => n + 1); }}
         />
       )}
+      {lastUploadSummary && <p className="success" role="status">
+        Upload complete · {fileSize(lastUploadSummary.originalBytes)} → {fileSize(lastUploadSummary.finalBytes)}. Compression {formatSeconds(lastUploadSummary.compressionMs)}, waiting {formatSeconds(lastUploadSummary.waitingMs)}, sending {formatSeconds(lastUploadSummary.sendingMs)}, saving {formatSeconds(lastUploadSummary.savingMs)}.
+      </p>}
 
       <section className="library-tools">
         <label className="library-search">
