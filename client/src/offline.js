@@ -88,19 +88,23 @@ export async function getOfflinePreview(userId, cacheKey, maxAgeMs) {
   const key = `${userId}:${cacheKey}`;
   return new Promise((resolve) => {
     let preview = null;
-    const transaction = db.transaction(['previews', 'previewMetadata'], 'readwrite');
+    const transaction = db.transaction(['previews', 'previewMetadata'], 'readonly');
     const previews = transaction.objectStore('previews');
-    const metadata = transaction.objectStore('previewMetadata');
     const request = previews.get(key);
     request.onsuccess = () => {
       const record = request.result;
       const now = Date.now();
       if (!record || record.expiresAt <= now || now - record.savedAt > maxAgeMs) {
-        previews.delete(key);
-        metadata.delete(key);
+        if (record) {
+          const cleanup = db.transaction(['previews', 'previewMetadata'], 'readwrite');
+          cleanup.objectStore('previews').delete(key);
+          cleanup.objectStore('previewMetadata').delete(key);
+        }
       } else {
         preview = record.blob;
-        metadata.put({ key, userId: String(userId), sizeBytes: record.blob.size, lastAccessedAt: now });
+        // Touch LRU metadata without making a cache hit wait for a write txn.
+        const touch = db.transaction('previewMetadata', 'readwrite');
+        touch.objectStore('previewMetadata').put({ key, userId: String(userId), sizeBytes: record.blob.size, lastAccessedAt: now });
       }
     };
     transaction.oncomplete = () => resolve(preview);

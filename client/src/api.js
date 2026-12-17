@@ -7,12 +7,43 @@ import {
 const DEFAULT_PREVIEW_CACHE_AGE_MS = 180 * 24 * 60 * 60 * 1000;
 const GET_CACHE_AGE_MS = 4_000;
 const getCache = new Map();
+// Keep recently opened previews in memory as well as IndexedDB. This avoids
+// repeated disk reads and coalesces two sections opening the same file at once.
+const PREVIEW_MEMORY_LIMIT_BYTES = 64 * 1024 * 1024;
+const previewMemory = new Map();
+const previewFetches = new Map();
+let previewMemoryBytes = 0;
+let previewGeneration = 0;
+
+function clearPreviewMemory() {
+  previewGeneration += 1;
+  previewMemory.clear();
+  previewFetches.clear();
+  previewMemoryBytes = 0;
+}
+
+function rememberPreview(key, blob, maxAgeMs) {
+  if (!blob?.size || blob.size > PREVIEW_MEMORY_LIMIT_BYTES) return;
+  const previous = previewMemory.get(key);
+  if (previous) previewMemoryBytes -= previous.blob.size;
+  previewMemory.delete(key);
+  previewMemory.set(key, { blob, expiresAt: Date.now() + maxAgeMs });
+  previewMemoryBytes += blob.size;
+  while (previewMemoryBytes > PREVIEW_MEMORY_LIMIT_BYTES && previewMemory.size) {
+    const oldestKey = previewMemory.keys().next().value;
+    const oldest = previewMemory.get(oldestKey);
+    previewMemoryBytes -= oldest.blob.size;
+    previewMemory.delete(oldestKey);
+  }
+}
 
 const TOKEN_KEY = 'campusos_token';
 
 export const getToken = () => localStorage.getItem(TOKEN_KEY);
-export const setToken = (token) =>
+export const setToken = (token) => {
+  if (getToken() !== (token || null)) clearPreviewMemory();
   token ? localStorage.setItem(TOKEN_KEY, token) : localStorage.removeItem(TOKEN_KEY);
+};
 
 // AuthProvider registers a function here that logs the user out when the server says 401.
 let onUnauthorized = () => {};
@@ -269,37 +300,63 @@ export const api = {
   async previewBlobUrl(url, { version = '', maxAgeMs = DEFAULT_PREVIEW_CACHE_AGE_MS } = {}) {
     const token = getToken();
     const userId = getOfflineUser()?.id;
-    const cacheKey = `${url}::${version}`;
-    if (userId) {
-      const cachedBlob = await getOfflinePreview(userId, cacheKey, maxAgeMs).catch(() => null);
-      if (cachedBlob) return URL.createObjectURL(cachedBlob);
+    const generation = previewGeneration;
+    const cacheKey = `${generation}:${userId || 'session'}:${url}::${version}`;
+    const memory = previewMemory.get(cacheKey);
+    if (memory && memory.expiresAt > Date.now()) {
+      previewMemory.delete(cacheKey);
+      previewMemory.set(cacheKey, memory);
+      return URL.createObjectURL(memory.blob);
     }
-    let res;
-    try {
-      const headers = token ? { Authorization: `Bearer ${token}` } : {};
-      res = await fetch(`/api${directQuery(url)}`, { headers });
-      if (res.ok && (res.headers.get('content-type') || '').includes('application/json')) {
-        const direct = await res.json();
-        if (direct?.url) {
-          try { res = await fetch(direct.url, { mode: 'cors' }); }
-          catch { res = null; }
-          if (!res?.ok) res = await fetch(`/api${url}`, { headers });
-        } else {
-          res = await fetch(`/api${url}`, { headers });
+    if (memory) {
+      previewMemoryBytes -= memory.blob.size;
+      previewMemory.delete(cacheKey);
+    }
+
+    let pending = previewFetches.get(cacheKey);
+    if (!pending) {
+      pending = (async () => {
+        let blob = userId
+          ? await getOfflinePreview(userId, `${url}::${version}`, maxAgeMs).catch(() => null)
+          : null;
+        if (!blob) {
+          let res;
+          const headers = token ? { Authorization: `Bearer ${token}` } : {};
+          try {
+            res = await fetch(`/api${directQuery(url)}`, { headers });
+            if (res.ok && (res.headers.get('content-type') || '').includes('application/json')) {
+              const direct = await res.json();
+              if (direct?.url) {
+                try { res = await fetch(direct.url, { mode: 'cors' }); }
+                catch { res = null; }
+                if (!res?.ok) res = await fetch(`/api${url}`, { headers });
+              } else res = await fetch(`/api${url}`, { headers });
+            }
+          } catch {
+            try { res = await fetch(`/api${url}`, { headers }); }
+            catch { throw new Error('Cannot reach the server. Check your internet connection.'); }
+          }
+          if (res.status === 401 && token) onUnauthorized();
+          if (!res.ok) {
+            const data = (res.headers.get('content-type') || '').includes('application/json') ? await res.json() : null;
+            throw new Error(data?.error || 'Could not preview this file');
+          }
+          blob = await res.blob();
+          // Open the preview immediately; persistence is background work and
+          // must not keep a large PDF/image waiting on an IndexedDB write.
+          if (userId) saveOfflinePreview(userId, `${url}::${version}`, blob, maxAgeMs).catch(() => {});
         }
-      }
-    } catch {
-      try { res = await fetch(`/api${url}`, { headers: token ? { Authorization: `Bearer ${token}` } : {} }); }
-      catch { throw new Error('Cannot reach the server. Check your internet connection.'); }
+        if (generation === previewGeneration) rememberPreview(cacheKey, blob, maxAgeMs);
+        return blob;
+      })();
+      previewFetches.set(cacheKey, pending);
     }
-    if (res.status === 401 && token) onUnauthorized();
-    if (!res.ok) {
-      const data = (res.headers.get('content-type') || '').includes('application/json') ? await res.json() : null;
-      throw new Error(data?.error || 'Could not preview this file');
+    try {
+      const blob = await pending;
+      return URL.createObjectURL(blob);
+    } finally {
+      if (previewFetches.get(cacheKey) === pending) previewFetches.delete(cacheKey);
     }
-    const blob = await res.blob();
-    if (userId) await saveOfflinePreview(userId, cacheKey, blob, maxAgeMs).catch(() => {});
-    return URL.createObjectURL(blob);
   },
 
   // Downloads need the login header, so we fetch the file and save it ourselves.
