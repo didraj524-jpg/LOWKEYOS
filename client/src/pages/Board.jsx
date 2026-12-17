@@ -154,8 +154,48 @@ export default function Board() {
       form.append('category', category);
       form.append('body', body.trim());
       if (file) form.append('attachment', file);
-      if (file) await api.uploadWithProgress('/board/posts', form, setUploadProgress);
-      else await api.upload('/board/posts', form);
+      if (!file) {
+        await api.upload('/board/posts', form);
+      } else {
+        const extension = file.name.split('.').pop()?.toLowerCase();
+        const contentType = ({ pdf: 'application/pdf', png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp' })[extension];
+        const directEligible = Boolean(contentType) && (user?.isAdmin || file.size <= MAX_ATTACHMENT_BYTES);
+        let target = null;
+        if (directEligible) {
+          try {
+            target = await api.post('/board/posts/upload-url', {
+              fileName: file.name,
+              fileSize: file.size,
+              contentType,
+              category,
+              body: body.trim(),
+            });
+          } catch (err) {
+            if (err.status && err.status < 500) throw err;
+          }
+        }
+        if (target) {
+          let directSucceeded = false;
+          try {
+            await api.uploadToUrl(target.uploadUrl, file, target.contentType, setUploadProgress);
+            directSucceeded = true;
+          } catch {
+            await api.post('/board/posts/abort-upload', { key: target.key }).catch(() => {});
+            await api.uploadWithProgress('/board/posts', form, setUploadProgress);
+          }
+          if (directSucceeded) {
+            setUploadProgress({ phase: 'processing', percent: 100 });
+            await api.post('/board/posts/complete-upload', {
+              key: target.key,
+              fileName: file.name,
+              category,
+              body: body.trim(),
+            });
+          }
+        } else {
+          await api.uploadWithProgress('/board/posts', form, setUploadProgress);
+        }
+      }
       if (file) setUploadProgress({ phase: 'refreshing', percent: 100 });
       setBody('');
       setFile(null);

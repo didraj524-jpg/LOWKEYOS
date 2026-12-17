@@ -8,13 +8,14 @@ import path from 'node:path';
 import { promisify } from 'node:util';
 import { config } from '../config.js';
 import { query } from '../db.js';
-import { deleteUpload, isPreviewableContentType, sendUpload, storeUpload } from '../storage.js';
+import { createDirectDownloadUrl, createDirectUploadUrl, deleteUpload, inspectDirectUpload, isPreviewableContentType, sendUpload, storeUpload } from '../storage.js';
 import { asyncHandler, HttpError, badRequest, notFound, parseId, requiredText } from '../utils.js';
 
 const router = Router();
 const execFileAsync = promisify(execFile);
 const MONTHLY_STUDENT_UPLOAD_BYTES = 5 * 1024 * 1024;
 const MAX_ATTACHMENT_BYTES = 300 * 1024;
+const MAX_DIRECT_UPLOAD_BYTES = config.maxUploadBytes;
 const CATEGORIES = new Set(['thought', 'question', 'idea', 'issue']);
 const STATUSES = new Set(['open', 'in_progress', 'resolved', 'hidden']);
 const uploadDir = path.resolve(config.uploadDir);
@@ -39,6 +40,14 @@ const upload = multer({
     cb(null, true);
   },
 });
+
+function directSignatureMatches(signature, ext) {
+  if (ext === '.pdf') return signature.subarray(0, 4).toString('latin1') === '%PDF';
+  if (ext === '.png') return signature.subarray(0, 4).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47]));
+  if (ext === '.jpg' || ext === '.jpeg') return signature.subarray(0, 3).equals(Buffer.from([0xff, 0xd8, 0xff]));
+  if (ext === '.webp') return signature.subarray(0, 4).toString('latin1') === 'RIFF' && signature.subarray(8, 12).toString('latin1') === 'WEBP';
+  return false;
+}
 
 const isAdmin = (req) => config.adminEmails.includes(String(req.userEmail || '').toLowerCase());
 const removeTempFile = (filePath) => fs.unlink(filePath).catch(() => {});
@@ -241,6 +250,86 @@ router.post('/posts', writeLimiter, upload.single('attachment'), asyncHandler(as
   }
 }));
 
+// Use a short-lived URL so B2-bound attachments do not pass through Render.
+// The regular multipart route remains the fallback for unsupported setups.
+router.post('/posts/upload-url', writeLimiter, asyncHandler(async (req, res) => {
+  const fileName = path.basename(requiredText(req.body?.fileName, 'File name', 200));
+  const ext = path.extname(fileName).toLowerCase();
+  const contentType = ALLOWED[ext];
+  const size = Number(req.body?.fileSize);
+  const category = req.body?.category;
+  requiredText(req.body?.body, 'Post', 4000);
+  if (!CATEGORIES.has(category)) throw badRequest('Choose a valid post category');
+  if (!contentType) throw badRequest('Attach a PDF, PNG, JPG or WEBP file');
+  if (!Number.isSafeInteger(size) || size < 1 || size > MAX_DIRECT_UPLOAD_BYTES) throw new HttpError(413, 'File must be 50 MB or smaller');
+  if (!isAdmin(req) && size > MAX_ATTACHMENT_BYTES) throw new HttpError(413, 'This attachment must be optimized to 300 KB or smaller before direct upload.');
+  const key = `board-attachments/${crypto.randomUUID()}${ext}`;
+  try {
+    const uploadUrl = await createDirectUploadUrl(key, contentType);
+    res.json({ key, uploadUrl, contentType, expiresIn: 300 });
+  } catch (error) {
+    if (/unavailable for local storage|need a separate S3-compatible application key/i.test(error.message)) {
+      throw new HttpError(503, 'Direct uploads are not configured; use the standard upload.');
+    }
+    throw error;
+  }
+}));
+
+router.post('/posts/complete-upload', writeLimiter, asyncHandler(async (req, res) => {
+  const key = String(req.body?.key || '');
+  const match = key.match(/^board-attachments\/[0-9a-f-]{36}\.(pdf|png|jpe?g|webp)$/i);
+  if (!match) throw badRequest('Invalid upload reference');
+  const ext = `.${match[1].toLowerCase()}`;
+  const body = requiredText(req.body?.body, 'Post', 4000);
+  const category = req.body?.category;
+  if (!CATEGORIES.has(category)) throw badRequest('Choose a valid post category');
+  const fileName = path.basename(requiredText(req.body?.fileName, 'File name', 200));
+  if (path.extname(fileName).toLowerCase() !== ext) throw badRequest('File name does not match the upload');
+  const [alreadyUsed] = await query('SELECT id FROM campus_posts WHERE attachment_key = $1 LIMIT 1', [key]);
+  if (alreadyUsed) throw new HttpError(409, 'This upload has already been attached to a post');
+
+  let usageMonth = null;
+  let reservedBytes = 0;
+  let reserved = false;
+  let inserted = false;
+  try {
+    const uploaded = await inspectDirectUpload(key);
+    if (!uploaded.size || uploaded.size > MAX_DIRECT_UPLOAD_BYTES) throw new HttpError(413, 'File must be 50 MB or smaller');
+    if (uploaded.contentType !== ALLOWED[ext] || !directSignatureMatches(uploaded.signature, ext)) {
+      throw badRequest(`That file does not look like a real ${ext.slice(1).toUpperCase()}`);
+    }
+    if (!isAdmin(req) && uploaded.size > MAX_ATTACHMENT_BYTES) throw new HttpError(413, 'This attachment is too large after compression. Try a smaller file.');
+    if (!isAdmin(req)) {
+      usageMonth = await reserveStudentUpload(req.userId, uploaded.size);
+      reservedBytes = uploaded.size;
+      reserved = true;
+    }
+    const [post] = await query(
+      `INSERT INTO campus_posts (user_id, category, body, attachment_key, attachment_name, attachment_type, attachment_bytes)
+       VALUES ($1, $2, $3, $4, $5, $6, $7)
+       RETURNING id, category, body, status, attachment_name, attachment_type, attachment_bytes, created_at`,
+      [req.userId, category, body, key, fileName, ALLOWED[ext], uploaded.size],
+    );
+    inserted = true;
+    await query("INSERT INTO campus_activity (activity_type, actor_id) VALUES ('board', $1)", [req.userId]);
+    res.status(201).json({ post });
+  } catch (error) {
+    if (!inserted) {
+      await deleteUpload(key).catch(() => {});
+      if (reserved) await releaseStudentUpload(req.userId, usageMonth, reservedBytes).catch(() => {});
+    }
+    throw error;
+  }
+}));
+
+router.post('/posts/abort-upload', writeLimiter, asyncHandler(async (req, res) => {
+  const key = String(req.body?.key || '');
+  if (!/^board-attachments\/[0-9a-f-]{36}\.(pdf|png|jpe?g|webp)$/i.test(key)) throw badRequest('Invalid upload reference');
+  const [existing] = await query('SELECT id FROM campus_posts WHERE attachment_key = $1 LIMIT 1', [key]);
+  if (!existing) await deleteUpload(key);
+  res.status(204).end();
+}));
+
 router.get('/posts/:id/attachment', asyncHandler(async (req, res) => {
   const [post] = await query(
     'SELECT user_id, status, attachment_key, attachment_name, attachment_type FROM campus_posts WHERE id = $1',
@@ -252,6 +341,12 @@ router.get('/posts/:id/attachment', asyncHandler(async (req, res) => {
   const inline = req.query.inline === 'true';
   if (inline && !isPreviewableContentType(post.attachment_type)) throw new HttpError(415, 'This file type cannot be previewed');
   res.set('X-Content-Type-Options', 'nosniff');
+  if (req.query.direct === 'true') {
+    const url = await createDirectDownloadUrl(post.attachment_key, post.attachment_name, {
+      inline, contentType: post.attachment_type,
+    });
+    if (url) return res.json({ url });
+  }
   if (await sendUpload(res, post.attachment_key, post.attachment_name, { inline, contentType: post.attachment_type })) return;
   if (inline) {
     res.set('Content-Disposition', 'inline');

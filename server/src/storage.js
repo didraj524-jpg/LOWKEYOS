@@ -55,6 +55,29 @@ export async function inspectDirectUpload(key) {
   };
 }
 
+export async function createDirectDownloadUrl(key, downloadName, { inline = false, contentType } = {}) {
+  // B2's S3-compatible API needs an application key. The separate direct
+  // storage key is already proven to have object read rights by inspectDirectUpload.
+  const client = s3 || (storage.directAccessKeyId ? directUploadS3 : null);
+  if (!client) return null;
+  const { fallback, encoded } = encodedFileName(downloadName);
+  const disposition = `${inline ? 'inline' : 'attachment'}; filename="${fallback}"; filename*=UTF-8''${encoded}`;
+  const command = new GetObjectCommand({
+    Bucket: storage.bucket,
+    Key: key,
+    ResponseContentDisposition: disposition,
+    ...(contentType ? { ResponseContentType: contentType } : {}),
+  });
+  return getSignedUrl(client, command, { expiresIn: 300 });
+}
+
+function encodedFileName(value) {
+  const original = String(value || 'download').replace(/["\\/\r\n]/g, '_').slice(0, 180);
+  const fallback = original.replace(/[^\x20-\x7E]/g, '_');
+  const encoded = encodeURIComponent(original).replace(/[!'()*]/g, (char) => `%${char.charCodeAt(0).toString(16).toUpperCase()}`);
+  return { fallback, encoded };
+}
+
 function setFileResponseHeaders(res, downloadName, { inline, contentType }) {
   if (inline) res.set('Content-Disposition', 'inline');
   else res.attachment(downloadName);
