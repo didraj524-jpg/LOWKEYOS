@@ -70,15 +70,76 @@ function UploadForm({ onDone, onCancel, folders }) {
         await uploadThroughServer();
       } else {
         let directUploadSucceeded = false;
-        try {
-          progress({ phase: 'sending', percent: 0 });
-          await api.uploadToUrl(uploadTarget.uploadUrl, file, uploadTarget.contentType, progress);
-          directUploadSucceeded = true;
-        } catch {
-          // Clean up an unfinalized object (including a successful PUT whose CORS
-          // response was blocked) before using the compatible server fallback.
-          await api.post('/resources/abort-upload', { key: uploadTarget.key }, { 'X-Upload-PIN': pin }).catch(() => {});
-          await uploadThroughServer();
+        const multipartThreshold = 16 * 1024 * 1024;
+        let multipart;
+        if (form.kind === 'PYQ' && file.size >= multipartThreshold) {
+          try {
+            multipart = await api.post('/resources/multipart-upload-urls', {
+              key: uploadTarget.key,
+              fileSize: file.size,
+              contentType,
+              kind: form.kind,
+            }, { 'X-Upload-PIN': pin });
+          } catch {
+            // Older deployments or keys without multipart permission keep the single PUT route.
+          }
+        }
+
+        if (multipart) {
+          const sentParts = new Array(multipart.parts.length).fill(0);
+          let nextPartIndex = 0;
+          let multipartFailed = false;
+          const uploadPart = async () => {
+            while (!multipartFailed && nextPartIndex < multipart.parts.length) {
+              const index = nextPartIndex++;
+              const { partNumber, uploadUrl } = multipart.parts[index];
+              const start = (partNumber - 1) * multipart.partSize;
+              const blob = file.slice(start, Math.min(file.size, start + multipart.partSize));
+              try {
+                await api.uploadPartToUrl(uploadUrl, blob, (loaded) => {
+                  sentParts[index] = loaded;
+                  const sent = sentParts.reduce((sum, value) => sum + value, 0);
+                  progress({ phase: 'sending', percent: Math.min(99, Math.floor((sent / file.size) * 100)) });
+                });
+              } catch (err) {
+                multipartFailed = true;
+                throw err;
+              }
+              sentParts[index] = blob.size;
+            }
+          };
+
+          try {
+            progress({ phase: 'sending', percent: 0 });
+            const workerResults = await Promise.allSettled(
+              Array.from({ length: Math.min(3, multipart.parts.length) }, uploadPart),
+            );
+            const failedWorker = workerResults.find((result) => result.status === 'rejected');
+            if (failedWorker) throw failedWorker.reason;
+            progress({ phase: 'processing', percent: 100 });
+            await api.post('/resources/finish-multipart-upload', {
+              key: uploadTarget.key,
+              uploadId: multipart.uploadId,
+            }, { 'X-Upload-PIN': pin });
+            directUploadSucceeded = true;
+          } catch {
+            await api.post('/resources/abort-multipart-upload', {
+              key: uploadTarget.key,
+              uploadId: multipart.uploadId,
+            }, { 'X-Upload-PIN': pin }).catch(() => {});
+          }
+        }
+
+        if (!directUploadSucceeded) {
+          try {
+            progress({ phase: 'sending', percent: 0 });
+            await api.uploadToUrl(uploadTarget.uploadUrl, file, uploadTarget.contentType, progress);
+            directUploadSucceeded = true;
+          } catch {
+            // Clean up an incomplete object before using the compatible server fallback.
+            await api.post('/resources/abort-upload', { key: uploadTarget.key }, { 'X-Upload-PIN': pin }).catch(() => {});
+            await uploadThroughServer();
+          }
         }
 
         if (directUploadSucceeded) {
