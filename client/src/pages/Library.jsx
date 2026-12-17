@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { api } from '../api.js';
 import Icon from '../components/Icon.jsx';
 import FilePreviewModal from '../components/FilePreviewModal.jsx';
@@ -16,9 +16,118 @@ function UploadForm({ onDone, onCancel, folders }) {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [uploadProgress, setUploadProgress] = useState(null);
+  const [compressionInfo, setCompressionInfo] = useState(null);
+  const compressionJob = useRef(null);
   const update = (field) => (e) => setForm({ ...form, [field]: e.target.value });
   const existingChapters = folders.find((folder) => folder.subject.trim().toLocaleLowerCase() === form.subject.trim().toLocaleLowerCase())?.chapters || [];
   const normalizedChapters = [...new Set(existingChapters.filter(Boolean))];
+
+  const finishCompression = (job, result) => {
+    if (job.result) return;
+    job.result = result;
+    job.worker?.terminate();
+    job.worker = null;
+    job.resolve(result);
+    if (compressionJob.current === job) setCompressionInfo(result);
+  };
+
+  const stopCompression = () => {
+    const job = compressionJob.current;
+    if (!job) return;
+    finishCompression(job, { status: 'original', file: job.file, reason: 'Compression stopped; using the original PDF.' });
+    compressionJob.current = null;
+  };
+
+  const startPdfCompression = (selectedFile, kind = form.kind) => {
+    stopCompression();
+    setCompressionInfo(null);
+    if (!selectedFile || kind !== 'PYQ' || !/\.pdf$/i.test(selectedFile.name)) return;
+    if (selectedFile.size < 5 * 1024 * 1024) {
+      setCompressionInfo({ status: 'original', file: selectedFile, reason: 'Small PDF; uploading original.' });
+      return;
+    }
+
+    let resolveJob;
+    const promise = new Promise((resolve) => { resolveJob = resolve; });
+    let worker;
+    try {
+      worker = new Worker(new URL('../workers/pyqPdfCompression.worker.js', import.meta.url), { type: 'module' });
+    } catch {
+      setCompressionInfo({ status: 'original', file: selectedFile, reason: 'Browser optimization is unavailable; using the original.' });
+      return;
+    }
+    const job = { file: selectedFile, worker, promise, resolve: resolveJob, result: null, startedAt: performance.now() };
+    compressionJob.current = job;
+    setCompressionInfo({ status: 'checking', percent: 0, file: selectedFile });
+    worker.onmessage = (event) => {
+      if (event.data?.type === 'progress') {
+        if (compressionJob.current === job && !job.result) {
+          setCompressionInfo({ status: 'checking', phase: event.data.phase, percent: event.data.percent, file: selectedFile });
+        }
+        return;
+      }
+      if (event.data?.type !== 'done') return;
+      const message = event.data;
+      const optimized = message.status === 'compressed'
+        ? new File([message.blob], selectedFile.name, { type: 'application/pdf', lastModified: selectedFile.lastModified })
+        : null;
+      finishCompression(job, {
+        status: optimized ? 'compressed' : 'original',
+        file: optimized || selectedFile,
+        savings: message.savings || message.sampleSavings || 0,
+        reason: message.reason || '',
+      });
+    };
+    worker.onerror = () => finishCompression(job, {
+      status: 'original', file: selectedFile, reason: 'Optimization failed; using the original PDF.',
+    });
+    const storedMbps = Number(localStorage.getItem('campusos_pyq_upload_mbps'));
+    const pdfFile = selectedFile.type === 'application/pdf'
+      ? selectedFile
+      : new File([selectedFile], selectedFile.name, { type: 'application/pdf', lastModified: selectedFile.lastModified });
+    worker.postMessage({
+      file: pdfFile,
+      estimatedUploadMbps: Number.isFinite(storedMbps) && storedMbps > 0 ? storedMbps : 5,
+    });
+  };
+
+  useEffect(() => () => stopCompression(), []);
+
+  const uploadMbps = (bytes, startedAt) => {
+    const seconds = Math.max(0.1, (performance.now() - startedAt) / 1000);
+    const measured = Math.min(500, Math.max(0.1, (bytes * 8) / seconds / 1_000_000));
+    const previous = Number(localStorage.getItem('campusos_pyq_upload_mbps'));
+    const smoothed = Number.isFinite(previous) && previous > 0 ? previous * 0.7 + measured * 0.3 : measured;
+    localStorage.setItem('campusos_pyq_upload_mbps', String(smoothed));
+  };
+
+  const prepareUploadFile = async (originalFile) => {
+    const job = compressionJob.current;
+    if (form.kind !== 'PYQ' || !/\.pdf$/i.test(originalFile.name) || !job || job.file !== originalFile) return originalFile;
+    let result = job.result;
+    if (!result) {
+      setUploadProgress({ phase: 'compressing', percent: compressionInfo?.percent || 0 });
+      result = await new Promise((resolve) => {
+        let settled = false;
+        const timer = window.setTimeout(() => {
+          if (settled) return;
+          settled = true;
+          finishCompression(job, {
+            status: 'original', file: originalFile,
+            reason: 'Compression took too long; uploading the original PDF.',
+          });
+          resolve(job.result);
+        }, 4_000);
+        job.promise.then((value) => {
+          if (settled) return;
+          settled = true;
+          window.clearTimeout(timer);
+          resolve(value);
+        });
+      });
+    }
+    return result?.status === 'compressed' ? result.file : originalFile;
+  };
 
   const submit = async (e) => {
     e.preventDefault();
@@ -48,17 +157,20 @@ function UploadForm({ onDone, onCancel, folders }) {
     const uploadThroughServer = async () => {
       const data = new FormData();
       Object.entries(form).forEach(([k, v]) => v && data.append(k, v));
-      data.append('file', file);
+      data.append('file', uploadFile);
       progress({ phase: 'sending', percent: 0 });
       await api.uploadWithProgress('/resources', data, progress, { 'X-Upload-PIN': pin });
     };
 
+    let uploadFile = file;
     try {
+      uploadFile = await prepareUploadFile(file);
+      setUploadProgress({ phase: 'starting', percent: 0 });
       let uploadTarget;
       try {
         uploadTarget = await api.post('/resources/upload-url', {
           fileName: file.name,
-          fileSize: file.size,
+          fileSize: uploadFile.size,
           contentType,
         }, { 'X-Upload-PIN': pin });
       } catch (err) {
@@ -72,11 +184,11 @@ function UploadForm({ onDone, onCancel, folders }) {
         let directUploadSucceeded = false;
         const multipartThreshold = 16 * 1024 * 1024;
         let multipart;
-        if (form.kind === 'PYQ' && file.size >= multipartThreshold) {
+        if (form.kind === 'PYQ' && uploadFile.size >= multipartThreshold) {
           try {
             multipart = await api.post('/resources/multipart-upload-urls', {
               key: uploadTarget.key,
-              fileSize: file.size,
+              fileSize: uploadFile.size,
               contentType,
               kind: form.kind,
             }, { 'X-Upload-PIN': pin });
@@ -94,12 +206,12 @@ function UploadForm({ onDone, onCancel, folders }) {
               const index = nextPartIndex++;
               const { partNumber, uploadUrl } = multipart.parts[index];
               const start = (partNumber - 1) * multipart.partSize;
-              const blob = file.slice(start, Math.min(file.size, start + multipart.partSize));
+              const blob = uploadFile.slice(start, Math.min(uploadFile.size, start + multipart.partSize));
               try {
                 await api.uploadPartToUrl(uploadUrl, blob, (loaded) => {
                   sentParts[index] = loaded;
                   const sent = sentParts.reduce((sum, value) => sum + value, 0);
-                  progress({ phase: 'sending', percent: Math.min(99, Math.floor((sent / file.size) * 100)) });
+                  progress({ phase: 'sending', percent: Math.min(99, Math.floor((sent / uploadFile.size) * 100)) });
                 });
               } catch (err) {
                 multipartFailed = true;
@@ -111,11 +223,13 @@ function UploadForm({ onDone, onCancel, folders }) {
 
           try {
             progress({ phase: 'sending', percent: 0 });
+            const transferStartedAt = performance.now();
             const workerResults = await Promise.allSettled(
               Array.from({ length: Math.min(3, multipart.parts.length) }, uploadPart),
             );
             const failedWorker = workerResults.find((result) => result.status === 'rejected');
             if (failedWorker) throw failedWorker.reason;
+            uploadMbps(uploadFile.size, transferStartedAt);
             progress({ phase: 'processing', percent: 100 });
             await api.post('/resources/finish-multipart-upload', {
               key: uploadTarget.key,
@@ -133,7 +247,9 @@ function UploadForm({ onDone, onCancel, folders }) {
         if (!directUploadSucceeded) {
           try {
             progress({ phase: 'sending', percent: 0 });
-            await api.uploadToUrl(uploadTarget.uploadUrl, file, uploadTarget.contentType, progress);
+            const transferStartedAt = performance.now();
+            await api.uploadToUrl(uploadTarget.uploadUrl, uploadFile, uploadTarget.contentType, progress);
+            uploadMbps(uploadFile.size, transferStartedAt);
             directUploadSucceeded = true;
           } catch {
             // Clean up an incomplete object before using the compatible server fallback.
@@ -173,7 +289,11 @@ function UploadForm({ onDone, onCancel, folders }) {
       </div>
       <div className="form-row">
         <label className="field">Type
-          <select className="in" value={form.kind} onChange={update('kind')}>
+          <select className="in" value={form.kind} onChange={(event) => {
+            const kind = event.target.value;
+            setForm((current) => ({ ...current, kind }));
+            startPdfCompression(file, kind);
+          }}>
             <option value="PYQ">Previous year paper</option>
             <option value="Notes">Notes</option>
           </select>
@@ -182,7 +302,20 @@ function UploadForm({ onDone, onCancel, folders }) {
           <input className="in" type="number" min="1990" max="2100" value={form.year} onChange={update('year')} />
         </label>
         <label className="field" style={{ flexBasis: 260 }}>File (PDF, PNG, JPG or WEBP, up to 50 MB)
-          <input className="in" type="file" accept=".pdf,.png,.jpg,.jpeg,.webp" onChange={(e) => setFile(e.target.files[0] || null)} style={{ padding: '8px 12px' }} />
+          <input className="in" type="file" accept=".pdf,.png,.jpg,.jpeg,.webp" onChange={(event) => {
+            const selected = event.target.files?.[0] || null;
+            setFile(selected);
+            startPdfCompression(selected);
+          }} style={{ padding: '8px 12px' }} />
+          {compressionInfo?.status === 'checking' && <span className="muted small" role="status">
+            Checking a sample and optimizing this PYQ in the background{compressionInfo.phase ? ` · ${compressionInfo.phase}` : ''}{Number.isFinite(compressionInfo.percent) ? ` · ${compressionInfo.percent}%` : ''}…
+          </span>}
+          {compressionInfo?.status === 'compressed' && <span className="muted small" role="status">
+            PYQ optimized in this browser · {Math.round(compressionInfo.savings)}% smaller
+          </span>}
+          {compressionInfo?.status === 'original' && compressionInfo.reason && <span className="muted small" role="status">
+            {compressionInfo.reason}
+          </span>}
         </label>
       </div>
       <label className="field" style={{ flexBasis: 260 }}>Admin upload PIN
@@ -191,19 +324,21 @@ function UploadForm({ onDone, onCancel, folders }) {
       {error && <p className="error" role="alert">{error}</p>}
       {busy && uploadProgress && (
         <div className="board-upload-status library-upload-status" role="status" aria-live="polite">
-          <strong>{uploadProgress.phase === 'sending'
+          <strong>{uploadProgress.phase === 'compressing'
+            ? `Finishing quick PDF optimization… ${uploadProgress.percent}%`
+            : uploadProgress.phase === 'sending'
             ? `Uploading PDF or image… ${uploadProgress.percent}%`
             : uploadProgress.phase === 'finalizing'
               ? 'Verifying and saving the file…'
               : uploadProgress.phase === 'processing'
                 ? 'File sent. Finishing the upload…'
                 : 'Preparing upload…'}</strong>
-          <div className={`board-upload-progress${uploadProgress.phase === 'sending' ? '' : ' is-indeterminate'}`}
+          <div className={`board-upload-progress${uploadProgress.phase === 'sending' || uploadProgress.phase === 'compressing' ? '' : ' is-indeterminate'}`}
             role="progressbar"
-            aria-label={uploadProgress.phase === 'sending' ? 'File upload progress' : 'Saving uploaded file'}
+            aria-label={uploadProgress.phase === 'compressing' ? 'PDF compression progress' : uploadProgress.phase === 'sending' ? 'File upload progress' : 'Saving uploaded file'}
             aria-valuemin="0" aria-valuemax="100"
-            {...(uploadProgress.phase === 'sending' ? { 'aria-valuenow': uploadProgress.percent } : {})}>
-            <span style={uploadProgress.phase === 'sending' ? { width: `${uploadProgress.percent}%` } : undefined} />
+            {...(uploadProgress.phase === 'sending' || uploadProgress.phase === 'compressing' ? { 'aria-valuenow': uploadProgress.percent } : {})}>
+            <span style={uploadProgress.phase === 'sending' || uploadProgress.phase === 'compressing' ? { width: `${uploadProgress.percent}%` } : undefined} />
           </div>
           <span className="muted small">You can keep using CampusOS while the file uploads.</span>
         </div>
