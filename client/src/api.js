@@ -244,6 +244,20 @@ export const api = {
     xhr.addEventListener('abort', () => reject(new Error('The upload was cancelled.')));
     xhr.send(file);
   }),
+  uploadPartToUrl: (url, part, onProgress = () => {}) => new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open('PUT', url);
+    xhr.upload.addEventListener('progress', (event) => {
+      if (event.lengthComputable) onProgress(Math.min(part.size, event.loaded));
+    });
+    xhr.addEventListener('load', () => {
+      if (xhr.status >= 200 && xhr.status < 300) resolve();
+      else reject(new Error(`Object storage rejected an upload part (${xhr.status}).`));
+    });
+    xhr.addEventListener('error', () => reject(new Error('Direct upload could not connect to storage.')));
+    xhr.addEventListener('abort', () => reject(new Error('The upload was cancelled.')));
+    xhr.send(part);
+  }),
   uploadPut: (url, form, headers) => mutate('PUT', url, { form, headers }),
 
   async previewBlobUrl(url, { version = '', maxAgeMs = DEFAULT_PREVIEW_CACHE_AGE_MS } = {}) {
