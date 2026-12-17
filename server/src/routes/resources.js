@@ -6,7 +6,11 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { config } from '../config.js';
 import { query } from '../db.js';
-import { createDirectDownloadUrl, createDirectUploadUrl, deleteUpload, inspectDirectUpload, isPreviewableContentType, sendUpload, storeUpload } from '../storage.js';
+import {
+  abortMultipartUpload, createDirectDownloadUrl, createDirectUploadUrl, createMultipartPartUrls,
+  createMultipartUpload, deleteUpload, finishMultipartUpload, inspectDirectUpload,
+  isPreviewableContentType, sendUpload, storeUpload,
+} from '../storage.js';
 import { likePattern } from './notes.js';
 import { asyncHandler, HttpError, badRequest, notFound, parseId, requiredText } from '../utils.js';
 
@@ -168,6 +172,55 @@ router.post('/upload-url', pinAttemptLimiter, requireUploadPin, asyncHandler(asy
     throw err;
   }
   res.json({ key, uploadUrl, contentType: ALLOWED[ext], expiresIn: 300 });
+}));
+
+// Large PDFs can use parallel B2/S3 parts; small files keep the simpler PUT path.
+router.post('/multipart-upload-urls', pinAttemptLimiter, requireUploadPin, asyncHandler(async (req, res) => {
+  if (req.body.kind !== 'PYQ') throw badRequest('Multipart upload is available for PYQs only');
+  const key = String(req.body.key || '');
+  const match = key.match(/^resources\/([0-9a-f-]{36})\.(pdf|png|jpe?g|webp)$/i);
+  if (!match) throw badRequest('Invalid upload reference');
+  const ext = `.${match[2].toLowerCase()}`;
+  const size = Number(req.body.fileSize);
+  if (!Number.isSafeInteger(size) || size < 16 * 1024 * 1024 || size > MAX_DIRECT_UPLOAD_BYTES) {
+    throw badRequest('Multipart uploads are available for PYQ files from 16 MB to 50 MB');
+  }
+  if (req.body.contentType !== ALLOWED[ext]) throw badRequest('File type does not match its extension');
+
+  const partSize = 8 * 1024 * 1024;
+  const partCount = Math.ceil(size / partSize);
+  let uploadId;
+  try {
+    uploadId = await createMultipartUpload(key, ALLOWED[ext]);
+    const parts = await createMultipartPartUrls(key, uploadId, partCount);
+    res.json({ key, uploadId, partSize, parts, expiresIn: 900 });
+  } catch (err) {
+    if (uploadId) await abortMultipartUpload(key, uploadId).catch(() => {});
+    if (/unavailable for local storage|need a separate S3-compatible application key/i.test(err.message)) {
+      throw new HttpError(503, 'Multipart uploads are unavailable; use the standard upload.');
+    }
+    throw err;
+  }
+}));
+
+router.post('/finish-multipart-upload', pinAttemptLimiter, requireUploadPin, asyncHandler(async (req, res) => {
+  const key = String(req.body.key || '');
+  const uploadId = String(req.body.uploadId || '');
+  if (!/^resources\/[0-9a-f-]{36}\.(pdf|png|jpe?g|webp)$/i.test(key) || !uploadId || uploadId.length > 512) {
+    throw badRequest('Invalid multipart upload reference');
+  }
+  await finishMultipartUpload(key, uploadId);
+  res.status(204).end();
+}));
+
+router.post('/abort-multipart-upload', pinAttemptLimiter, requireUploadPin, asyncHandler(async (req, res) => {
+  const key = String(req.body.key || '');
+  const uploadId = String(req.body.uploadId || '');
+  if (!/^resources\/[0-9a-f-]{36}\.(pdf|png|jpe?g|webp)$/i.test(key) || !uploadId || uploadId.length > 512) {
+    throw badRequest('Invalid multipart upload reference');
+  }
+  await abortMultipartUpload(key, uploadId);
+  res.status(204).end();
 }));
 
 // POST /api/resources/complete-upload — verify the object and save its metadata.
