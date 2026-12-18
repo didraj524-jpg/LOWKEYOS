@@ -6,6 +6,7 @@ import { getOfflineTimetable, saveOfflineTimetable } from '../offline.js';
 import { usePageActivation } from '../components/usePageActivation.js';
 import Icon from '../components/Icon.jsx';
 import LoadingSkeleton from '../components/LoadingSkeleton.jsx';
+import GlideTabs from '../components/GlideTabs.jsx';
 import { DAYS, DAY_NAMES, timeRange, todayIndex } from '../format.js';
 
 const KINDS = ['Lecture', 'Lab', 'Tutorial'];
@@ -211,10 +212,9 @@ export default function Timetable() {
       {notice && <p className="success" role="status">{notice}</p>}
       {error && <p className="error" role="alert">{error}</p>}
 
-      <div className="chips" role="tablist" aria-label="Timetable type">
-        <button role="tab" aria-selected={section === 'personal'} className={`chip${section === 'personal' ? ' on' : ''}`} onClick={() => { setSection('personal'); setEditing(null); }}>My timetable</button>
-        <button role="tab" aria-selected={section === 'official'} className={`chip${section === 'official' ? ' on' : ''}`} onClick={() => { setSection('official'); markActivityRead('timetable'); setEditing(null); }}>Official timetable</button>
-      </div>
+      <GlideTabs label="Timetable type" value={section}
+        onChange={(next) => { setSection(next); if (next === 'official') markActivityRead('timetable'); setEditing(null); }}
+        items={[{ value: 'personal', label: 'My timetable' }, { value: 'official', label: 'Official timetable' }]} />
 
       {section === 'official' && !user?.isAdmin && <p className="muted small">This is the shared schedule managed by admins.</p>}
 
@@ -229,16 +229,11 @@ export default function Timetable() {
         />
       )}
 
-      <div className="chips" role="tablist" aria-label="Day of the week">
-        {DAYS.map((name, i) => {
+      <GlideTabs label="Day of the week" value={day} onChange={setDay}
+        items={DAYS.map((name, i) => {
           const count = slots.filter((s) => s.day === i).length;
-          return (
-            <button key={name} role="tab" aria-selected={day === i} className={`chip${day === i ? ' on' : ''}`} onClick={() => setDay(i)}>
-              {name}{count > 0 && <span style={{ opacity: 0.7 }}> {count}</span>}
-            </button>
-          );
-        })}
-      </div>
+          return { value: i, label: <>{name}{count > 0 && <span className="glide-tab-count"> {count}</span>}</> };
+        })} />
 
       <section className="card">
         {todays.length === 0 && (

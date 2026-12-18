@@ -622,6 +622,16 @@ body, .sidebar, .main, .card, .dropzone, .library-tools, .subject-folder, .auth-
   .btn:not(:disabled), .ghost:not(:disabled), .chip, .nav, .install-app-button:not(:disabled) { transition: none; }
   .btn:active:not(:disabled), .ghost:active:not(:disabled), .chip:active, .nav:active, .install-app-button:active:not(:disabled), .chip:not(.on):hover, .btn:hover:not(:disabled), .ghost:hover:not(:disabled), .install-app-button:hover:not(:disabled) { transform: none; }
 }
+
+/* Sliding selection pill for tab groups. */
+.glide-tabs { position: relative; isolation: isolate; }
+.glide-tabs-indicator { position: absolute; z-index: 0; top: 0; left: 0; border-radius: 999px; background: var(--accent-soft); box-shadow: 0 3px 12px rgb(15 18 28 / 16%); opacity: 0; pointer-events: none; transition: transform 380ms cubic-bezier(.22, 1, .36, 1), width 300ms cubic-bezier(.22, 1, .36, 1), height 300ms ease, opacity 100ms ease; }
+.glide-tabs-indicator.is-positioned { opacity: 1; }
+.glide-tabs > .chip, .timetable-page > .glide-tabs[role="tablist"] > .chip, .deadlines-page > .glide-tabs[role="tablist"] > .chip { position: relative; z-index: 1; border-color: transparent; background: transparent; box-shadow: none; transition: color 180ms ease, transform 150ms cubic-bezier(.2,.8,.2,1); }
+.glide-tabs > .chip.on, .timetable-page > .glide-tabs[role="tablist"] > .chip.on, .deadlines-page > .glide-tabs[role="tablist"] > .chip.on { border-color: transparent; background: transparent; color: var(--accent-text); box-shadow: none; }
+@media (prefers-reduced-motion: reduce) {
+  .glide-tabs-indicator, .glide-tabs > .chip { transition: none; }
+}
 @media (prefers-reduced-motion: reduce) { .board-upload-spinner, .board-upload-progress.is-indeterminate span { animation-duration: 2.5s; } }
 .board-feed { display: flex; flex-direction: column; gap: 12px; }
 .board-feed-heading { padding: 0 2px; }

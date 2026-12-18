@@ -3,6 +3,7 @@ import { api } from '../api.js';
 import { markActivityRead } from '../notifications.js';
 import { usePageActivation } from '../components/usePageActivation.js';
 import LoadingSkeleton from '../components/LoadingSkeleton.jsx';
+import GlideTabs from '../components/GlideTabs.jsx';
 
 const ONLINE_WINDOW_MS = 5 * 60 * 1000;
 
@@ -203,12 +204,17 @@ export default function Admin() {
         </div>
       </header>
 
-      <div className="chips" role="tablist" aria-label="Admin tools">
-        <button role="tab" aria-selected={section === 'students'} className={`chip${section === 'students' ? ' on' : ''}`} onClick={() => setSection('students')}>Students</button>
-        <button role="tab" aria-selected={section === 'views'} className={`chip${section === 'views' ? ' on' : ''}`} onClick={() => setSection('views')}>File activity</button>
-        <button role="tab" aria-selected={section === 'recovery'} className={`chip${section === 'recovery' ? ' on' : ''}`} onClick={() => setSection('recovery')}>Account recovery{recoveryRequests?.filter((item) => item.status === 'pending').length ? ` (${recoveryRequests.filter((item) => item.status === 'pending').length})` : ''}</button>
-        <button role="tab" aria-selected={section === 'support'} className={`chip${section === 'support' ? ' on' : ''}`} onClick={() => { setSelectedSupportStudent(null); setSupportConversation(null); setSection('support'); }}>Support messages{unreadSupportCount ? ` (${unreadSupportCount} new)` : ''}</button>
-      </div>
+      <GlideTabs label="Admin tools" value={section}
+        onChange={(next) => {
+          if (next === 'support') { setSelectedSupportStudent(null); setSupportConversation(null); }
+          setSection(next);
+        }}
+        items={[
+          { value: 'students', label: 'Students' },
+          { value: 'views', label: 'File activity' },
+          { value: 'recovery', label: `Account recovery${recoveryRequests?.filter((item) => item.status === 'pending').length ? ` (${recoveryRequests.filter((item) => item.status === 'pending').length})` : ''}` },
+          { value: 'support', label: `Support messages${unreadSupportCount ? ` (${unreadSupportCount} new)` : ''}` },
+        ]} />
 
       {error && <div className="notice error">{error}</div>}
 

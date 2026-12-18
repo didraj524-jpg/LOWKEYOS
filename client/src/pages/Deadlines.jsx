@@ -6,6 +6,7 @@ import { dueLabel } from '../format.js';
 import { markActivityRead } from '../notifications.js';
 import { usePageActivation } from '../components/usePageActivation.js';
 import LoadingSkeleton from '../components/LoadingSkeleton.jsx';
+import GlideTabs from '../components/GlideTabs.jsx';
 
 const FILTERS = [['open', 'Open'], ['done', 'Done'], ['all', 'All']];
 const EMPTY_FORM = { title: '', subject: '', due_date: '' };
@@ -107,10 +108,9 @@ export default function Deadlines() {
     <section className="page deadlines-page">
       <h1>Assignments and deadlines</h1>
 
-      <div className="chips" role="tablist" aria-label="Deadline list">
-        <button role="tab" aria-selected={section === 'personal'} className={`chip${section === 'personal' ? ' on' : ''}`} onClick={() => setSection('personal')}>My deadlines</button>
-        <button role="tab" aria-selected={section === 'official'} className={`chip${section === 'official' ? ' on' : ''}`} onClick={() => { setSection('official'); markActivityRead('deadlines'); }}>Official deadlines</button>
-      </div>
+      <GlideTabs label="Deadline list" value={section}
+        onChange={(next) => { setSection(next); if (next === 'official') markActivityRead('deadlines'); }}
+        items={[{ value: 'personal', label: 'My deadlines' }, { value: 'official', label: 'Official deadlines' }]} />
 
       {section === 'personal' && (
         <details className="card composer-disclosure deadline-compose-disclosure">
