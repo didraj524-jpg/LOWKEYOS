@@ -1251,3 +1251,114 @@ h2 { line-height: 1.25; font-weight: 650; }
   .btn, .ghost, .chip, .nav, .install-app-button, .dashboard-tool { transition: none; }
   .dashboard-tool:hover { transform: none; }
 }
+
+/* Shared treatment for expandable upload, post, and folder bars. */
+.composer-disclosure {
+  padding: 0;
+  overflow: visible;
+  border: 0;
+  border-radius: 22px;
+  background: transparent;
+  box-shadow: none;
+}
+.composer-disclosure > summary {
+  min-height: 70px;
+  padding: 14px 24px;
+  border: 1px solid var(--accent);
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--accent-on-solid);
+  box-shadow: 0 5px 16px rgb(15 20 40 / 16%);
+  transition: transform 180ms cubic-bezier(.2,.8,.2,1), border-color 180ms ease,
+    background-color 180ms ease, box-shadow 180ms ease;
+}
+.composer-disclosure > summary:hover {
+  transform: translateY(-2px);
+  border-color: var(--accent-hover);
+  background: var(--accent-hover);
+  box-shadow: 0 9px 22px rgb(15 20 40 / 22%);
+}
+.composer-disclosure > summary:active { transform: scale(.99); }
+.composer-disclosure > summary:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+.composer-disclosure[open] > summary {
+  border-radius: 999px;
+  border-color: var(--accent);
+  background: var(--accent);
+}
+:root[data-theme="dark"] .composer-disclosure > summary,
+:root[data-theme="dark"] .composer-disclosure > summary:hover,
+:root[data-theme="dark"] .composer-disclosure[open] > summary {
+  border-color: #657FA7;
+  background: #344766;
+  color: #F8FAFF;
+  box-shadow: 0 6px 18px rgb(0 0 0 / 26%);
+}
+:root[data-theme="dark"] .composer-disclosure > summary:hover {
+  border-color: #8299BF;
+  background: #41577A;
+  box-shadow: 0 9px 22px rgb(0 0 0 / 32%);
+}
+.composer-disclosure-copy strong { color: inherit; }
+.composer-disclosure-copy > span,
+.composer-disclosure-copy > .muted {
+  color: color-mix(in srgb, var(--accent-on-solid) 82%, transparent);
+  opacity: 1;
+}
+:root[data-theme="dark"] .composer-disclosure-copy > span,
+:root[data-theme="dark"] .composer-disclosure-copy > .muted { color: #E0E8F5; }
+.composer-disclosure-chevron { transition: transform 220ms cubic-bezier(.2,.8,.2,1); }
+.composer-disclosure[open] > form {
+  margin-top: 12px;
+  padding: 18px;
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  background: var(--surface);
+  box-shadow: var(--shadow-panel);
+  animation: disclosure-content-in 200ms ease both;
+}
+.subject-folder-summary, .chapter-folder-summary {
+  position: relative;
+  padding-right: 36px;
+  border-radius: 12px;
+  transition: background-color 160ms ease, color 160ms ease, transform 160ms ease;
+}
+.subject-folder-summary:hover, .chapter-folder-summary:hover {
+  background: var(--hover-bg);
+  color: var(--accent-text);
+}
+.subject-folder-summary:active, .chapter-folder-summary:active { transform: scale(.995); }
+.subject-folder-summary:focus-visible, .chapter-folder-summary:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: -3px;
+}
+.subject-folder-summary::after, .chapter-folder-summary::after {
+  position: absolute;
+  right: 16px;
+  width: 9px;
+  height: 9px;
+  transform: rotate(45deg) translateY(-2px);
+  border-right: 2px solid var(--accent-text);
+  border-bottom: 2px solid var(--accent-text);
+  content: '';
+  transition: transform 200ms cubic-bezier(.2,.8,.2,1);
+}
+.subject-folder[open] > .subject-folder-summary::after,
+.chapter-folder[open] > .chapter-folder-summary::after { transform: rotate(225deg) translateY(-1px); }
+.subject-folder[open] > .subject-folder-summary { color: var(--accent-text); }
+@keyframes disclosure-content-in {
+  from { opacity: 0; transform: translateY(-5px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@media (max-width: 760px) {
+  .composer-disclosure > summary { min-height: 66px; padding: 13px 18px; border-radius: 999px; }
+  .composer-disclosure[open] > summary { border-radius: 999px; }
+  .composer-disclosure[open] > form { margin-top: 10px; padding: 15px; border-radius: 17px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .composer-disclosure > summary, .composer-disclosure-chevron,
+  .subject-folder-summary, .chapter-folder-summary,
+  .subject-folder-summary::after, .chapter-folder-summary::after {
+    transition: none;
+  }
+  .composer-disclosure[open] > form { animation: none; }
+}
