@@ -58,7 +58,7 @@ export function ThemeToggleButton({ theme, onToggle }) {
   );
 }
 
-export default function AccountMenu({ user, onSignOut }) {
+export default function AccountMenu({ user, onSignOut, onRefresh, wallpaperPaused, onToggleWallpaper }) {
   const [open, setOpen] = useState(false);
   const [avatar, setAvatar] = useState(() => readAvatar(avatarKey(user)));
   const [photoError, setPhotoError] = useState('');
@@ -134,6 +134,15 @@ export default function AccountMenu({ user, onSignOut }) {
               </div>
               <p className="account-local-note">Photo stays in this browser on this device. It isn’t uploaded or synced.</p>
               {photoError && <p className="error account-photo-error" role="alert">{photoError}</p>}
+              {(onRefresh || onToggleWallpaper) && <div className="mobile-account-utilities" aria-label="App controls">
+                {onRefresh && <button className="ghost" type="button" onClick={() => { setOpen(false); onRefresh(); }}>
+                  <Icon name="refresh" size={18} /><span>Refresh app</span>
+                </button>}
+                {onToggleWallpaper && <button className="ghost" type="button" onClick={() => { onToggleWallpaper(); }}>
+                  <Icon name={wallpaperPaused ? 'play' : 'pause'} size={18} />
+                  <span>{wallpaperPaused ? 'Play background video' : 'Pause background video'}</span>
+                </button>}
+              </div>}
               <button className="ghost danger account-sign-out" type="button" onClick={() => { setOpen(false); onSignOut?.(); }}>Sign out</button>
             </>
           ) : (

@@ -27,6 +27,15 @@ const DESKTOP_NAV_GROUPS = [
   { label: 'Campus', routes: ['/board', '/questions', '/polls'] },
   { label: 'Account', routes: ['/support', '/admin'] },
 ];
+const MOBILE_PRIMARY_PATHS = ['/', '/timetable', '/library', '/board'];
+const MOBILE_MORE_GROUPS = [
+  { label: 'Study', routes: ['/courses', '/syllabus', '/deadlines', '/notes'] },
+  { label: 'Campus', routes: ['/questions', '/polls'] },
+  { label: 'Account', routes: ['/support', '/admin'] },
+];
+const MOBILE_LABELS = {
+  '/': 'Home', '/timetable': 'Timetable', '/library': 'Resources', '/board': 'Board',
+};
 const wallpaperBlobPromises = {};
 function loadWallpaperBlob(theme) {
   const wallpaperPath = theme === 'light' ? '/dashboard-wallpaper-light-v2.mp4' : '/dashboard-wallpaper.mp4';
@@ -213,24 +222,29 @@ export default function Layout() {
 
   const visibleNav = NAV.filter((item) => (!offlineMode || !item.adminOnly)
     && (!item.adminOnly || user?.isAdmin) && (!item.studentOnly || !user?.isAdmin));
-  const renderNavLink = (item, mobile = false) => (
-    <NavLink key={`${mobile ? 'mobile' : 'desktop'}-${item.to}`} to={item.to} end={item.end}
-      className={`nav${mobile ? ' mobile-tab' : ''}`}
-      aria-label={mobile && item.to === '/library' ? 'Notes and PYQs' : undefined}>
-      <Icon name={item.icon} />
-      <span>{mobile ? ({ '/': 'Home', '/board': 'Board', '/courses': 'Courses', '/library': 'PYQs', '/support': 'Support' }[item.to] || item.label) : item.label}</span>
-      {item.activityType && Number(activityCounts[item.activityType]) > 0 && (
-        <span className="notification-badge" aria-label={`${activityCounts[item.activityType]} new ${item.label.toLowerCase()} updates`}>
-          {activityCounts[item.activityType] > 99 ? '99+' : activityCounts[item.activityType]}
-        </span>
-      )}
-      {supportUnreadCount > 0 && (item.adminOnly || item.studentOnly) && (
-        <span className="notification-badge" aria-label={`${supportUnreadCount} unread support messages`}>
-          {supportUnreadCount > 99 ? '99+' : supportUnreadCount}
-        </span>
-      )}
-    </NavLink>
-  );
+  const mobilePrimaryNav = visibleNav.filter((item) => MOBILE_PRIMARY_PATHS.includes(item.to));
+  const renderNavLink = (item, presentation = 'desktop') => {
+    const mobile = presentation !== 'desktop';
+    const mobileLabel = MOBILE_LABELS[item.to] || item.label;
+    return (
+      <NavLink key={`${presentation}-${item.to}`} to={item.to} end={item.end}
+        className={`nav${presentation === 'primary' ? ' mobile-tab' : presentation === 'more' ? ' mobile-more-link' : ''}`}
+        aria-label={presentation === 'primary' && item.to === '/library' ? 'Study resources: notes and PYQs' : undefined}>
+        <Icon name={item.icon} />
+        <span>{mobile ? mobileLabel : item.label}</span>
+        {item.activityType && Number(activityCounts[item.activityType]) > 0 && (
+          <span className="notification-badge" aria-label={`${activityCounts[item.activityType]} new ${item.label.toLowerCase()} updates`}>
+            {activityCounts[item.activityType] > 99 ? '99+' : activityCounts[item.activityType]}
+          </span>
+        )}
+        {supportUnreadCount > 0 && (item.adminOnly || item.studentOnly) && (
+          <span className="notification-badge" aria-label={`${supportUnreadCount} unread support messages`}>
+            {supportUnreadCount > 99 ? '99+' : supportUnreadCount}
+          </span>
+        )}
+      </NavLink>
+    );
+  };
 
   return (
     <div className={`shell${mobileMenuExpanded ? ' mobile-menu-expanded' : ''}`}>
@@ -238,18 +252,12 @@ export default function Layout() {
         <div className="mobile-topbar">
           <div className="brand"><CampusLogo className="brand-lockup" dark={theme === 'dark'} /></div>
           <div className="topbar-actions">
-            <button className="app-refresh-button mobile-refresh-button" type="button" aria-label="Refresh CampusOS" title="Refresh CampusOS"
-              onClick={() => window.location.reload()}>
-              <Icon name="refresh" size={19} />
-            </button>
             {!offlineMode && <InstallAppButton location="topbar" />}
-            <button className="ghost wallpaper-playback-button" type="button" onClick={toggleWallpaperPlayback}
-              aria-label={wallpaperPaused ? 'Play background video' : 'Pause background video'}
-              title={wallpaperPaused ? 'Play background video' : 'Pause background video'}>
-              <Icon name={wallpaperPaused ? 'play' : 'pause'} size={19} />
-            </button>
             <ThemeToggleButton theme={theme} onToggle={toggleTheme} />
-            <AccountMenu user={user} onSignOut={signOut} />
+            <AccountMenu user={user} onSignOut={signOut}
+              onRefresh={() => window.location.reload()}
+              wallpaperPaused={wallpaperPaused}
+              onToggleWallpaper={toggleWallpaperPlayback} />
           </div>
         </div>
         <nav className="desktop-nav" aria-label="Main">
@@ -267,11 +275,21 @@ export default function Layout() {
             aria-label={mobileMenuExpanded ? 'Hide navigation options' : 'Show all navigation options'}
             aria-expanded={mobileMenuExpanded} aria-controls="mobile-navigation-options"
             onClick={() => setMobileMenuExpanded((expanded) => !expanded)}>
-            <Icon name={mobileMenuExpanded ? 'chevronDown' : 'chevronUp'} size={18} />
+            <span>{mobileMenuExpanded ? 'Less' : 'More'}</span>
+            <Icon name={mobileMenuExpanded ? 'chevronDown' : 'chevronUp'} size={17} />
           </button>
           <nav id="mobile-navigation-options" className="mobile-tab-bar" aria-label="Main navigation">
-            {(mobileMenuExpanded ? visibleNav : visibleNav.slice(0, 4)).map((item) => renderNavLink(item, true))}
+            {mobilePrimaryNav.map((item) => renderNavLink(item, 'primary'))}
           </nav>
+          {mobileMenuExpanded && <div className="mobile-more-panel" aria-label="More CampusOS sections">
+            {MOBILE_MORE_GROUPS.map((group) => {
+              const items = group.routes.map((route) => visibleNav.find((item) => item.to === route)).filter(Boolean);
+              return items.length ? <section className="mobile-more-group" key={group.label} aria-label={group.label}>
+                <h2>{group.label}</h2>
+                <div className="mobile-more-grid">{items.map((item) => renderNavLink(item, 'more'))}</div>
+              </section> : null;
+            })}
+          </div>}
         </div>
       </aside>
       <main className="main">
