@@ -34,6 +34,7 @@ function HeartIcon({ liked }) {
   return (
     <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" className={liked ? 'heart-icon filled' : 'heart-icon'}>
       <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78Z" />
+      <path className="heart-liquid-highlight" d="M6.2 6.3a3.1 3.1 0 0 1 4.3 0" />
     </svg>
   );
 }

@@ -48,9 +48,10 @@ export function ThemeToggleButton({ theme, onToggle }) {
     <button className={`theme-top-toggle${dark ? ' is-dark' : ''}`} type="button" onClick={onToggle}
       role="switch" aria-checked={dark} aria-label="Dark mode">
       <span className="theme-switch-track" aria-hidden="true">
-        <span className="theme-switch-sun">☀</span>
-        <span className="theme-switch-moon">☾</span>
-        <span className="theme-switch-thumb" />
+        <span className="theme-switch-thumb">
+          <svg className="theme-switch-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.2" /><path d="M12 1.8v2.1M12 20.1v2.1M4.79 4.79l1.48 1.48m11.46 11.46 1.48 1.48M1.8 12h2.1m16.2 0h2.1M4.79 19.21l1.48-1.48M17.73 6.27l1.48-1.48" /></svg>
+          <svg className="theme-switch-moon" viewBox="0 0 24 24"><path d="M20.4 15.2A8.8 8.8 0 018.8 3.6 8.9 8.9 0 1020.4 15.2Z" /></svg>
+        </span>
       </span>
       <span className="theme-switch-label">{dark ? 'Dark' : 'Light'}</span>
     </button>
