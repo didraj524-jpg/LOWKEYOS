@@ -122,7 +122,7 @@ export default function Dashboard() {
 
         <section className="card dashboard-deadlines" aria-labelledby="dashboard-deadlines-title">
           <div className="dashboard-section-heading">
-            <div><h2 id="dashboard-deadlines-title">Due next</h2><p className="muted small">A clear heads-up, without the clutter.</p></div>
+          <div><h2 id="dashboard-deadlines-title">Due next</h2><p className="muted small">Assignments and dates coming up.</p></div>
             <Link className="text-link" to="/deadlines">See all <span aria-hidden="true">→</span></Link>
           </div>
           {deadlines.length === 0 ? <p className="empty">Nothing due soon. Enjoy it while it lasts.</p> : deadlines.slice(0, 3).map((d) => {
@@ -137,7 +137,7 @@ export default function Dashboard() {
 
       <section className="dashboard-tools" aria-labelledby="study-tools-title">
         <div className="dashboard-section-heading dashboard-tools-heading">
-          <div><h2 id="study-tools-title">Your study tools</h2><p className="muted small">Pick up where you left off</p></div>
+          <div><h2 id="study-tools-title">Your study tools</h2><p className="muted small">Notes, past papers and course questions.</p></div>
         </div>
         <div className="dashboard-tool-grid">
           {quickTools.map((tool) => <Link className="dashboard-tool" to={tool.to} key={tool.to}>
@@ -163,7 +163,7 @@ export default function Dashboard() {
         </section>
 
         <section className="card dashboard-activity" aria-labelledby="dashboard-activity-title">
-          <div className="dashboard-section-heading"><div><h2 id="dashboard-activity-title">Campus shortcuts</h2><p className="muted small">Stay close to what’s happening</p></div></div>
+          <div className="dashboard-section-heading"><div><h2 id="dashboard-activity-title">Around campus</h2><p className="muted small">Board posts, polls and student support.</p></div></div>
           <Link className="dashboard-activity-link" to="/board"><span className="dashboard-tool-icon"><Icon name="board" size={18} /></span><span><strong>Campus board</strong><small>Posts and student discussions</small></span><span aria-hidden="true">→</span></Link>
           <Link className="dashboard-activity-link" to="/polls"><span className="dashboard-tool-icon"><Icon name="polls" size={18} /></span><span><strong>Polls</strong><small>Share your vote</small></span><span aria-hidden="true">→</span></Link>
           <Link className="dashboard-activity-link" to={user.isAdmin ? '/admin' : '/support'}><span className="dashboard-tool-icon"><Icon name="support" size={18} /></span><span><strong>{user.isAdmin ? 'Student support' : 'Message admin'}</strong><small>Get help or respond to students</small></span><span aria-hidden="true">→</span></Link>
