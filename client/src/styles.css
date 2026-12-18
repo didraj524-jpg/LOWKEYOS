@@ -176,9 +176,10 @@ button { cursor: pointer; }
 .in { width: 100%; min-height: 44px; border: 1px solid var(--border-control); border-radius: 10px; padding: 0 12px; background: var(--surface); color: var(--text); }
 textarea.in { padding: 12px; line-height: 1.55; resize: vertical; }
 .in:focus, button:focus-visible, a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.expandable-search { display: flex; flex: 0 0 auto; align-items: center; align-self: flex-start; width: 46px; height: 46px; min-width: 46px; overflow: hidden; border: 1px solid transparent; border-radius: 999px; background: transparent; color: var(--text); transition: width 360ms cubic-bezier(.2,.8,.2,1), border-color 200ms ease, background-color 200ms ease, box-shadow 200ms ease; }
+.expandable-search { display: flex; flex: 0 0 auto; align-items: center; align-self: flex-start; width: 112px; height: 46px; min-width: 112px; overflow: hidden; border: 1px solid var(--border-control); border-radius: 999px; background: var(--surface-soft); color: var(--text); box-shadow: 0 2px 8px rgb(20 20 40 / 8%); transition: width 360ms cubic-bezier(.2,.8,.2,1), border-color 200ms ease, background-color 200ms ease, box-shadow 200ms ease; }
 .expandable-search.is-open { width: 100%; border-color: var(--border-control); background: var(--surface); box-shadow: 0 4px 16px rgb(20 20 40 / 9%); }
-.expandable-search-icon, .expandable-search-close { display: grid; flex: 0 0 44px; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: transparent; color: var(--secondary); cursor: pointer; }
+.expandable-search-icon, .expandable-search-close { display: flex; flex: 0 0 44px; align-items: center; justify-content: center; gap: 8px; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: transparent; color: var(--secondary); cursor: pointer; }
+.expandable-search-icon { flex: 1 1 auto; width: 100%; padding: 0 15px; border-radius: inherit; font: inherit; font-size: 14px; font-weight: 650; }
 .expandable-search-icon:hover, .expandable-search-close:hover { background: var(--hover-bg); color: var(--text); }
 .expandable-search-icon svg, .expandable-search-leading-icon { width: 21px; height: 21px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .expandable-search-leading-icon { flex: 0 0 20px; margin-left: 13px; color: var(--muted); }
@@ -187,10 +188,11 @@ textarea.in { padding: 12px; line-height: 1.55; resize: vertical; }
 .expandable-search.is-open .expandable-search-input { transform: translateX(0); opacity: 1; }
 .expandable-search-input:focus-visible { outline: 0; }
 .expandable-search:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
-.expandable-search-close { flex-basis: 36px; width: 36px; height: 36px; margin-right: 4px; font-size: 25px; line-height: 1; }
-.course-finder-search .expandable-search { width: 46px; }
+.expandable-search-close { flex-basis: 38px; width: 38px; height: 38px; margin-right: 4px; border-radius: 50%; }
+.expandable-search-close svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.course-finder-search .expandable-search { width: 112px; }
 .course-finder-search .expandable-search.is-open { width: 100%; }
-.library-search.expandable-search { display: flex; width: 46px; }
+.library-search.expandable-search { display: flex; width: 112px; }
 .library-search.expandable-search.is-open { width: 100%; }
 @media (prefers-reduced-motion: reduce) { .expandable-search, .expandable-search-input { transition-duration: .01ms; } }
 .field { display: flex; flex-direction: column; gap: 6px; font-size: 14px; font-weight: 600; flex: 1 1 160px; min-width: 0; }
