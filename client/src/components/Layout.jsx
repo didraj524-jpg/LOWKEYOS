@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../auth.jsx';
 import { api } from '../api.js';
@@ -28,38 +28,6 @@ const DESKTOP_NAV_GROUPS = [
   { label: 'Account', routes: ['/support', '/admin'] },
 ];
 const wallpaperBlobPromises = {};
-
-function NavGlideIndicator({ containerRef, pathname, expanded = false, className = '' }) {
-  const [rect, setRect] = useState(null);
-
-  useLayoutEffect(() => {
-    const container = containerRef.current;
-    if (!container) return undefined;
-    const update = () => {
-      const active = container.querySelector('[aria-current="page"]');
-      if (!active) { setRect(null); return; }
-      const box = container.getBoundingClientRect();
-      const item = active.getBoundingClientRect();
-      setRect({ x: item.left - box.left + container.scrollLeft, y: item.top - box.top + container.scrollTop, width: item.width, height: item.height });
-    };
-    const frame = requestAnimationFrame(update);
-    const observer = new ResizeObserver(update);
-    observer.observe(container);
-    container.querySelectorAll('.nav').forEach((item) => observer.observe(item));
-    window.addEventListener('resize', update);
-    container.addEventListener('scroll', update, true);
-    return () => {
-      cancelAnimationFrame(frame);
-      observer.disconnect();
-      window.removeEventListener('resize', update);
-      container.removeEventListener('scroll', update, true);
-    };
-  }, [containerRef, pathname, expanded]);
-
-  return <span className={`nav-glide-indicator${rect ? ' is-positioned' : ''}${className ? ` ${className}` : ''}`} aria-hidden="true"
-    style={rect ? { width: rect.width, height: rect.height, transform: `translate3d(${rect.x}px, ${rect.y}px, 0)` } : undefined} />;
-}
-
 function loadWallpaperBlob(theme) {
   const wallpaperPath = theme === 'light' ? '/dashboard-wallpaper-light-v2.mp4' : '/dashboard-wallpaper.mp4';
   if (!wallpaperBlobPromises[wallpaperPath]) {
@@ -86,8 +54,6 @@ export default function Layout() {
   const [supportUnreadCount, setSupportUnreadCount] = useState(0);
   const [activityCounts, setActivityCounts] = useState({});
   const [mobileMenuExpanded, setMobileMenuExpanded] = useState(false);
-  const desktopNavRef = useRef(null);
-  const mobileNavRef = useRef(null);
   const [wallpaperSrc, setWallpaperSrc] = useState('');
   const [wallpaperPaused, setWallpaperPaused] = useState(() => localStorage.getItem('campusos_wallpaper_paused') === 'true');
   const wallpaperPausedRef = useRef(wallpaperPaused);
@@ -247,13 +213,6 @@ export default function Layout() {
 
   const visibleNav = NAV.filter((item) => (!offlineMode || !item.adminOnly)
     && (!item.adminOnly || user?.isAdmin) && (!item.studentOnly || !user?.isAdmin));
-  const currentMobileItem = visibleNav.find((item) => item.to === '/'
-    ? pathname === '/'
-    : pathname === item.to || pathname.startsWith(`${item.to}/`));
-  const defaultMobileItems = visibleNav.slice(0, 4);
-  const collapsedMobileItems = !currentMobileItem || defaultMobileItems.some((item) => item.to === currentMobileItem.to)
-    ? defaultMobileItems
-    : [...defaultMobileItems.slice(0, 3), currentMobileItem].sort((left, right) => visibleNav.indexOf(left) - visibleNav.indexOf(right));
   const renderNavLink = (item, mobile = false) => (
     <NavLink key={`${mobile ? 'mobile' : 'desktop'}-${item.to}`} to={item.to} end={item.end}
       className={`nav${mobile ? ' mobile-tab' : ''}`}
@@ -293,8 +252,7 @@ export default function Layout() {
             <AccountMenu user={user} onSignOut={signOut} />
           </div>
         </div>
-        <nav ref={desktopNavRef} className="desktop-nav" aria-label="Main">
-          <NavGlideIndicator containerRef={desktopNavRef} pathname={pathname} className="desktop-nav-indicator" />
+        <nav className="desktop-nav" aria-label="Main">
           {DESKTOP_NAV_GROUPS.map((group) => {
             const items = group.routes.map((route) => visibleNav.find((item) => item.to === route)).filter(Boolean);
             return items.length ? <section className="nav-group" key={group.label} aria-label={group.label}>
@@ -304,8 +262,7 @@ export default function Layout() {
           })}
         </nav>
         <div className="sidebar-spacer" />
-        <div ref={mobileNavRef} className={`mobile-navigation${mobileMenuExpanded ? ' expanded' : ''}`}>
-          <NavGlideIndicator containerRef={mobileNavRef} pathname={pathname} expanded={mobileMenuExpanded} className="mobile-nav-indicator" />
+        <div className={`mobile-navigation${mobileMenuExpanded ? ' expanded' : ''}`}>
           <button className="mobile-navigation-toggle" type="button"
             aria-label={mobileMenuExpanded ? 'Hide navigation options' : 'Show all navigation options'}
             aria-expanded={mobileMenuExpanded} aria-controls="mobile-navigation-options"
@@ -313,7 +270,7 @@ export default function Layout() {
             <Icon name={mobileMenuExpanded ? 'chevronDown' : 'chevronUp'} size={18} />
           </button>
           <nav id="mobile-navigation-options" className="mobile-tab-bar" aria-label="Main navigation">
-            {(mobileMenuExpanded ? visibleNav : collapsedMobileItems).map((item) => renderNavLink(item, true))}
+            {(mobileMenuExpanded ? visibleNav : visibleNav.slice(0, 4)).map((item) => renderNavLink(item, true))}
           </nav>
         </div>
       </aside>
