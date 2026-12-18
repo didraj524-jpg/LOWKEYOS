@@ -5,6 +5,7 @@ import { usePageActivation } from '../components/usePageActivation.js';
 import Icon from '../components/Icon.jsx';
 import { compressSyllabusImage } from '../imageCompression.js';
 import { markActivityRead } from '../notifications.js';
+import LoadingSkeleton from '../components/LoadingSkeleton.jsx';
 
 const MAX_SYLLABUS_IMAGE_BYTES = 300 * 1024;
 const RECENT_UPDATE_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
@@ -302,7 +303,7 @@ export default function Syllabus() {
             </select>
           </label>
         </div>
-        {syllabi === null && !error && <p className="muted">Loading syllabi…</p>}
+        {syllabi === null && !error && <LoadingSkeleton label="Loading syllabi" />}
         {syllabi?.length === 0 && <div className="card empty">No syllabi have been published yet.</div>}
         {syllabi?.length > 0 && visibleSyllabi.length === 0 && <div className="card empty">No syllabi match these filters.</div>}
         {Object.entries(syllabusGroups).map(([folderSubject, entries]) => {

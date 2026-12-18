@@ -33,6 +33,8 @@
   --auth-bg: #1B1B2F;
   --auth-muted: #C9C9DA;
   --subtle-violet: #C9C9DA;
+  --skeleton-base: #E9E7E0;
+  --skeleton-highlight: #F7F6F2;
 }
 :root[data-theme="dark"] {
   color-scheme: dark;
@@ -68,6 +70,8 @@
   --auth-bg: #0C0E13;
   --auth-muted: #D5D8E2;
   --subtle-violet: #D0D1E2;
+  --skeleton-base: #303540;
+  --skeleton-highlight: #414754;
 }
 
 /* CampusOS styles. Colours: ink #1B1B2F, accent #3D3DD8, warm off-white background. */
@@ -562,6 +566,49 @@ body, .sidebar, .main, .card, .dropzone, .library-tools, .subject-folder, .auth-
 .board-upload-spinner { flex: 0 0 16px; width: 16px; height: 16px; border: 2px solid var(--border-control); border-top-color: var(--accent); border-radius: 50%; animation: board-upload-spin .8s linear infinite; }
 @keyframes board-upload-spin { to { transform: rotate(360deg); } }
 @keyframes board-upload-sweep { from { transform: translateX(-100%); } to { transform: translateX(280%); } }
+
+/* ---------- Loading skeletons ---------- */
+.loading-skeleton { width: 100%; display: grid; gap: 16px; }
+.loading-skeleton-cards, .loading-skeleton-rows { display: grid; gap: 14px; }
+.skeleton-card { display: block; min-width: 0; overflow: hidden; border: 1px solid var(--border); border-radius: 18px; background: var(--surface); }
+.skeleton-shape { position: relative; display: block; overflow: hidden; border-radius: 999px; background: var(--skeleton-base); }
+.skeleton-shape::after, .skeleton-card::after { position: absolute; inset: 0; content: ''; transform: translateX(-100%); background: linear-gradient(105deg, transparent 25%, var(--skeleton-highlight) 48%, transparent 72%); animation: skeleton-shimmer 1.5s ease-in-out infinite; }
+.skeleton-card { position: relative; }
+.skeleton-line { width: 72%; height: 13px; margin-top: 12px; }
+.skeleton-line-short { width: 32%; }
+.skeleton-line-medium { width: 52%; }
+.skeleton-line-long { width: 88%; }
+.skeleton-content-card { min-height: 142px; padding: 20px; }
+.skeleton-content-card .skeleton-line:first-child { height: 10px; margin-top: 0; }
+.skeleton-content-card .skeleton-line:nth-child(2) { height: 17px; }
+.skeleton-row { min-height: 74px; padding: 14px 18px; display: flex; align-items: center; gap: 14px; }
+.skeleton-avatar { width: 38px; height: 38px; flex: 0 0 auto; }
+.skeleton-row-copy { flex: 1; }
+.skeleton-row-copy .skeleton-line { margin-top: 0; }
+.skeleton-row-copy .skeleton-line + .skeleton-line { margin-top: 10px; }
+.loading-skeleton-dashboard { gap: 18px; }
+.loading-skeleton-dashboard-top, .loading-skeleton-dashboard-bottom { display: grid; grid-template-columns: minmax(0, 2fr) minmax(250px, 1fr); gap: 18px; }
+.loading-skeleton-dashboard-hero { min-height: 290px; border: 1px solid var(--border); border-radius: 22px; padding: 28px; background: var(--surface); }
+.skeleton-eyebrow { width: 140px; height: 12px; }
+.skeleton-title { width: min(55%, 360px); height: 38px; margin-top: 22px; }
+.loading-skeleton-dashboard-hero .skeleton-line { height: 14px; }
+.skeleton-button { width: 150px; height: 42px; margin-top: 36px; }
+.loading-skeleton-deadlines { min-height: 290px; padding: 26px; }
+.loading-skeleton-deadlines .skeleton-line:first-child { height: 20px; margin-top: 0; }
+.loading-skeleton-tools { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
+.skeleton-tool { min-height: 82px; }
+.skeleton-timetable, .skeleton-shortcuts { min-height: 250px; }
+@keyframes skeleton-shimmer { to { transform: translateX(100%); } }
+@media (max-width: 760px) {
+  .loading-skeleton-dashboard-top, .loading-skeleton-dashboard-bottom { grid-template-columns: 1fr; }
+  .loading-skeleton-dashboard-hero, .loading-skeleton-deadlines { min-height: 200px; padding: 20px; }
+  .loading-skeleton-tools { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .skeleton-tool { min-height: 68px; }
+  .skeleton-timetable, .skeleton-shortcuts { min-height: 170px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .skeleton-shape::after, .skeleton-card::after { animation: none; transform: none; opacity: .28; }
+}
 @media (prefers-reduced-motion: reduce) { .board-upload-spinner, .board-upload-progress.is-indeterminate span { animation-duration: 2.5s; } }
 .board-feed { display: flex; flex-direction: column; gap: 12px; }
 .board-feed-heading { padding: 0 2px; }

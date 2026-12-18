@@ -6,6 +6,7 @@ import { markActivityRead } from '../notifications.js';
 import FilePreviewModal from '../components/FilePreviewModal.jsx';
 import { usePageActivation } from '../components/usePageActivation.js';
 import { compressBoardImage } from '../imageCompression.js';
+import LoadingSkeleton from '../components/LoadingSkeleton.jsx';
 
 const CATEGORIES = [
   ['thought', 'Thought'],
@@ -459,7 +460,7 @@ export default function Board() {
 
       <section className="board-feed" aria-label="Campus posts">
         <div className="board-feed-heading"><h2>Recent conversations</h2><span className="muted small">Newest first</span></div>
-        {posts === null && !error && <p className="muted">Loading the board…</p>}
+        {posts === null && !error && <LoadingSkeleton label="Loading board posts" />}
         {posts?.length === 0 && <div className="card empty">No posts yet. Start the first campus conversation.</div>}
         {posts?.map((post) => (
           <article className={`card board-post${post.status === 'hidden' ? ' board-post-hidden' : ''}`} key={post.id}>

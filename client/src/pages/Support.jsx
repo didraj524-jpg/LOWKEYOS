@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { api } from '../api.js';
 import { usePageActivation } from '../components/usePageActivation.js';
+import LoadingSkeleton from '../components/LoadingSkeleton.jsx';
 
 const MAX_MESSAGE_LENGTH = 4000;
 
@@ -58,7 +59,7 @@ export default function Support() {
         </div>
         <p className="muted small">Please don’t include passwords or other sensitive information. Messages are text-only, up to 4,000 characters.</p>
 
-        {!conversation && !error && <p className="muted">Loading conversation…</p>}
+        {!conversation && !error && <LoadingSkeleton variant="rows" count={3} label="Loading conversation" />}
         {conversation?.messages.length === 0 && <p className="empty">No messages yet. Send a message below to start a conversation with an admin.</p>}
         {!!conversation?.messages.length && (
           <div className="support-messages" role="log" aria-label="Messages with admin" aria-live="polite">

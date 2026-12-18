@@ -5,6 +5,7 @@ import { markActivityRead } from '../notifications.js';
 import { getOfflineTimetable, saveOfflineTimetable } from '../offline.js';
 import { usePageActivation } from '../components/usePageActivation.js';
 import Icon from '../components/Icon.jsx';
+import LoadingSkeleton from '../components/LoadingSkeleton.jsx';
 import { DAYS, DAY_NAMES, timeRange, todayIndex } from '../format.js';
 
 const KINDS = ['Lecture', 'Lab', 'Tutorial'];
@@ -185,7 +186,7 @@ export default function Timetable() {
     }
   };
 
-  if (!personalSlots || !officialSlots) return error ? <p className="error" role="alert">{error}</p> : <p className="muted">Loading…</p>;
+  if (!personalSlots || !officialSlots) return error ? <p className="error" role="alert">{error}</p> : <LoadingSkeleton label="Loading timetable" />;
 
   const todays = slots.filter((s) => s.day === day);
 

@@ -5,6 +5,7 @@ import Icon from '../components/Icon.jsx';
 import { dueLabel } from '../format.js';
 import { markActivityRead } from '../notifications.js';
 import { usePageActivation } from '../components/usePageActivation.js';
+import LoadingSkeleton from '../components/LoadingSkeleton.jsx';
 
 const FILTERS = [['open', 'Open'], ['done', 'Done'], ['all', 'All']];
 const EMPTY_FORM = { title: '', subject: '', due_date: '' };
@@ -170,7 +171,7 @@ export default function Deadlines() {
       </div>
 
       <section className="card">
-        {((section === 'personal' && !deadlines) || (section === 'official' && !officialDeadlines)) && <p className="muted">Loading…</p>}
+        {((section === 'personal' && !deadlines) || (section === 'official' && !officialDeadlines)) && <LoadingSkeleton variant="rows" count={3} label="Loading deadlines" />}
         {((section === 'personal' && deadlines && filtered.length === 0) || (section === 'official' && officialDeadlines && filtered.length === 0)) && (
           <p className="empty">{filter === 'done' ? 'Nothing completed yet.' : section === 'official' ? 'No official deadlines have been published yet.' : 'Nothing here. Add your first deadline above.'}</p>
         )}

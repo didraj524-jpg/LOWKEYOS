@@ -3,6 +3,7 @@ import { api } from '../api.js';
 import { useAuth } from '../auth.jsx';
 import { compressQuestionImage } from '../imageCompression.js';
 import { usePageActivation } from '../components/usePageActivation.js';
+import LoadingSkeleton from '../components/LoadingSkeleton.jsx';
 
 const MAX_IMAGE_BYTES = 500 * 1024;
 const MAX_QUESTION_LENGTH = 4000;
@@ -234,7 +235,7 @@ export default function CourseQuestions() {
             </select>
           </label>
         </div>
-        {questions === null && !error && <p className="muted">Loading course questions…</p>}
+        {questions === null && !error && <LoadingSkeleton label="Loading course questions" />}
         {questions?.length === 0 && <div className="card empty">No questions here yet. Ask the first one.</div>}
         {questions?.map((question) => {
           const canManage = question.is_mine || user?.isAdmin;

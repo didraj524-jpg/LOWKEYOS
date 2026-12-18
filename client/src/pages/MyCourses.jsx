@@ -5,6 +5,7 @@ import { DAY_NAMES, timeRange, dueLabel } from '../format.js';
 import { saveMyCourses, useMyCourses, normalizeSubject } from '../myCourses.js';
 import FilePreviewModal from '../components/FilePreviewModal.jsx';
 import CourseDetailModal from '../components/CourseDetailModal.jsx';
+import LoadingSkeleton from '../components/LoadingSkeleton.jsx';
 
 function isSameSubject(item, selected) {
   return normalizeSubject(item) === normalizeSubject(selected);
@@ -246,7 +247,7 @@ export default function MyCourses() {
       {contentError && <p className="notice error" role="alert">{contentError}</p>}
 
       {!selectedSubject && <section className="card empty">Choose a subject above to see all related course material in one place.</section>}
-      {loadingContent && <section className="card" role="status"><p className="muted">Finding course material…</p></section>}
+      {loadingContent && <LoadingSkeleton label="Finding course material" />}
       {selectedSubject && !loadingContent && courseData && (
         <>
           <div className="course-finder-results-heading">

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { api } from '../api.js';
 import { markActivityRead } from '../notifications.js';
 import { usePageActivation } from '../components/usePageActivation.js';
+import LoadingSkeleton from '../components/LoadingSkeleton.jsx';
 
 const ONLINE_WINDOW_MS = 5 * 60 * 1000;
 
@@ -213,7 +214,7 @@ export default function Admin() {
 
       {section === 'students' && (
         <>
-          {!roster && !error && <p className="muted">Loading student list…</p>}
+          {!roster && !error && <LoadingSkeleton variant="rows" count={4} label="Loading students" />}
           {roster && (
             <>
               <article className="card" style={{ marginBottom: 20 }}>
@@ -275,7 +276,7 @@ export default function Admin() {
         <section className="card">
           <h2>Recent file activity</h2>
           <p className="muted small">These entries confirm a successful download, not that the student read the file. Showing the latest 200.</p>
-          {!views && !error && <p className="muted">Loading activity…</p>}
+          {!views && !error && <LoadingSkeleton variant="rows" count={4} label="Loading activity" />}
           {views && views.views.length === 0 && <p className="empty">No shared files have been downloaded yet.</p>}
           {views?.views.length > 0 && (
             <div style={{ overflowX: 'auto' }}>
@@ -326,7 +327,7 @@ export default function Admin() {
               <span className="small">Give it to the verified student through a trusted campus channel. It expires {new Date(recoveryCode.expiresAt).toLocaleString()}. This code cannot be viewed again after you leave this section.</span>
             </div>
           )}
-          {!recoveryRequests && !error && <p className="muted">Loading requests…</p>}
+          {!recoveryRequests && !error && <LoadingSkeleton variant="rows" count={3} label="Loading requests" />}
           {recoveryRequests?.length === 0 && <p className="empty">No recovery requests yet.</p>}
           {!!recoveryRequests?.length && (
             <div style={{ display: 'grid', gap: 12, marginTop: 16 }}>
@@ -365,7 +366,7 @@ export default function Admin() {
             <button className="ghost" type="button" onClick={() => refreshSupport().catch((err) => setError(err.message))}>Refresh</button>
           </div>
 
-          {!supportThreads && !error && <p className="muted">Loading support messages…</p>}
+          {!supportThreads && !error && <LoadingSkeleton variant="rows" count={4} label="Loading support messages" />}
           {supportThreads?.length === 0 && <p className="empty">No student messages yet.</p>}
           {!!supportThreads?.length && (
             <div className={`support-admin-grid${selectedSupportStudent ? ' has-selection' : ''}`} style={{ marginTop: 18 }}>
@@ -393,7 +394,7 @@ export default function Admin() {
                 {selectedSupportStudent && <button className="ghost support-back-button" type="button"
                   onClick={() => { setSelectedSupportStudent(null); setSupportConversation(null); }}>← All student messages</button>}
                 {!selectedSupportStudent && <p className="muted">Select a student conversation to read and reply.</p>}
-                {selectedSupportStudent && !supportConversation && !error && <p className="muted">Loading conversation…</p>}
+                {selectedSupportStudent && !supportConversation && !error && <LoadingSkeleton variant="rows" count={3} label="Loading conversation" />}
                 {supportConversation && (
                   <>
                     <div className="page-head" style={{ marginBottom: 12 }}>

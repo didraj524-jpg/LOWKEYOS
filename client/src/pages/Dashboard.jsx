@@ -5,6 +5,7 @@ import { useAuth } from '../auth.jsx';
 import { dueLabel, timeRange, todayIndex } from '../format.js';
 import { usePageActivation } from '../components/usePageActivation.js';
 import Icon from '../components/Icon.jsx';
+import LoadingSkeleton from '../components/LoadingSkeleton.jsx';
 
 const dashboardCache = new Map();
 const timeToMinutes = (value) => {
@@ -62,7 +63,7 @@ export default function Dashboard() {
   const dateText = now.toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long' });
 
   if (error && !data) return <p className="error" role="alert">{error}</p>;
-  if (!data) return <p className="muted">Loading…</p>;
+  if (!data) return <LoadingSkeleton variant="dashboard" label="Loading dashboard" />;
 
   const { today_slots: slots, official_today_slots: officialSlots, next_deadlines: personalDeadlines, official_next_deadlines: officialDeadlines, counts } = data;
   const deadlines = [

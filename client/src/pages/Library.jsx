@@ -5,6 +5,7 @@ import FilePreviewModal from '../components/FilePreviewModal.jsx';
 import { usePageActivation } from '../components/usePageActivation.js';
 import { fileSize } from '../format.js';
 import { markActivityRead } from '../notifications.js';
+import LoadingSkeleton from '../components/LoadingSkeleton.jsx';
 
 const FILTERS = [['all', 'All'], ['Notes', 'Notes'], ['PYQ', 'PYQs'], ['saved', 'Saved']];
 const EMPTY_FORM = { title: '', subject: '', chapter: '', kind: 'PYQ', year: '' };
@@ -644,7 +645,7 @@ export default function Library() {
       <p className="muted small">Downloads of shared notes and PYQs are recorded and visible to admins.</p>
 
       <section className="card">
-        {!items && <p className="muted">Loading…</p>}
+        {!items && <LoadingSkeleton label="Loading files" />}
         {items && visibleItems.length > 0 && <p className="muted small library-result-count">{visibleItems.length} {visibleItems.length === 1 ? 'file' : 'files'} found</p>}
         {items && visibleItems.length === 0 && (
           <p className="empty">

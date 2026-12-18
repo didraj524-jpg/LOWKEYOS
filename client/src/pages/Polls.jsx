@@ -3,6 +3,7 @@ import { api } from '../api.js';
 import { useAuth } from '../auth.jsx';
 import { markActivityRead } from '../notifications.js';
 import { usePageActivation } from '../components/usePageActivation.js';
+import LoadingSkeleton from '../components/LoadingSkeleton.jsx';
 
 const prettyDate = (value) => new Date(value).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
 const localDateTime = (date) => {
@@ -165,7 +166,7 @@ export default function Polls() {
       )}
 
       <div className="poll-feed-heading"><h2>Open and recent polls</h2>{polls && <span className="muted small">{polls.length} poll{polls.length === 1 ? '' : 's'}</span>}</div>
-      {polls === null ? <p className="center-note">Loading polls…</p> : polls.length === 0 ? (
+      {polls === null ? <LoadingSkeleton label="Loading polls" /> : polls.length === 0 ? (
         <div className="card poll-empty"><h3>No polls yet</h3><p className="muted">When an admin posts a poll, it will show up here.</p></div>
       ) : (
         <div className="poll-feed">

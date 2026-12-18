@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api } from '../api.js';
 import { useAuth } from '../auth.jsx';
+import LoadingSkeleton from '../components/LoadingSkeleton.jsx';
 
 const storageKeyFor = (userId) => 'lowkeyos:personal-notes:v1:' + userId;
 
@@ -197,7 +198,7 @@ export default function Notes() {
               </div>
             </>
           ) : (
-            <p className="empty">{notes === null ? 'Loading notes…' : 'Select a note, or create a new one.'}</p>
+              notes === null ? <LoadingSkeleton variant="rows" count={3} label="Loading notes" /> : <p className="empty">Select a note, or create a new one.</p>
           )}
         </div>
       </div>
