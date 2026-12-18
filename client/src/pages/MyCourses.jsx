@@ -6,6 +6,7 @@ import { saveMyCourses, useMyCourses, normalizeSubject } from '../myCourses.js';
 import FilePreviewModal from '../components/FilePreviewModal.jsx';
 import CourseDetailModal from '../components/CourseDetailModal.jsx';
 import LoadingSkeleton from '../components/LoadingSkeleton.jsx';
+import ExpandableSearch from '../components/ExpandableSearch.jsx';
 
 function isSameSubject(item, selected) {
   return normalizeSubject(item) === normalizeSubject(selected);
@@ -253,7 +254,7 @@ export default function MyCourses() {
           <div className="course-finder-results-heading">
             <div><h2>{selectedSubject}</h2><p className="muted small">{total} related {total === 1 ? 'item' : 'items'}</p></div>
             <label className="field course-finder-search">Search this course
-              <input className="in" type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search classes, files, or questions…" />
+              <ExpandableSearch label="Search this course" value={search} onChange={setSearch} placeholder="Search classes, files, or questions…" />
             </label>
           </div>
 

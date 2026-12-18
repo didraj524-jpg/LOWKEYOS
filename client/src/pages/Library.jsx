@@ -6,6 +6,7 @@ import { usePageActivation } from '../components/usePageActivation.js';
 import { fileSize } from '../format.js';
 import { markActivityRead } from '../notifications.js';
 import LoadingSkeleton from '../components/LoadingSkeleton.jsx';
+import ExpandableSearch from '../components/ExpandableSearch.jsx';
 
 const FILTERS = [['all', 'All'], ['Notes', 'Notes'], ['PYQ', 'PYQs'], ['saved', 'Saved']];
 const EMPTY_FORM = { title: '', subject: '', chapter: '', kind: 'PYQ', year: '' };
@@ -608,10 +609,7 @@ export default function Library() {
       </p>}
 
       <section className="library-tools">
-        <label className="library-search">
-          <span className="visually-hidden">Search notes and papers</span>
-          <input className="in" type="search" placeholder="Search files, subjects, or chapters" value={q} onChange={(e) => setQ(e.target.value)} />
-        </label>
+        <ExpandableSearch className="library-search" label="Search notes and papers" placeholder="Search files, subjects, or chapters" value={q} onChange={setQ} />
         <div className="chips">
         {FILTERS.map(([key, label]) => (
           <button key={key} className={`chip${filter === key ? ' on' : ''}`} onClick={() => setFilter(key)}>{label}</button>

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { api } from '../api.js';
 import { useAuth } from '../auth.jsx';
 import LoadingSkeleton from '../components/LoadingSkeleton.jsx';
+import ExpandableSearch from '../components/ExpandableSearch.jsx';
 
 const storageKeyFor = (userId) => 'lowkeyos:personal-notes:v1:' + userId;
 
@@ -173,10 +174,7 @@ export default function Notes() {
       <div className="notes-layout">
         <div className="card notes-list">
           <button className="btn" onClick={create} disabled={notes === null}>New note</button>
-          <label>
-            <span className="visually-hidden">Search my notes</span>
-            <input className="in" type="search" placeholder="Search my notes" value={q} onChange={(e) => setQ(e.target.value)} />
-          </label>
+          <ExpandableSearch label="Search my notes" placeholder="Search my notes" value={q} onChange={setQ} />
           {notes && visibleNotes.length === 0 && <p className="empty">{q ? 'No notes match your search.' : 'No notes yet.'}</p>}
           {visibleNotes.map((note) => (
             <button key={note.id} className={'nav' + (String(note.id) === String(selectedId) ? ' active' : '')} onClick={() => select(note.id)}>
