@@ -43,11 +43,16 @@ async function makeAvatar(file) {
 }
 
 export function ThemeToggleButton({ theme, onToggle }) {
-  const nextTheme = theme === 'dark' ? 'light' : 'dark';
+  const dark = theme === 'dark';
   return (
-    <button className="theme-top-toggle" type="button" onClick={onToggle} aria-label={`Switch to ${nextTheme} mode`}>
-      <span aria-hidden="true">{theme === 'dark' ? '☀️' : '🌙'}</span>
-      <span>{theme === 'dark' ? 'Light' : 'Dark'}</span>
+    <button className={`theme-top-toggle${dark ? ' is-dark' : ''}`} type="button" onClick={onToggle}
+      role="switch" aria-checked={dark} aria-label="Dark mode">
+      <span className="theme-switch-track" aria-hidden="true">
+        <span className="theme-switch-sun">☀</span>
+        <span className="theme-switch-moon">☾</span>
+        <span className="theme-switch-thumb" />
+      </span>
+      <span className="theme-switch-label">{dark ? 'Dark' : 'Light'}</span>
     </button>
   );
 }

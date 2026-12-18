@@ -420,16 +420,17 @@ function UploadForm({ onDone, onCancel, folders, resources }) {
         <label className="field" style={{ flexBasis: 120 }}>Year (optional)
           <input className="in" type="number" min="1990" max="2100" value={form.year} onChange={update('year')} />
         </label>
-        <label className="field" style={{ flexBasis: 260 }}>File (PDF, PNG, JPG or WEBP, up to 50 MB)
-          <input className="in" type="file" accept=".pdf,.png,.jpg,.jpeg,.webp" onChange={(event) => {
+        <div className="field" style={{ flexBasis: 260 }}>
+          <label htmlFor="resource-upload-file">File (PDF, PNG, JPG or WEBP, up to 50 MB)</label>
+          <input id="resource-upload-file" className="in" type="file" accept=".pdf,.png,.jpg,.jpeg,.webp" onChange={(event) => {
             const selected = event.target.files?.[0] || null;
             setFile(selected);
             startPdfCompression(selected);
           }} style={{ padding: '8px 12px' }} />
           {file && <span className="muted small">Selected: {fileSize(file.size)}</span>}
           {file?.type === 'application/pdf' && form.kind === 'PYQ' && (
-            <label className="small">
-              <input type="checkbox" checked={uploadOriginal} onChange={(event) => {
+            <label className="small upload-original-toggle">
+              <input type="checkbox" role="switch" aria-checked={uploadOriginal} checked={uploadOriginal} onChange={(event) => {
                 const useOriginal = event.target.checked;
                 setUploadOriginal(useOriginal);
                 if (useOriginal) {
@@ -438,8 +439,9 @@ function UploadForm({ onDone, onCancel, folders, resources }) {
                 } else {
                   startPdfCompression(file, form.kind, true);
                 }
-              }} />{' '}
-              Upload original PDF (preserve scan quality)
+              }} />
+              <span className="toggle-switch-track" aria-hidden="true" />
+              <span>Upload original PDF (preserve scan quality)</span>
             </label>
           )}
           {compressionInfo?.status === 'checking' && <span className="muted small" role="status">
@@ -451,7 +453,7 @@ function UploadForm({ onDone, onCancel, folders, resources }) {
           {compressionInfo?.status === 'original' && compressionInfo.reason && <span className="muted small" role="status">
             PDF ready to upload · {fileSize(file?.size || 0)}. {compressionInfo.reason}
           </span>}
-        </label>
+        </div>
       </div>
       {duplicates.length > 0 && <div className="card" role="status">
         <strong>Possible duplicate</strong>: {duplicates.length} {form.kind === 'PYQ' ? 'paper' : 'notes file'}{duplicates.length === 1 ? '' : 's'} already exist for {form.subject}{form.year ? ` (${form.year})` : ''}. Check the list before sharing another copy.

@@ -156,8 +156,9 @@ export default function Polls() {
               <input className="in" type="datetime-local" min={localDateTime(new Date(Date.now() + 60_000))} value={closesAt} onChange={(event) => setClosesAt(event.target.value)} />
             </label>
             <label className="poll-privacy-toggle">
-              <input type="checkbox" checked={showVoters} onChange={(event) => setShowVoters(event.target.checked)} />
-              <span><strong>Show who voted</strong><small>{showVoters ? 'Everyone can see names and choices' : 'Anonymous: everyone sees totals only'}</small></span>
+              <input type="checkbox" role="switch" aria-checked={showVoters} checked={showVoters} onChange={(event) => setShowVoters(event.target.checked)} />
+              <span className="toggle-switch-track" aria-hidden="true" />
+              <span className="poll-privacy-copy"><strong>Show who voted</strong><small>{showVoters ? 'Everyone can see names and choices' : 'Anonymous: everyone sees totals only'}</small></span>
             </label>
             <button className="btn" type="submit" disabled={busyCreate}>{busyCreate ? 'Creating…' : 'Publish poll'}</button>
           </div>
