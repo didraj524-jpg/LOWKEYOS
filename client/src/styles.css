@@ -168,6 +168,9 @@ button { cursor: pointer; }
 .nav { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 44px; padding: 0 12px; border: 0; border-radius: 10px; background: transparent; color: var(--secondary); font-weight: 500; text-align: left; text-decoration: none; }
 .nav:hover { background: var(--hover-bg); }
 .nav.on, .nav.active { background: var(--accent-soft); color: var(--accent-text); font-weight: 600; }
+.sidebar .nav { position: relative; }
+.sidebar .nav::before { position: absolute; top: 10px; bottom: 10px; left: 0; width: 3px; transform: scaleY(.55); border-radius: 0 4px 4px 0; background: var(--accent); content: ''; opacity: 0; transition: opacity 160ms ease, transform 240ms cubic-bezier(.2,.8,.2,1); }
+.sidebar .nav.on::before, .sidebar .nav.active::before { transform: scaleY(1); opacity: 1; }
 .chip { min-height: 44px; padding: 0 18px; border-radius: 999px; border: 1px solid var(--border-control); background: var(--surface); color: var(--text); font-weight: 500; }
 .chip.on { background: var(--selected-bg); color: var(--selected-text); border-color: var(--selected-bg); }
 .chips { display: flex; flex-wrap: wrap; gap: 8px; }
@@ -424,13 +427,13 @@ body, .sidebar, .main, .card, .dropzone, .library-tools, .subject-folder, .auth-
 }
 
 /* ---------- Figma follow-through: navigation, course finder and student spaces ---------- */
-.desktop-nav { position: relative; display: flex; flex-direction: column; gap: 15px; isolation: isolate; }
-.desktop-nav .nav-group { position: relative; z-index: 1; }
+.desktop-nav { display: flex; flex-direction: column; gap: 15px; }
 .nav-group { display: flex; flex-direction: column; gap: 5px; }
 .nav-group-label { margin: 0 12px 2px; color: var(--muted); font-family: Inter, system-ui, sans-serif; font-size: 10px; font-weight: 700; letter-spacing: .09em; line-height: 1.4; text-transform: uppercase; }
 .desktop-nav .nav { min-height: 42px; border: 1px solid transparent; border-radius: 10px; transition: color 140ms ease, background-color 140ms ease, border-color 140ms ease; }
 .desktop-nav .nav:hover { background: var(--hover-bg); color: var(--text); }
-.desktop-nav .nav.active, .desktop-nav .nav.on { background: transparent; color: var(--accent-text); }
+.desktop-nav .nav.active, .desktop-nav .nav.on { background: var(--selected-bg); color: var(--selected-text); }
+.desktop-nav .nav.active::before, .desktop-nav .nav.on::before { top: 7px; bottom: 7px; }
 .admin-page { width: 100%; }
 .admin-page-support .support-admin-grid { gap: 14px; margin-top: 16px; }
 .admin-page-support .support-thread-list { max-height: min(68vh, 700px); padding: 2px; }
@@ -651,7 +654,7 @@ body, .sidebar, .main, .card, .dropzone, .library-tools, .subject-folder, .auth-
 }
 @media (prefers-reduced-motion: reduce) {
   .skeleton-shape::after, .skeleton-card::after { animation: none; transform: none; opacity: .28; }
-  .btn:not(:disabled), .ghost:not(:disabled), .chip, .nav, .install-app-button:not(:disabled) { transition: none; }
+  .btn:not(:disabled), .ghost:not(:disabled), .chip, .nav, .install-app-button:not(:disabled), .sidebar .nav::before { transition: none; }
   .btn:active:not(:disabled), .ghost:active:not(:disabled), .chip:active, .nav:active, .install-app-button:active:not(:disabled), .chip:not(.on):hover, .btn:hover:not(:disabled), .ghost:hover:not(:disabled), .install-app-button:hover:not(:disabled) { transform: none; }
 }
 
@@ -659,12 +662,10 @@ body, .sidebar, .main, .card, .dropzone, .library-tools, .subject-folder, .auth-
 .glide-tabs { position: relative; isolation: isolate; }
 .glide-tabs-indicator { position: absolute; z-index: 0; top: 0; left: 0; border-radius: 999px; background: var(--accent-soft); box-shadow: 0 3px 12px rgb(15 18 28 / 16%); opacity: 0; pointer-events: none; transition: transform 380ms cubic-bezier(.22, 1, .36, 1), width 300ms cubic-bezier(.22, 1, .36, 1), height 300ms ease, opacity 100ms ease; }
 .glide-tabs-indicator.is-positioned { opacity: 1; }
-.nav-glide-indicator { position: absolute; z-index: 0; top: 0; left: 0; border: 1px solid var(--border); border-radius: 11px; background: var(--accent-soft); box-shadow: 0 3px 14px rgb(15 18 28 / 14%); opacity: 0; pointer-events: none; transition: transform 400ms cubic-bezier(.22, 1, .36, 1), width 300ms cubic-bezier(.22, 1, .36, 1), height 300ms ease, opacity 120ms ease; }
-.nav-glide-indicator.is-positioned { opacity: 1; }
 .glide-tabs > .chip, .timetable-page > .glide-tabs[role="tablist"] > .chip, .deadlines-page > .glide-tabs[role="tablist"] > .chip { position: relative; z-index: 1; border-color: transparent; background: transparent; box-shadow: none; transition: color 180ms ease, transform 150ms cubic-bezier(.2,.8,.2,1); }
 .glide-tabs > .chip.on, .timetable-page > .glide-tabs[role="tablist"] > .chip.on, .deadlines-page > .glide-tabs[role="tablist"] > .chip.on { border-color: transparent; background: transparent; color: var(--accent-text); box-shadow: none; }
 @media (prefers-reduced-motion: reduce) {
-  .glide-tabs-indicator, .nav-glide-indicator, .glide-tabs > .chip { transition: none; }
+  .glide-tabs-indicator, .glide-tabs > .chip { transition: none; }
 }
 @media (prefers-reduced-motion: reduce) { .board-upload-spinner, .board-upload-progress.is-indeterminate span { animation-duration: 2.5s; } }
 .board-feed { display: flex; flex-direction: column; gap: 12px; }
@@ -748,13 +749,13 @@ body, .sidebar, .main, .card, .dropzone, .library-tools, .subject-folder, .auth-
   .account-menu-trigger { width: 42px; height: 42px; }
   .main { flex: 1 0 auto; width: 100%; padding: 20px 16px calc(78px + env(safe-area-inset-bottom)); gap: 18px; }
   .shell.mobile-menu-expanded .main { padding-bottom: calc(190px + env(safe-area-inset-bottom)); }
-  .mobile-navigation { position: fixed; z-index: 60; right: 0; bottom: 0; left: 0; display: flex; flex-direction: column; align-items: stretch; isolation: isolate; padding-bottom: env(safe-area-inset-bottom); border-top: 1px solid var(--border); background: var(--surface); box-shadow: 0 -6px 24px rgb(20 20 40 / 8%); }
-  .mobile-navigation-toggle { position: absolute; z-index: 2; top: -23px; right: 10px; left: auto; display: flex; align-items: center; justify-content: center; width: 48px; height: 24px; padding: 0; transform: none; border: 1px solid var(--border); border-bottom: 0; border-radius: 12px 12px 0 0; background: var(--surface); color: var(--secondary); }
+  .mobile-navigation { position: fixed; z-index: 60; right: 0; bottom: 0; left: 0; display: flex; flex-direction: column; align-items: stretch; padding-bottom: env(safe-area-inset-bottom); border-top: 1px solid var(--border); background: var(--surface); box-shadow: 0 -6px 24px rgb(20 20 40 / 8%); }
+  .mobile-navigation-toggle { position: absolute; top: -23px; right: 10px; left: auto; display: flex; align-items: center; justify-content: center; width: 48px; height: 24px; padding: 0; transform: none; border: 1px solid var(--border); border-bottom: 0; border-radius: 12px 12px 0 0; background: var(--surface); color: var(--secondary); }
   .mobile-navigation-toggle:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-  .mobile-tab-bar { position: relative; z-index: 1; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-auto-rows: minmax(50px, auto); align-items: center; min-height: 58px; padding: 3px 8px 2px; overflow: hidden; border: 0; background: transparent; box-shadow: none; }
+  .mobile-tab-bar { position: static; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-auto-rows: minmax(50px, auto); align-items: center; min-height: 58px; padding: 3px 8px 2px; overflow: hidden; border: 0; background: transparent; box-shadow: none; }
   .mobile-navigation.expanded .mobile-tab-bar { max-height: 48dvh; overflow-y: auto; padding-bottom: 8px; }
   .mobile-tab { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; width: 100%; min-width: 0; min-height: 46px; padding: 4px 2px; border-radius: 10px; font-size: 10px; line-height: 1.2; }
-  .mobile-tab.active, .mobile-tab.on { background: transparent; color: var(--accent-text); font-weight: 650; box-shadow: none; }
+  .mobile-tab.active, .mobile-tab.on { box-shadow: inset 0 0 0 1px var(--accent); }
   .mobile-tab svg { width: 20px; height: 20px; flex: none; }
   .mobile-tab > span:not(.notification-badge) { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .mobile-tab .notification-badge { position: absolute; top: 0; left: calc(50% + 7px); min-width: 16px; height: 16px; margin: 0; padding: 0 4px; font-size: 9px; }
