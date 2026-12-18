@@ -7,6 +7,7 @@ import { fileSize } from '../format.js';
 import { markActivityRead } from '../notifications.js';
 import LoadingSkeleton from '../components/LoadingSkeleton.jsx';
 import ExpandableSearch from '../components/ExpandableSearch.jsx';
+import { rankSmartMatches } from '../search.js';
 
 const FILTERS = [['all', 'All'], ['Notes', 'Notes'], ['PYQ', 'PYQs'], ['saved', 'Saved']];
 const EMPTY_FORM = { title: '', subject: '', chapter: '', kind: 'PYQ', year: '' };
@@ -506,6 +507,8 @@ export default function Library() {
   const [preview, setPreview] = useState(null);
   const [previewingId, setPreviewingId] = useState(null);
   const [lastUploadSummary, setLastUploadSummary] = useState(null);
+  const [searchPending, setSearchPending] = useState(false);
+  const [fuzzyFallback, setFuzzyFallback] = useState(false);
 
   useEffect(() => { markActivityRead('files'); }, []);
   usePageActivation('/library', () => setReload((current) => current + 1));
@@ -525,6 +528,7 @@ export default function Library() {
 
   // Search and filters run on the server (so they stay fast with thousands of files).
   useEffect(() => {
+    let active = true;
     const params = new URLSearchParams();
     if (q.trim()) params.set('q', q.trim());
     if (filter === 'Notes' || filter === 'PYQ') params.set('kind', filter);
@@ -532,10 +536,33 @@ export default function Library() {
     if (subject) params.set('subject', subject);
     if (chapter) params.set('chapter', chapter);
     if (year) params.set('year', year);
-    const t = setTimeout(() => {
-      api.get(`/resources?${params}`).then((d) => setItems(d.resources)).catch((e) => setError(e.message));
-    }, q ? 250 : 0);
-    return () => clearTimeout(t);
+    setSearchPending(Boolean(q.trim()));
+    setFuzzyFallback(false);
+    const t = setTimeout(async () => {
+      try {
+        const result = await api.get(`/resources?${params}`);
+        let found = result.resources || [];
+        let suggested = false;
+        if (!found.length && q.trim()) {
+          const broadParams = new URLSearchParams(params);
+          broadParams.delete('q');
+          broadParams.set('limit', '300');
+          const broadResult = await api.get(`/resources?${broadParams}`);
+          found = rankSmartMatches(broadResult.resources || [], q, (resource) => `${resource.title} ${resource.subject} ${resource.chapter || ''} ${resource.kind} ${resource.year || ''}`).slice(0, 16);
+          suggested = found.length > 0;
+        }
+        if (active) {
+          setItems(found);
+          setFuzzyFallback(suggested);
+          setError('');
+        }
+      } catch (err) {
+        if (active) setError(err.message);
+      } finally {
+        if (active) setSearchPending(false);
+      }
+    }, q.trim() ? 180 : 0);
+    return () => { active = false; clearTimeout(t); };
   }, [q, filter, subject, chapter, year, reload]);
 
   const clearFilters = () => {
@@ -609,7 +636,7 @@ export default function Library() {
       </p>}
 
       <section className="library-tools">
-        <ExpandableSearch className="library-search" label="Search notes and papers" placeholder="Search files, subjects, or chapters" value={q} onChange={setQ} />
+        <ExpandableSearch className="library-search" label="Search notes and papers" placeholder="Search files, subjects, or chapters" value={q} onChange={setQ} suggestions={folders.flatMap((folder) => [folder.subject, ...(folder.chapters || [])])} />
         <div className="chips">
         {FILTERS.map(([key, label]) => (
           <button key={key} className={`chip${filter === key ? ' on' : ''}`} onClick={() => setFilter(key)}>{label}</button>
@@ -643,14 +670,15 @@ export default function Library() {
       <p className="muted small">Downloads of shared notes and PYQs are recorded and visible to admins.</p>
 
       <section className="card">
-        {!items && <LoadingSkeleton label="Loading files" />}
-        {items && visibleItems.length > 0 && <p className="muted small library-result-count">{visibleItems.length} {visibleItems.length === 1 ? 'file' : 'files'} found</p>}
-        {items && visibleItems.length === 0 && (
+        {(!items || searchPending) && <LoadingSkeleton variant="rows" count={3} label={searchPending ? 'Searching files' : 'Loading files'} />}
+        {items && !searchPending && fuzzyFallback && <p className="muted small library-result-count">No exact matches. Showing the closest matches.</p>}
+        {items && !searchPending && !fuzzyFallback && visibleItems.length > 0 && <p className="muted small library-result-count">{visibleItems.length} {visibleItems.length === 1 ? 'file' : 'files'} found</p>}
+        {items && !searchPending && visibleItems.length === 0 && (
           <p className="empty">
             {filter === 'saved' && !q && !subject && !chapter && !year ? 'You have not saved anything yet. Tap the bookmark on a file.' : hasFilters ? 'Nothing matches these filters yet.' : 'No files yet. Be the first to share one.'}
           </p>
         )}
-        {visibleItems.length > 0 && Object.values(visibleItems.reduce((groups, resource) => {
+        {!searchPending && visibleItems.length > 0 && Object.values(visibleItems.reduce((groups, resource) => {
           const key = resource.subject.trim().toLocaleLowerCase();
           if (!groups[key]) groups[key] = { name: resource.subject.trim(), files: [] };
           groups[key].files.push(resource);

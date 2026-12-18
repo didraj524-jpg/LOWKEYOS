@@ -7,6 +7,7 @@ import FilePreviewModal from '../components/FilePreviewModal.jsx';
 import CourseDetailModal from '../components/CourseDetailModal.jsx';
 import LoadingSkeleton from '../components/LoadingSkeleton.jsx';
 import ExpandableSearch from '../components/ExpandableSearch.jsx';
+import { rankSmartMatches } from '../search.js';
 
 function isSameSubject(item, selected) {
   return normalizeSubject(item) === normalizeSubject(selected);
@@ -118,20 +119,18 @@ export default function MyCourses() {
 
   const visible = useMemo(() => {
     if (!courseData) return null;
-    const needle = search.trim().toLocaleLowerCase();
-    const keep = (item, text) => !needle || text.toLocaleLowerCase().includes(needle);
-    const schedule = [...courseData.personalSlots, ...courseData.officialSlots]
-      .filter((slot) => keep(slot, `${slot.subject} ${slot.room} ${slot.kind} ${slot.schedule}`))
+    const find = (items, getText) => rankSmartMatches(items, search, getText);
+    const schedule = find([...courseData.personalSlots, ...courseData.officialSlots], (slot) => `${slot.subject} ${slot.room} ${slot.kind} ${slot.schedule}`)
       .sort((a, b) => a.day - b.day || a.start_time.localeCompare(b.start_time));
     return {
       schedule,
-      syllabi: courseData.syllabi.filter((entry) => keep(entry, `${entry.subject} ${entry.exam_type} ${entry.content_text || ''} ${entry.file_name || ''}`)),
-      resources: courseData.resources.filter((resource) => keep(resource, `${resource.title} ${resource.kind} ${resource.chapter || ''} ${resource.year || ''}`)),
-      questions: courseData.questions.filter((question) => keep(question, `${question.subject} ${question.body} ${question.author_name}`)),
-      deadlines: [
+      syllabi: find(courseData.syllabi, (entry) => `${entry.subject} ${entry.exam_type} ${entry.content_text || ''} ${entry.file_name || ''}`),
+      resources: find(courseData.resources, (resource) => `${resource.title} ${resource.kind} ${resource.chapter || ''} ${resource.year || ''}`),
+      questions: find(courseData.questions, (question) => `${question.subject} ${question.body} ${question.author_name}`),
+      deadlines: find([
         ...courseData.personalDeadlines.map((deadline) => ({ ...deadline, scope: 'personal' })),
         ...courseData.officialDeadlines.map((deadline) => ({ ...deadline, scope: 'official' })),
-      ].filter((deadline) => keep(deadline, `${deadline.title} ${deadline.subject} ${deadline.scope}`)),
+      ], (deadline) => `${deadline.title} ${deadline.subject} ${deadline.scope}`),
     };
   }, [courseData, search]);
 
@@ -254,7 +253,13 @@ export default function MyCourses() {
           <div className="course-finder-results-heading">
             <div><h2>{selectedSubject}</h2><p className="muted small">{total} related {total === 1 ? 'item' : 'items'}</p></div>
             <label className="field course-finder-search">Search this course
-              <ExpandableSearch label="Search this course" value={search} onChange={setSearch} placeholder="Search classes, files, or questions…" />
+              <ExpandableSearch label="Search this course" value={search} onChange={setSearch} placeholder="Search classes, files, or questions…" suggestions={[
+                ...courseData.resources.map((resource) => resource.title),
+                ...courseData.syllabi.map((entry) => `${entry.subject} ${entry.exam_type}`),
+                ...courseData.questions.map((question) => question.body.slice(0, 96)),
+                ...courseData.personalSlots.map((slot) => slot.subject),
+                ...courseData.officialSlots.map((slot) => slot.subject),
+              ]} />
             </label>
           </div>
 

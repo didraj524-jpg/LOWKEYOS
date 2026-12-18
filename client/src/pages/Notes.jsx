@@ -3,6 +3,7 @@ import { api } from '../api.js';
 import { useAuth } from '../auth.jsx';
 import LoadingSkeleton from '../components/LoadingSkeleton.jsx';
 import ExpandableSearch from '../components/ExpandableSearch.jsx';
+import { rankSmartMatches } from '../search.js';
 
 const storageKeyFor = (userId) => 'lowkeyos:personal-notes:v1:' + userId;
 
@@ -105,7 +106,7 @@ export default function Notes() {
   useEffect(() => () => { flush(); }, [flush]);
 
   const visibleNotes = notes
-    ? notes.filter((note) => (note.title + ' ' + note.body).toLowerCase().includes(q.trim().toLowerCase()))
+    ? rankSmartMatches(notes, q, (note) => `${note.title} ${note.body}`)
     : [];
 
   const edit = (field) => (e) => {
@@ -174,7 +175,7 @@ export default function Notes() {
       <div className="notes-layout">
         <div className="card notes-list">
           <button className="btn" onClick={create} disabled={notes === null}>New note</button>
-          <ExpandableSearch label="Search my notes" placeholder="Search my notes" value={q} onChange={setQ} />
+          <ExpandableSearch label="Search my notes" placeholder="Search my notes" value={q} onChange={setQ} suggestions={notes?.map((note) => note.title) || []} />
           {notes && visibleNotes.length === 0 && <p className="empty">{q ? 'No notes match your search.' : 'No notes yet.'}</p>}
           {visibleNotes.map((note) => (
             <button key={note.id} className={'nav' + (String(note.id) === String(selectedId) ? ' active' : '')} onClick={() => select(note.id)}>

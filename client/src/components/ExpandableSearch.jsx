@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
+import { rankSmartMatches, smartSearchScore } from '../search.js';
 
-export default function ExpandableSearch({ value, onChange, placeholder, label, className = '' }) {
+export default function ExpandableSearch({ value, onChange, placeholder, label, className = '', suggestions = [] }) {
   const [open, setOpen] = useState(Boolean(value));
   const rootRef = useRef(null);
   const inputRef = useRef(null);
@@ -12,6 +13,13 @@ export default function ExpandableSearch({ value, onChange, placeholder, label, 
   useEffect(() => {
     if (open) inputRef.current?.focus();
   }, [open]);
+
+  const rankedSuggestions = value.trim().length >= 3
+    ? rankSmartMatches([...new Set(suggestions)], value, (suggestion) => suggestion)
+      .filter((suggestion) => suggestion.toLocaleLowerCase() !== value.trim().toLocaleLowerCase())
+      .filter((suggestion) => smartSearchScore(suggestion, value) > 0)
+      .slice(0, 3)
+    : [];
 
   useEffect(() => {
     if (!open) return undefined;
@@ -49,6 +57,15 @@ export default function ExpandableSearch({ value, onChange, placeholder, label, 
           <button className="expandable-search-close" type="button" aria-label="Minimize search" title="Minimize search" onClick={() => setOpen(false)}>
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 15 6-6 6 6" /></svg>
           </button>
+          {rankedSuggestions.length > 0 && (
+            <div className="search-suggestions" role="listbox" aria-label="Suggested searches">
+              {rankedSuggestions.map((suggestion) => (
+                <button key={suggestion} type="button" role="option" className="search-suggestion" onClick={() => onChange(suggestion)}>
+                  <span aria-hidden="true">↗</span> {suggestion}
+                </button>
+              ))}
+            </div>
+          )}
         </>
       )}
     </div>

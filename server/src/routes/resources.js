@@ -133,6 +133,8 @@ router.get('/', asyncHandler(async (req, res) => {
   if (typeof req.query.year === 'string' && /^\d{4}$/.test(req.query.year)) {
     add('r.year = ?', Number(req.query.year));
   }
+  const requestedLimit = Number(req.query.limit);
+  const resultLimit = Number.isInteger(requestedLimit) ? Math.max(1, Math.min(requestedLimit, 300)) : 100;
 
   const resources = await query(
     `SELECT r.id, r.title, r.subject, r.chapter, r.kind, r.year, r.file_name, r.mime_type, r.size_bytes, r.created_at,
@@ -144,8 +146,8 @@ router.get('/', asyncHandler(async (req, res) => {
        LEFT JOIN bookmarks b ON b.resource_id = r.id AND b.user_id = $1
       ${where.length ? 'WHERE ' + where.join(' AND ') : ''}
       ORDER BY r.created_at DESC
-      LIMIT 100`,
-    values,
+      LIMIT $${values.length + 1}`,
+    [...values, resultLimit],
   );
   res.json({ resources });
 }));
