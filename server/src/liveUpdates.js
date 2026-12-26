@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { sendCampusPush } from './push.js';
 
 const clients = new Map();
 const HEARTBEAT_MS = 25_000;
@@ -62,6 +63,18 @@ export function notifySuccessfulWrites(req, res, next) {
     if (!kind) return;
     const privateWrite = kind.startsWith('personal-');
     publishUpdate(kind, { userId: privateWrite ? req.userId : null });
+    const path = req.originalUrl.split('?')[0];
+    const pushKind = (method === 'PUT' && /^\/api\/syllabi\/\d+$|^\/api\/timetable\/official\/\d+$|^\/api\/deadlines\/official\/\d+$/.test(path))
+      ? kind : method === 'POST' && (
+      /^\/api\/board\/posts$|^\/api\/board\/posts\/complete-upload$/.test(path) ? 'board' :
+      /^\/api\/resources$|^\/api\/resources\/complete-upload$|^\/api\/resources\/finish-multipart-upload$/.test(path) ? 'files' :
+      /^\/api\/syllabi$/.test(path) ? 'syllabus' :
+      /^\/api\/timetable\/official$/.test(path) ? 'timetable' :
+      /^\/api\/deadlines\/official$/.test(path) ? 'deadlines' :
+      /^\/api\/polls$/.test(path) ? 'polls' :
+      /^\/api\/questions$/.test(path) ? 'questions' : null
+    );
+    if (pushKind && req.userId) sendCampusPush(pushKind, req.userId).catch(() => console.error('Could not send campus push'));
   });
   next();
 }

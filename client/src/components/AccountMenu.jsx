@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import Icon from './Icon.jsx';
+import { enablePush, pushSupported } from '../push.js';
 
 const avatarKey = (user) => user?.id ? `campusos_avatar_${user.id}` : null;
 
@@ -62,6 +63,7 @@ export default function AccountMenu({ user, onSignOut }) {
   const [open, setOpen] = useState(false);
   const [avatar, setAvatar] = useState(() => readAvatar(avatarKey(user)));
   const [photoError, setPhotoError] = useState('');
+  const [pushStatus, setPushStatus] = useState('');
   const rootRef = useRef(null);
   const fileRef = useRef(null);
   const storageKey = avatarKey(user);
@@ -134,6 +136,12 @@ export default function AccountMenu({ user, onSignOut }) {
               </div>
               <p className="account-local-note">Photo stays in this browser on this device. It isn’t uploaded or synced.</p>
               {photoError && <p className="error account-photo-error" role="alert">{photoError}</p>}
+              {pushSupported() && Notification.permission !== 'granted' && <button className="ghost" type="button"
+                onClick={async () => {
+                  try { setPushStatus(await enablePush(true) ? 'Notifications enabled.' : 'Allow notifications in your browser settings to receive updates.'); }
+                  catch { setPushStatus('Could not enable notifications on this device.'); }
+                }}>Enable push notifications</button>}
+              {pushStatus && <p className="account-local-note" role="status">{pushStatus}</p>}
               <button className="ghost danger account-sign-out" type="button" onClick={() => { setOpen(false); onSignOut?.(); }}>Sign out</button>
             </>
           ) : (

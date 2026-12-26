@@ -1,4 +1,28 @@
-const SHELL_CACHE = 'campusos-shell-v7';
+const SHELL_CACHE = 'campusos-shell-v8';
+
+self.addEventListener('push', (event) => {
+  let data = {};
+  try { data = event.data?.json() || {}; } catch { return; }
+  event.waitUntil(self.registration.showNotification(data.title || 'CampusOS', {
+    body: data.body || 'CampusOS has a new update.',
+    icon: '/campusos-icon-192.png',
+    badge: '/campusos-icon-192.png',
+    tag: data.tag || 'campusos-update',
+    data: { url: data.url || '/' },
+  }));
+});
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const target = new URL(event.notification.data?.url || '/', self.location.origin);
+  if (target.origin !== self.location.origin) return;
+  event.waitUntil((async () => {
+    const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    const existing = windows.find((client) => new URL(client.url).origin === target.origin);
+    if (existing) { await existing.navigate(target.href); return existing.focus(); }
+    return self.clients.openWindow(target.href);
+  })());
+});
 
 self.addEventListener('install', (event) => {
   event.waitUntil((async () => {

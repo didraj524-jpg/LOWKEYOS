@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useState, useCallback } from 'react';
 import { api, getToken, setToken, setUnauthorizedHandler } from './api.js';
 import { clearOfflineData, getOfflineUser, saveOfflineUser } from './offline.js';
+import { disablePush, enablePush } from './push.js';
 
 const AuthContext = createContext(null);
 export const useAuth = () => useContext(AuthContext);
@@ -11,11 +12,16 @@ export function AuthProvider({ children }) {
   const [loading, setLoading] = useState(Boolean(getToken())); // true while restoring a saved session
 
   const logout = useCallback(() => {
+    disablePush().catch(() => {});
     setToken(null);
     setUser(null);
     setOfflineMode(!navigator.onLine);
     clearOfflineData();
   }, []);
+
+  useEffect(() => {
+    if (user?.id && !offlineMode) enablePush().catch(() => {});
+  }, [user?.id, offlineMode]);
 
   useEffect(() => {
     const handleOnline = () => {

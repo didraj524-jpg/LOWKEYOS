@@ -251,6 +251,14 @@ CREATE TABLE IF NOT EXISTS campus_activity (
 );
 CREATE INDEX IF NOT EXISTS campus_activity_type_recent_idx ON campus_activity (activity_type, created_at DESC);
 
+CREATE TABLE IF NOT EXISTS push_subscriptions (
+  endpoint TEXT PRIMARY KEY,
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  subscription JSONB NOT NULL,
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS push_subscriptions_user_idx ON push_subscriptions (user_id);
+
 CREATE TABLE IF NOT EXISTS campus_activity_reads (
   user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   activity_type TEXT NOT NULL CHECK (activity_type IN ('files', 'timetable', 'polls', 'board')),

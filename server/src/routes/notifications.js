@@ -1,9 +1,26 @@
 import { Router } from 'express';
 import { query } from '../db.js';
 import { asyncHandler, badRequest } from '../utils.js';
+import { pushPublicKey } from '../push.js';
 
 const router = Router();
 const TYPES = ['files', 'timetable', 'polls', 'board', 'deadlines', 'students', 'syllabus'];
+
+router.get('/push-key', (_req, res) => res.json({ publicKey: pushPublicKey }));
+router.post('/push-subscription', asyncHandler(async (req, res) => {
+  const subscription = req.body?.subscription;
+  let endpoint;
+  try { endpoint = new URL(subscription?.endpoint); } catch { throw badRequest('Invalid push subscription'); }
+  if (endpoint.protocol !== 'https:' || !subscription?.keys?.p256dh || !subscription?.keys?.auth) throw badRequest('Invalid push subscription');
+  await query(`INSERT INTO push_subscriptions (endpoint, user_id, subscription) VALUES ($1, $2, $3)
+    ON CONFLICT (endpoint) DO UPDATE SET user_id = EXCLUDED.user_id, subscription = EXCLUDED.subscription, updated_at = now()`,
+  [subscription.endpoint, req.userId, JSON.stringify(subscription)]);
+  res.status(204).end();
+}));
+router.delete('/push-subscription', asyncHandler(async (req, res) => {
+  await query('DELETE FROM push_subscriptions WHERE user_id = $1 AND endpoint = $2', [req.userId, req.query.endpoint || '']);
+  res.status(204).end();
+}));
 
 router.get('/', asyncHandler(async (req, res) => {
   await query(
