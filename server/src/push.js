@@ -1,5 +1,5 @@
 import { createECDH, createHmac } from 'node:crypto';
-import webpush from 'web-push';
+import * as webpush from 'web-push';
 import { config } from './config.js';
 import { query } from './db.js';
 
