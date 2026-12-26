@@ -1,4 +1,4 @@
-const SHELL_CACHE = 'campusos-shell-v8';
+const SHELL_CACHE = 'campusos-shell-v9';
 
 self.addEventListener('push', (event) => {
   let data = {};

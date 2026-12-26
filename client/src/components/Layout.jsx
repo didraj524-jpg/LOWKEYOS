@@ -7,6 +7,7 @@ import CampusLogo from './CampusLogo.jsx';
 import AccountMenu, { ThemeToggleButton } from './AccountMenu.jsx';
 import InstallAppButton from './InstallAppButton.jsx';
 import KeepAliveOutlet from './KeepAliveOutlet.jsx';
+import NotificationPrompt from './NotificationPrompt.jsx';
 
 const NAV = [
   { to: '/', label: 'Dashboard', icon: 'dashboard', end: true },
@@ -301,6 +302,7 @@ export default function Layout() {
         )}
         <KeepAliveOutlet />
         <footer className="app-credits">Created by <strong>Dipjyoti &amp; Lakshya</strong></footer>
+        {user?.id && !offlineMode && <NotificationPrompt key={user.id} userId={user.id} />}
       </main>
     </div>
   );
