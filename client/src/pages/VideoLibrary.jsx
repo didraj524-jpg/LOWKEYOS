@@ -58,7 +58,7 @@ export default function VideoLibrary() {
   const results = useMemo(() => {
     if (query.trim()) return videos.map((video, index) => ({ video, index, score: relevance(video, query) }))
       .filter(({ score }) => Number.isFinite(score)).sort((a, b) => a.score - b.score || a.index - b.index).map(({ video }) => video);
-    return collection.filter((v) => (!subject || v.subject === subject) && (!topic || v.topic === topic));
+    return collection.filter((v) => (!subject || normalizeSearchText(v.subject).includes(normalizeSearchText(subject))) && (!topic || v.topic === topic));
   }, [videos, collection, query, subject, topic]);
   const publish = async (event) => {
     event.preventDefault(); setSaving(true); setError('');
@@ -95,9 +95,10 @@ export default function VideoLibrary() {
       <label className="field">Search all videos<input className="in" type="search" value={query} onChange={(event) => { setQuery(event.target.value); setSubject(''); setTopic(''); }} placeholder="Search a subject, topic or lesson…" /></label>
       {!query.trim() && <div className="video-browse">
         <div className="video-filters">
-          <label className="field">Subject<select className="in" value={subject} onChange={(event) => { setSubject(event.target.value); setTopic(''); }}>
-            <option value="">All subjects</option>{subjects.map((name) => <option key={name}>{name}</option>)}
-          </select></label>
+          <label className="field">Subject<input className="in" type="search" list="video-browse-subjects" value={subject}
+            placeholder="Type or choose a subject…" onChange={(event) => { setSubject(event.target.value); setTopic(''); }} />
+            <datalist id="video-browse-subjects">{subjects.map((name) => <option key={name} value={name} />)}</datalist>
+          </label>
           {subject && <label className="field">Topic<select className="in" value={topic} onChange={(event) => setTopic(event.target.value)}>
             <option value="">All topics</option>{topics.map((name) => <option key={name}>{name}</option>)}
           </select></label>}
