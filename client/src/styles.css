@@ -1732,17 +1732,3 @@ h2 { line-height: 1.25; font-weight: 650; }
   flex: 0 0 auto; height: auto; min-height: 100%;
 }
 .free-widget-grid .widget-natural-content > * { flex: 0 0 auto; }
-
-/* Empty states remain visible at every widget size. */
-.free-widget-grid .widget-natural-content .empty {
-  display: block;
-  flex: 0 0 auto;
-  visibility: visible;
-  opacity: 1;
-  color: var(--muted);
-  padding: 12px 0;
-}
-.free-widget-grid .widget-natural-content .dashboard-deadlines,
-.free-widget-grid .widget-natural-content .dashboard-schedule {
-  min-height: 0;
-}
