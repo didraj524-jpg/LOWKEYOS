@@ -1,5 +1,5 @@
 import { useQuickAction } from '../components/useQuickAction.js';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { api } from '../api.js';
 import { useAuth } from '../auth.jsx';
 import Icon from '../components/Icon.jsx';
@@ -25,8 +25,8 @@ export default function Deadlines() {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
 
-  const composer = useRef(null);
-  useQuickAction('add-deadline', () => { setSection('personal'); if (composer.current) composer.current.open = true; else setOpenPersonal(true); });
+  const [openPersonal, setOpenPersonal] = useState(false);
+  useQuickAction('add-deadline', () => { setSection('personal'); setOpenPersonal(true); });
   const load = () => api.get('/deadlines').then((d) => setDeadlines(d.deadlines)).catch((e) => setError(e.message));
   const loadOfficial = () => api.get('/deadlines/official').then((d) => setOfficialDeadlines(d.deadlines)).catch((e) => setError(e.message));
   useEffect(() => {
@@ -116,7 +116,7 @@ export default function Deadlines() {
         items={[{ value: 'personal', label: 'My deadlines' }, { value: 'official', label: 'Official deadlines' }]} />
 
       {section === 'personal' && (
-        <details ref={composer} open={openPersonal || undefined} onToggle={(event) => setOpenPersonal(event.currentTarget.open)} className="card composer-disclosure deadline-compose-disclosure">
+        <details open={openPersonal} onToggle={(event) => setOpenPersonal(event.currentTarget.open)} className="card composer-disclosure deadline-compose-disclosure">
           <summary>
             <span className="composer-disclosure-copy">
               <strong>Add a personal deadline</strong>
