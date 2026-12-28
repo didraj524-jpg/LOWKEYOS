@@ -157,6 +157,11 @@ export default function Dashboard() {
     questions: ['/questions', 'question', 'Ask or explain a problem'],
     courses: ['/courses', 'courses', 'Find subject resources'],
   };
+  const actionWidgets = {
+    uploadPyq: { action: 'upload-pyq', to: '/library', icon: 'library' },
+    postQuestion: { action: 'ask-question', to: '/questions', icon: 'question' },
+    addDeadline: { action: 'add-deadline', to: '/deadlines', icon: 'deadlines' },
+  };
   const widgets = {
     next: (
       <>
@@ -269,6 +274,14 @@ export default function Dashboard() {
       </>
     ),
     summary: <section className="card"><h2>Today’s totals</h2><p>{todaySlots.length} classes · {totalOpenDeadlines} open deadlines</p></section>,
+    ...Object.fromEntries(Object.entries(actionWidgets).map(([id, { action, to, icon }]) => [id,
+      <Link className="dashboard-tool dashboard-single-action" to={to} state={{ quickAction: action }}
+        onClick={(event) => { if (!event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) sendQuickAction(action); }}>
+        <span className="dashboard-tool-icon"><Icon name={icon} size={19} /></span>
+        <span className="dashboard-tool-copy"><strong>{WIDGETS[id].title}</strong></span>
+        <span aria-hidden="true">↗</span>
+      </Link>
+    ])),
     ...Object.fromEntries(Object.entries(shortcutWidgets).map(([id, [to, icon, detail]]) => [id,
       <Link className="dashboard-tool" to={to}><span className="dashboard-tool-icon"><Icon name={icon} size={19} /></span>
         <span className="dashboard-tool-copy"><strong>{WIDGETS[id].title}</strong><small>{detail}</small></span><span aria-hidden="true">↗</span></Link>
@@ -305,6 +318,17 @@ export default function Dashboard() {
           <button type="button" className="btn" onClick={saveEditing}>Save</button>
         </div>
       </div>}
+      {customizing && draft?.some((item) => item.id === 'actions') && <button type="button" className="ghost"
+        onClick={() => {
+          const group = draft.find((item) => item.id === 'actions');
+          const remaining = draft.filter((item) => item.id !== 'actions');
+          const ids = ['uploadPyq', 'postQuestion', 'addDeadline'].filter((id) => !remaining.some((item) => item.id === id));
+          const separated = ids.map((id, index) => ({
+            id, size: 'small', w: Math.max(2, Math.floor(group.w / 3)), h: Math.max(3, group.h),
+            x: Math.min(12 - Math.max(2, Math.floor(group.w / 3)), group.x + index * Math.max(2, Math.floor(group.w / 3))), y: group.y,
+          }));
+          setDraft(cleanLayout([...remaining, ...separated]));
+        }}>Split quick actions into separate widgets</button>}
       {customizing && <details className="widget-edit-options"><summary>Add widgets or use list controls</summary>
         <DashboardEditor layout={displayedLayout} onChange={changeList} onSave={saveEditing} onCancel={cancelEditing} />
       </details>}
