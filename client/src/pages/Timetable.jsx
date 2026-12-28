@@ -190,6 +190,7 @@ export default function Timetable() {
   if (!personalSlots || !officialSlots) return error ? <p className="error" role="alert">{error}</p> : <LoadingSkeleton label="Loading timetable" />;
 
   const todays = slots.filter((s) => s.day === day);
+  const overlaps = (a, b) => a.id !== b.id && a.start_time < b.end_time && b.start_time < a.end_time;
 
   return (
     <section className="page timetable-page">
@@ -247,13 +248,14 @@ export default function Timetable() {
           </div>
         )}
         {todays.map((c) => (
-          <div className="row" key={c.id}>
+          <div className="row timetable-slot" data-kind={c.kind.toLowerCase()} key={c.id}>
             <div className="row-time">{timeRange(c.start_time, c.end_time)}</div>
             <div className="row-main">
               <div className="row-title" style={{ fontSize: 17 }}>{c.subject}</div>
               {c.room && <div className="muted small">Room {c.room}</div>}
             </div>
             <span className="tag">{c.kind}</span>
+            {todays.some((other) => overlaps(c, other)) && <span className="timetable-overlap" title="Another class overlaps this time">Time overlap</span>}
             {!readOnly && (section === 'personal' || user?.isAdmin) && (
               <>
                 <button className="icon-btn" aria-label={`Edit ${c.subject}`} onClick={() => setEditing(c)}><Icon name="edit" /></button>

@@ -396,14 +396,13 @@ export default function Board() {
           <h1>Campus Board</h1>
           <p className="muted">Share a thought, ask a question, suggest an idea, or raise a campus issue.</p>
         </div>
-        <button className="ghost" type="button" onClick={() => refresh().catch((err) => setError(err.message))}>Refresh</button>
       </header>
 
       <div className="board-privacy muted small">
         Posts are visible to everyone with a CampusOS account. For private or sensitive issues, <Link to="/support">message an admin</Link> instead.
       </div>
 
-      {error && <div className="notice error" role="alert">{error}</div>}
+      {error && <div className="notice error" role="alert">{error} <button className="ghost" type="button" onClick={() => refresh().catch((err) => setError(err.message))}>Reload page data</button></div>}
 
       <details className="card composer-disclosure board-compose-disclosure">
         <summary>

@@ -215,10 +215,9 @@ export default function Syllabus() {
           <h1>Syllabus</h1>
           <p className="muted">Find the Midterm and Endterm syllabus by subject. Read it here or download a copy.</p>
         </div>
-        <button className="ghost" type="button" onClick={() => refresh().catch((err) => setError(err.message))}>Refresh</button>
       </header>
 
-      {error && <div className="notice error" role="alert">{error}</div>}
+      {error && <div className="notice error" role="alert">{error} <button className="ghost" type="button" onClick={() => refresh().catch((err) => setError(err.message))}>Reload page data</button></div>}
       {success && <div className="notice success" role="status">{success}</div>}
 
       {user?.isAdmin && (

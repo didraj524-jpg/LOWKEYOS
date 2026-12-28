@@ -105,7 +105,7 @@ export default function VideoLibrary() {
         <div className="video-grid">{results.map((video) => <article className="video-card" key={video.id}>
           <a href={`https://www.youtube.com/watch?v=${video.video_id}`} target="_blank" rel="noopener noreferrer" className="video-link">
             <img src={`https://i.ytimg.com/vi/${video.video_id}/mqdefault.jpg`} alt="" loading="lazy" />
-            <div><strong>{video.title}</strong><p>{video.subject} · {video.topic}</p><span>Open on YouTube ↗</span></div>
+            <div><strong>{video.title}</strong><p>{video.subject} · {video.topic}</p><span className="video-open-link">Open on YouTube ↗</span></div>
           </a>
           <div className="video-card-footer"><span className="muted small">{query.trim() ? (video.collection === 'admin' ? 'Admin Pick' : 'Community Video') : `Shared by ${video.author || 'Former student'}`}</span>
             {(video.is_mine || user?.isAdmin) && <button className="link-btn" onClick={() => remove(video.id)}>Remove</button>}</div>

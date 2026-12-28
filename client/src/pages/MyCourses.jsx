@@ -111,7 +111,7 @@ export default function MyCourses() {
         officialDeadlines: bySubject(value(6, 'deadlines')),
       });
       const failed = results.filter((result) => result.status === 'rejected').length;
-      setContentError(failed ? 'Some course information could not load. Try Refresh to check again.' : '');
+      setContentError(failed ? 'Some course information could not load. Try again to reload the course information.' : '');
       setLoadingContent(false);
     });
     return () => { active = false; };
@@ -230,7 +230,6 @@ export default function MyCourses() {
           <h1>My courses</h1>
           <p className="muted">Choose a subject to see its timetable, syllabus, PYQs, questions, and deadlines together.</p>
         </div>
-        <button className="ghost" type="button" onClick={refresh} disabled={loadingSubjects || loadingContent}>Refresh</button>
       </header>
 
       <section className="card course-finder-picker">
@@ -245,6 +244,7 @@ export default function MyCourses() {
 
       {error && <p className="notice error" role="alert">{error}</p>}
       {contentError && <p className="notice error" role="alert">{contentError}</p>}
+      {(error || contentError) && <button className="ghost" type="button" onClick={refresh} disabled={loadingSubjects || loadingContent}>Try again</button>}
 
       {!selectedSubject && <section className="card empty">Choose a subject above to see all related course material in one place.</section>}
       {loadingContent && <LoadingSkeleton label="Finding course material" />}

@@ -1448,3 +1448,17 @@ h2 { line-height: 1.25; font-weight: 650; }
   }
   .composer-disclosure[open] > form { animation: none; }
 }
+
+/* Keep video actions aligned even when titles and topics wrap differently. */
+.video-card { display: flex; flex-direction: column; min-width: 0; }
+.video-link { display: flex; flex-direction: column; flex: 1; }
+.video-link > div { display: flex; flex-direction: column; flex: 1; gap: 4px; }
+.video-link .video-open-link { margin-top: auto; padding-top: 8px; }
+.video-card-footer { margin-top: auto; }
+.video-link:focus-visible { outline: 2px solid var(--accent); outline-offset: -3px; }
+
+/* Class type and overlapping times remain readable in both themes. */
+.timetable-slot { border-left: 3px solid var(--icon-learning); padding-left: 12px; }
+.timetable-slot[data-kind="lab"] { border-left-color: var(--icon-campus); }
+.timetable-slot[data-kind="tutorial"] { border-left-color: var(--icon-planning); }
+.timetable-overlap { color: var(--accent-text); background: var(--accent-soft); border-radius: 999px; padding: 4px 9px; font-size: 12px; font-weight: 600; }
