@@ -1462,3 +1462,19 @@ h2 { line-height: 1.25; font-weight: 650; }
 .timetable-slot[data-kind="lab"] { border-left-color: var(--icon-campus); }
 .timetable-slot[data-kind="tutorial"] { border-left-color: var(--icon-planning); }
 .timetable-overlap { color: var(--accent-text); background: var(--accent-soft); border-radius: 999px; padding: 4px 9px; font-size: 12px; font-weight: 600; }
+
+/* Interactive elevation, 30% stronger than the previous hover treatment. */
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  :is(.dashboard-tool, .video-card) {
+    transition: border-color 180ms ease, transform 180ms ease, box-shadow 180ms ease;
+  }
+  :is(.dashboard-tool, .video-card):hover {
+    transform: translateY(-2.6px);
+    border-color: var(--accent);
+    box-shadow: 0 10.4px 26px rgb(0 0 0 / 18.2%);
+  }
+  .btn:not(:disabled):hover {
+    transform: translateY(-1.3px);
+    box-shadow: 0 5.2px 15.6px rgb(0 0 0 / 20.8%);
+  }
+}
