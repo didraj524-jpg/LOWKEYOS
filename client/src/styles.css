@@ -1660,3 +1660,7 @@ h2 { line-height: 1.25; font-weight: 650; }
 .free-widget-grid .dashboard-widget[data-density="regular"] .dashboard-class-row:nth-of-type(n+6) { display: none; }
 .free-widget-grid .dashboard-widget[data-density="expanded"] :is(.dashboard-deadline-copy strong, .dashboard-row-subject strong) { font-size: 16px; }
 .free-widget-grid .dashboard-widget[data-density="expanded"] h2 { font-size: 22px; }
+
+/* The card itself is the drag target while editing. */
+.widget-editing { touch-action: none; cursor: grab; user-select: none; -webkit-user-select: none; }
+.widget-editing.widget-active { cursor: grabbing; }

@@ -57,9 +57,8 @@ export default function WidgetGesture({ item, editing, onEdit, onChange, onRemov
       onSelect();
       if (!editing) onEdit();
     };
-    if (editing && mode !== 'move') activate();
-    else if (editing && event.currentTarget.classList.contains('widget-drag-handle')) activate();
-    else if (editing) { gesture.current = null; }
+    // In edit mode the entire card is a drag surface on touch and mouse.
+    if (editing) activate();
     else timer.current = setTimeout(activate, 500);
   };
   const move = (event) => {
@@ -117,8 +116,6 @@ export default function WidgetGesture({ item, editing, onEdit, onChange, onRemov
       <div className="widget-content"><div className="widget-natural-content" ref={content}>{children}</div></div>
       {editing && selected && <>
         <div className="widget-edit-tools" onPointerDown={(event) => event.stopPropagation()}>
-          <button type="button" className="widget-drag-handle" aria-label={'Move ' + WIDGETS[item.id].title}
-            {...handlers('move')} onPointerDown={(event) => { event.stopPropagation(); start(event, 'move'); }}>⠿</button>
           <span>{WIDGETS[item.id].title}</span>
           <button type="button" aria-label={'Remove ' + WIDGETS[item.id].title} onClick={(event) => { event.stopPropagation(); onRemove(item.id); }}>×</button>
         </div>

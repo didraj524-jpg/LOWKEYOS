@@ -286,7 +286,7 @@ export default function Dashboard() {
         <button type="button" className="ghost" aria-expanded={customizing} onClick={() => customizing ? cancelEditing() : beginEditing()}>{customizing ? 'Close editor' : 'Customize dashboard'}</button>
       </div>
       {customizing && <div className="widget-edit-banner" role="status">
-        <div><strong>Editing dashboard</strong><p className="muted small">Select a widget to show its controls. Drag its handle to move or resize.</p></div>
+        <div><strong>Editing dashboard</strong><p className="muted small">Drag any part of a widget to move it. Select it to resize.</p></div>
         <div className="dashboard-edit-actions">
           <button type="button" className="ghost" onClick={() => { setDraft(DEFAULT_LAYOUT.map((item) => ({ ...item }))); setSelectedWidget(null); }}>Restore default</button>
           <button type="button" className="ghost" onClick={cancelEditing}>Cancel</button>
