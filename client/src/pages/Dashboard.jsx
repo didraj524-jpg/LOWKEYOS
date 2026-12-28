@@ -1,6 +1,6 @@
 import WidgetGesture from '../components/WidgetGesture.jsx';
 import DashboardEditor from '../components/DashboardEditor.jsx';
-import { loadLayout, saveLayout, WIDGETS, cleanLayout, intersects, GRID_COLUMNS, GRID_ROW, fitLayout } from '../dashboardLayout.js';
+import { loadLayout, saveLayout, WIDGETS, DEFAULT_LAYOUT, cleanLayout, intersects, GRID_COLUMNS, fitLayout } from '../dashboardLayout.js';
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../api.js';
@@ -22,6 +22,7 @@ export default function Dashboard() {
   const [layout, setLayout] = useState(() => loadLayout(user.id));
   const [customizing, setCustomizing] = useState(false);
   const [draft, setDraft] = useState(null);
+  const [selectedWidget, setSelectedWidget] = useState(null);
   const [minimums, setMinimums] = useState({});
   const [mobileGrid, setMobileGrid] = useState(() => window.matchMedia('(max-width: 600px)').matches);
   useEffect(() => {
@@ -31,8 +32,13 @@ export default function Dashboard() {
     return () => query.removeEventListener('change', update);
   }, []);
   const measureWidget = useCallback((id, height) => setMinimums((previous) => previous[id] === height ? previous : { ...previous, [id]: height }), []);
-  const displayedLayout = fitLayout(customizing && draft ? draft : layout, minimums, mobileGrid);
-  const beginEditing = () => { setDraft(displayedLayout.map((item) => ({ ...item }))); setCustomizing(true); };
+  // Keep coordinates stable while editing. Fit content only for the viewing layout.
+  const displayedLayout = customizing && draft ? draft : fitLayout(layout, minimums, mobileGrid);
+  const beginEditing = (id = null) => {
+    if (!customizing) setDraft(displayedLayout.map((item) => ({ ...item })));
+    setSelectedWidget(id);
+    setCustomizing(true);
+  };
   const changeWidget = (id, patch) => {
     if (!draft) return false;
     const original = draft.find((item) => item.id === id);
@@ -42,18 +48,10 @@ export default function Dashboard() {
     candidate.h = Math.max(3, Math.min(80, candidate.h));
     candidate.x = Math.max(0, Math.min(GRID_COLUMNS - candidate.w, candidate.x));
     candidate.y = Math.max(0, Math.min(2000, candidate.y));
-    // Keep the dragged widget under the pointer and move obstructing widgets down.
-    const placed = [candidate];
-    const displaced = draft.filter((item) => item.id !== id).sort((a, b) => a.y - b.y || a.x - b.x);
-    for (const item of displaced) {
-      let next = { ...item };
-      while (placed.some((other) => intersects(next, other))) {
-        next.y = Math.max(...placed.filter((other) => intersects(next, other)).map((other) => other.y + other.h));
-      }
-      placed.push(next);
-    }
-    if (placed.some((item) => item.y > 2000)) return false;
-    setDraft(placed);
+    // Leave other widgets in place. A conflicting drop is rejected.
+    if (draft.some((item) => item.id !== id && intersects(candidate, item))) return false;
+    if (Object.keys(patch).every((key) => candidate[key] === original[key])) return true;
+    setDraft((current) => current?.map((item) => item.id === id ? candidate : item));
     return true;
   };
   const changeList = (next) => {
@@ -63,10 +61,10 @@ export default function Dashboard() {
       ? { id: item.id, size: item.size }
       : { ...item, ...(item.size !== displayedLayout.find((w) => w.id === item.id)?.size ? { w: undefined } : {}) })));
   };
-  const cancelEditing = () => { setDraft(null); setCustomizing(false); };
+  const cancelEditing = () => { setDraft(null); setCustomizing(false); setSelectedWidget(null); };
   const saveEditing = () => {
     if (!draft) return;
-    const saved = cleanLayout(displayedLayout);
+    const saved = cleanLayout(draft);
     setLayout(saved);
     saveLayout(user.id, saved);
     cancelEditing();
@@ -279,11 +277,15 @@ export default function Dashboard() {
       </header>
 
       <div className="dashboard-customize-bar">
-        <button type="button" className="ghost" aria-expanded={customizing} onClick={customizing ? cancelEditing : beginEditing}>{customizing ? 'Close editor' : 'Customize dashboard'}</button>
+        <button type="button" className="ghost" aria-expanded={customizing} onClick={() => customizing ? cancelEditing() : beginEditing()}>{customizing ? 'Close editor' : 'Customize dashboard'}</button>
       </div>
       {customizing && <div className="widget-edit-banner" role="status">
-        <div><strong>Editing dashboard</strong><p className="muted small">Drag anywhere to move. Use the side, bottom or corner handles to resize.</p></div>
-        <button type="button" className="btn" onClick={saveEditing}>Save</button>
+        <div><strong>Editing dashboard</strong><p className="muted small">Select a widget to show its controls. Drag its handle to move or resize.</p></div>
+        <div className="dashboard-edit-actions">
+          <button type="button" className="ghost" onClick={() => { setDraft(DEFAULT_LAYOUT.map((item) => ({ ...item }))); setSelectedWidget(null); }}>Restore default</button>
+          <button type="button" className="ghost" onClick={cancelEditing}>Cancel</button>
+          <button type="button" className="btn" onClick={saveEditing}>Save</button>
+        </div>
       </div>}
       {customizing && <details className="widget-edit-options"><summary>Add widgets or use list controls</summary>
         <DashboardEditor layout={displayedLayout} onChange={changeList} onSave={saveEditing} onCancel={cancelEditing} />
@@ -293,7 +295,9 @@ export default function Dashboard() {
 
       <div className="dashboard-widget-grid free-widget-grid">
         {displayedLayout.map((item) => <WidgetGesture key={item.id} item={item} editing={customizing}
-          onEdit={beginEditing}
+          selected={selectedWidget === item.id}
+          onSelect={() => setSelectedWidget(item.id)}
+          onEdit={() => beginEditing(item.id)}
           onMeasure={measureWidget}
           onChange={changeWidget}
           onRemove={(id) => setDraft((current) => current?.filter((w) => w.id !== id))}>

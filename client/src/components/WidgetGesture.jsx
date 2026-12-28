@@ -1,29 +1,14 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { GRID_COLUMNS, GRID_ROW, WIDGETS } from '../dashboardLayout.js';
 
-export default function WidgetGesture({ item, editing, onEdit, onChange, onRemove, onMeasure, children }) {
+export default function WidgetGesture({ item, editing, onEdit, onChange, onRemove, onMeasure, selected, onSelect, children }) {
   const root = useRef(null);
   const content = useRef(null);
-  const previousRect = useRef(null);
-  const [selected, setSelected] = useState(false);
   const gesture = useRef(null);
   const timer = useRef(null);
   const suppressClick = useRef(false);
   const [active, setActive] = useState(false);
   const [invalid, setInvalid] = useState(false);
-  useLayoutEffect(() => {
-    const node = root.current;
-    if (!node) return;
-    const rect = node.getBoundingClientRect();
-    const previous = previousRect.current;
-    if (previous && !active && !window.matchMedia('(prefers-reduced-motion: reduce)').matches && node.animate) {
-      const dx = previous.left - rect.left;
-      const dy = previous.top - rect.top;
-      if (dx || dy) node.animate([{ transform: `translate(${dx}px, ${dy}px)` }, { transform: 'translate(0, 0)' }],
-        { duration: 240, easing: 'cubic-bezier(.2,.8,.2,1)' });
-    }
-    previousRect.current = rect;
-  }, [item.x, item.y, item.w, item.h, active]);
   useEffect(() => {
     const node = root.current;
     const preventDragScroll = (event) => {
@@ -41,7 +26,6 @@ export default function WidgetGesture({ item, editing, onEdit, onChange, onRemov
     measure();
     return () => observer.disconnect();
   }, [item.id, onMeasure]);
-  useEffect(() => { if (!editing) setSelected(false); }, [editing]);
   const finish = () => {
     clearTimeout(timer.current);
     gesture.current = null;
@@ -70,7 +54,7 @@ export default function WidgetGesture({ item, editing, onEdit, onChange, onRemov
       g.live = true;
       suppressClick.current = true;
       setActive(true);
-      setSelected(true);
+      onSelect();
       if (!editing) onEdit();
     };
     if (editing && mode !== 'move') activate();
@@ -112,12 +96,12 @@ export default function WidgetGesture({ item, editing, onEdit, onChange, onRemov
   return (
     <div ref={root} data-dashboard-widget={item.id}
       style={{ gridColumn: `${item.x + 1} / span ${item.w}`, gridRow: `${item.y + 1} / span ${item.h}` }}
-      className={`dashboard-widget ${editing ? 'widget-editing' : ''} ${selected ? 'widget-selected' : ''} ${active ? 'widget-active' : ''} ${invalid ? 'widget-invalid' : ''}`}
+      className={`dashboard-widget ${editing ? 'widget-editing' : ''} ${editing && selected ? 'widget-selected' : ''} ${active ? 'widget-active' : ''} ${invalid ? 'widget-invalid' : ''}`}
       {...handlers('move')}
       onContextMenu={(event) => { if (editing || gesture.current) event.preventDefault(); }}
       onClickCapture={(event) => {
         if (event.target.closest('.widget-edit-tools, .widget-resize-handle')) return;
-        if (editing) setSelected(true);
+        if (editing) onSelect();
         if (editing || suppressClick.current || gesture.current?.live) {
           suppressClick.current = false;
           event.preventDefault(); event.stopPropagation();
