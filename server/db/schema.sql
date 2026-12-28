@@ -324,8 +324,8 @@ CREATE TABLE IF NOT EXISTS syllabus_entries (
   content_text TEXT,
   file_key    TEXT,
   file_name   TEXT,
-  file_type   TEXT CHECK (file_type IS NULL OR file_type IN ('image/png', 'image/jpeg', 'image/webp')),
-  file_bytes  INTEGER CHECK (file_bytes IS NULL OR file_bytes BETWEEN 1 AND 15728640),
+  file_type   TEXT CHECK (file_type IS NULL OR file_type IN ('image/png', 'image/jpeg', 'image/webp', 'application/pdf')),
+  file_bytes  INTEGER CHECK (file_bytes IS NULL OR file_bytes BETWEEN 1 AND 52428800),
   created_by  INTEGER REFERENCES users(id) ON DELETE SET NULL,
   created_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
   updated_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
@@ -335,6 +335,12 @@ CREATE TABLE IF NOT EXISTS syllabus_entries (
     (content_text IS NULL AND file_key IS NOT NULL AND file_name IS NOT NULL AND file_type IS NOT NULL AND file_bytes IS NOT NULL)
   )
 );
+ALTER TABLE syllabus_entries DROP CONSTRAINT IF EXISTS syllabus_entries_file_type_check;
+ALTER TABLE syllabus_entries ADD CONSTRAINT syllabus_entries_file_type_check
+  CHECK (file_type IS NULL OR file_type IN ('image/png', 'image/jpeg', 'image/webp', 'application/pdf'));
+ALTER TABLE syllabus_entries DROP CONSTRAINT IF EXISTS syllabus_entries_file_bytes_check;
+ALTER TABLE syllabus_entries ADD CONSTRAINT syllabus_entries_file_bytes_check
+  CHECK (file_bytes IS NULL OR file_bytes BETWEEN 1 AND 52428800);
 CREATE UNIQUE INDEX IF NOT EXISTS syllabus_entries_subject_exam_unique_idx
   ON syllabus_entries (lower(subject), exam_type);
 CREATE INDEX IF NOT EXISTS syllabus_entries_subject_idx

@@ -12,6 +12,7 @@ import { requireAdmin } from '../middleware/requireAdmin.js';
 
 const router = Router();
 const MAX_IMAGE_BYTES = 300 * 1024;
+const MAX_PDF_BYTES = 50 * 1024 * 1024;
 const uploadDir = path.resolve(config.uploadDir);
 const imageDir = path.join(uploadDir, 'syllabi');
 await fs.mkdir(imageDir, { recursive: true });
@@ -21,17 +22,17 @@ const upload = multer({
     destination: imageDir,
     filename: (_req, _file, cb) => cb(null, `${crypto.randomUUID()}.upload`),
   }),
-  limits: { fileSize: MAX_IMAGE_BYTES, files: 1 },
+  limits: { fileSize: MAX_PDF_BYTES, files: 1 },
   fileFilter: (_req, file, cb) => {
     const ext = path.extname(file.originalname).toLowerCase();
-    if (!['.png', '.jpg', '.jpeg', '.webp'].includes(ext)) {
-      return cb(new HttpError(400, 'Choose a PNG, JPG or WEBP syllabus image'));
+    if (!['.pdf', '.png', '.jpg', '.jpeg', '.webp'].includes(ext)) {
+      return cb(new HttpError(400, 'Choose a PDF, PNG, JPG or WEBP syllabus file'));
     }
     cb(null, true);
   },
 });
 const parseSyllabusImage = (req, res, next) => upload.single('file')(req, res, (err) => {
-  if (err?.code === 'LIMIT_FILE_SIZE') return next(new HttpError(413, 'Syllabus images must be compressed to 300 KB or smaller before upload.'));
+  if (err?.code === 'LIMIT_FILE_SIZE') return next(new HttpError(413, 'Syllabus PDFs must be 50 MB or smaller.'));
   next(err);
 });
 
@@ -54,6 +55,7 @@ async function imageTypeFor(file) {
   try {
     const bytes = Buffer.alloc(12);
     await handle.read(bytes, 0, bytes.length, 0);
+    if (bytes.subarray(0, 5).toString('latin1') === '%PDF-') return 'application/pdf';
     if (bytes.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))) return 'image/png';
     if (bytes.subarray(0, 3).equals(Buffer.from([0xff, 0xd8, 0xff]))) return 'image/jpeg';
     if (bytes.subarray(0, 4).toString('latin1') === 'RIFF' && bytes.subarray(8, 12).toString('latin1') === 'WEBP') return 'image/webp';
@@ -65,7 +67,8 @@ async function imageTypeFor(file) {
 
 async function saveImage(file) {
   const fileType = await imageTypeFor(file);
-  const extension = { 'image/png': '.png', 'image/jpeg': '.jpg', 'image/webp': '.webp' }[fileType];
+  if (fileType !== 'application/pdf' && file.size > MAX_IMAGE_BYTES) throw new HttpError(413, 'Syllabus images must be 300 KB or smaller.');
+  const extension = { 'application/pdf': '.pdf', 'image/png': '.png', 'image/jpeg': '.jpg', 'image/webp': '.webp' }[fileType];
   const key = `syllabi/${crypto.randomUUID()}${extension}`;
   if (['s3', 'b2'].includes(config.uploadStorage)) {
     await storeUpload(key, file.path, fileType, file.size);
@@ -94,7 +97,8 @@ function examType(value) {
 function responseEntry(entry) {
   return {
     ...entry,
-    has_image: Boolean(entry.file_key),
+    has_image: Boolean(entry.file_key && entry.file_type !== 'application/pdf'),
+    has_pdf: Boolean(entry.file_key && entry.file_type === 'application/pdf'),
     file_key: undefined,
   };
 }
@@ -175,8 +179,10 @@ router.post('/', requireAdmin, writeLimiter, parseSyllabusImage, asyncHandler(as
     if (format === 'text') {
       if (req.file) throw badRequest('Remove the selected image or choose image format');
       contentText = requiredText(req.body?.content_text, 'Syllabus text', 30000);
-    } else if (format === 'image') {
-      if (!req.file) throw badRequest('Choose a syllabus image');
+    } else if (format === 'image' || format === 'pdf') {
+      if (!req.file) throw badRequest('Choose a syllabus file');
+      const detected = await imageTypeFor(req.file);
+      if ((format === 'pdf') !== (detected === 'application/pdf')) throw badRequest('File does not match the selected format');
       saved = await saveImage(req.file);
     } else {
       throw badRequest('Choose text or image format');
@@ -218,9 +224,13 @@ router.put('/:id', requireAdmin, writeLimiter, parseSyllabusImage, asyncHandler(
     if (format === 'text') {
       if (req.file) throw badRequest('Remove the selected image or choose image format');
       contentText = requiredText(req.body?.content_text, 'Syllabus text', 30000);
-    } else if (format === 'image') {
-      if (req.file) saved = await saveImage(req.file);
-      file = saved || (current.file_key ? {
+    } else if (format === 'image' || format === 'pdf') {
+      if (req.file) {
+        const detected = await imageTypeFor(req.file);
+        if ((format === 'pdf') !== (detected === 'application/pdf')) throw badRequest('File does not match the selected format');
+        saved = await saveImage(req.file);
+      }
+      file = saved || (current.file_key && (format === 'pdf') === (current.file_type === 'application/pdf') ? {
         key: current.file_key, name: current.file_name, type: current.file_type, bytes: current.file_bytes,
       } : null);
       if (!file) throw badRequest('Choose a syllabus image');

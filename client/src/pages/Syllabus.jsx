@@ -27,6 +27,8 @@ export default function Syllabus() {
   const [format, setFormat] = useState('text');
   const [contentText, setContentText] = useState('');
   const [image, setImage] = useState(null);
+  const [pdf, setPdf] = useState(null);
+  const [existingFormat, setExistingFormat] = useState('');
   const [editingId, setEditingId] = useState(null);
   const [editorOpen, setEditorOpen] = useState(false);
   const [expandedImage, setExpandedImage] = useState(null);
@@ -69,6 +71,8 @@ export default function Syllabus() {
     setFormat('text');
     setContentText('');
     setImage(null);
+    setPdf(null);
+    setExistingFormat('');
     const input = document.getElementById('syllabus-image');
     if (input) input.value = '';
   };
@@ -79,9 +83,12 @@ export default function Syllabus() {
     setSubject(entry.subject);
     setSubjectChoice(subjects.includes(entry.subject) ? entry.subject : CUSTOM_SUBJECT);
     setExamType(entry.exam_type);
-    setFormat(entry.has_image ? 'image' : 'text');
+    const currentFormat = entry.has_pdf ? 'pdf' : entry.has_image ? 'image' : 'text';
+    setFormat(currentFormat);
+    setExistingFormat(currentFormat);
     setContentText(entry.content_text || '');
     setImage(null);
+    setPdf(null);
     setSuccess('');
     setError('');
     const input = document.getElementById('syllabus-image');
@@ -109,7 +116,7 @@ export default function Syllabus() {
 
   const saveSyllabus = async (event) => {
     event.preventDefault();
-    if (!subject.trim() || compressing || (format === 'text' && !contentText.trim()) || (format === 'image' && !image && !editingId)) return;
+    if (!subject.trim() || compressing || (format === 'text' && !contentText.trim()) || (format === 'image' && !image && existingFormat !== 'image') || (format === 'pdf' && !pdf && existingFormat !== 'pdf')) return;
     setBusy(true);
     setError('');
     setSuccess('');
@@ -120,6 +127,7 @@ export default function Syllabus() {
       form.append('format', format);
       if (format === 'text') form.append('content_text', contentText.trim());
       if (format === 'image' && image) form.append('file', image);
+      if (format === 'pdf' && pdf) form.append('file', pdf);
       if (editingId) await api.uploadPut(`/syllabi/${editingId}`, form);
       else await api.upload('/syllabi', form);
       setSuccess(editingId ? 'Syllabus updated.' : 'Syllabus published.');
@@ -159,7 +167,7 @@ export default function Syllabus() {
     setOpeningImageId(entry.id);
     setError('');
     try {
-      const url = await api.previewUrl(`/syllabi/${entry.id}/image`, { version: entry.updated_at });
+      const url = await api.previewUrl(`/syllabi/${entry.id}/${entry.has_pdf ? 'download' : 'image'}`, { version: entry.updated_at });
       setExpandedImage({ id: entry.id, url, name: entry.file_name || `${entry.subject} syllabus` });
     } catch (err) {
       setError(err.message);
@@ -171,7 +179,7 @@ export default function Syllabus() {
   const downloadSyllabus = async (entry) => {
     const subjectSlug = entry.subject.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'subject';
     const term = entry.exam_type === 'midterm' ? 'Midterm' : 'Endterm';
-    const filename = entry.has_image
+    const filename = entry.has_image || entry.has_pdf
       ? entry.file_name
       : `${subjectSlug}-${term}-Syllabus.txt`;
     try {
@@ -224,7 +232,7 @@ export default function Syllabus() {
           </summary>
         <form className="syllabus-editor" onSubmit={saveSyllabus}>
           <div>
-            <p className="muted small">Publish one text or image syllabus for each subject and exam period.</p>
+            <p className="muted small">Publish a text, image or PDF syllabus for each subject and exam period.</p>
           </div>
           <div className="syllabus-subject-picker">
             <label className="field">
@@ -255,9 +263,10 @@ export default function Syllabus() {
               </select>
             </label>
             <label className="field">Syllabus format
-              <select className="in" value={format} onChange={(event) => { setFormat(event.target.value); setImage(null); }}>
+              <select className="in" value={format} onChange={(event) => { setFormat(event.target.value); setImage(null); setPdf(null); }}>
                 <option value="text">Text</option>
                 <option value="image">Image</option>
+                <option value="pdf">PDF</option>
               </select>
             </label>
           </div>
@@ -266,6 +275,18 @@ export default function Syllabus() {
               <textarea className="in" value={contentText} rows={8} maxLength={30000} required
                 onChange={(event) => setContentText(event.target.value)} placeholder="Enter units, topics, chapters, or other syllabus details…" />
               <span className="muted small">{contentText.length}/30,000 characters</span>
+            </label>
+          ) : format === 'pdf' ? (
+            <label className="field">Syllabus PDF
+              <input className="in" type="file" accept="application/pdf,.pdf" onChange={(event) => {
+                const file = event.target.files?.[0] || null;
+                if (file && (file.size > 50 * 1024 * 1024 || !/\.pdf$/i.test(file.name))) {
+                  setError('Choose a PDF of 50 MB or smaller.'); event.target.value = ''; setPdf(null); return;
+                }
+                setError(''); setPdf(file);
+              }} />
+              <span className="muted small">PDFs are stored privately in B2. {existingFormat === 'pdf' ? 'Leave empty to keep the current PDF.' : ''}</span>
+              {pdf && <span className="tag soon">Ready to upload · {formatBytes(pdf.size)}</span>}
             </label>
           ) : (
             <label className="field">Syllabus image
@@ -280,7 +301,7 @@ export default function Syllabus() {
           )}
           <div className="syllabus-editor-actions">
             {editingId && <button className="ghost" type="button" disabled={busy} onClick={resetForm}>Cancel edit</button>}
-            <button className="btn" disabled={busy || compressing || !subject.trim() || (format === 'text' && !contentText.trim()) || (format === 'image' && !image && !editingId)}>
+            <button className="btn" disabled={busy || compressing || !subject.trim() || (format === 'text' && !contentText.trim()) || (format === 'image' && !image && existingFormat !== 'image') || (format === 'pdf' && !pdf && existingFormat !== 'pdf')}>
               {compressing ? 'Compressing image…' : busy ? 'Saving…' : editingId ? 'Save changes' : 'Publish syllabus'}
             </button>
           </div>
@@ -331,19 +352,19 @@ export default function Syllabus() {
                 <h2>{entry.subject}</h2>
                 <p className="muted small">Updated {dateLabel(entry.updated_at)}</p>
               </div>
-              <span className="tag">{entry.has_image ? 'Image syllabus' : 'Text syllabus'}</span>
+              <span className="tag">{entry.has_pdf ? 'PDF syllabus' : entry.has_image ? 'Image syllabus' : 'Text syllabus'}</span>
             </header>
-            {entry.has_image ? (
+            {entry.has_image || entry.has_pdf ? (
               <>
                 <div className="syllabus-image-actions">
                   <button className="ghost" type="button" disabled={openingImageId === entry.id} onClick={() => toggleImage(entry)}>
-                    {openingImageId === entry.id ? 'Opening…' : expandedImage?.id === entry.id ? 'Hide image' : 'View image'}
+                    {openingImageId === entry.id ? 'Opening…' : expandedImage?.id === entry.id ? 'Hide preview' : entry.has_pdf ? 'View PDF' : 'View image'}
                   </button>
                   <span className="muted small">{entry.file_name} · {formatBytes(entry.file_bytes)}</span>
                 </div>
                 {expandedImage?.id === entry.id && (
                   <div className="syllabus-image-preview">
-                    <img src={expandedImage.url} alt={expandedImage.name} />
+                    {entry.has_pdf ? <iframe src={expandedImage.url} title={expandedImage.name} style={{ width: '100%', height: '65vh', border: 0 }} /> : <img src={expandedImage.url} alt={expandedImage.name} />}
                   </div>
                 )}
               </>
