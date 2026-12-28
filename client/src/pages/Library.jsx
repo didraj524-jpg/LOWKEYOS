@@ -547,6 +547,7 @@ export default function Library() {
   useEffect(() => {
     let active = true;
     const params = new URLSearchParams();
+    if (!q.trim()) params.set('order', 'oldest');
     if (q.trim()) params.set('q', q.trim());
     if (filter === 'Notes' || filter === 'PYQ') params.set('kind', filter);
     if (filter === 'saved') params.set('saved', 'true');
@@ -806,7 +807,7 @@ export default function Library() {
                     </summary>
                     <div className="resource-list">
                       <button className="ghost" onClick={() => openUpload({ subject: subject.name, chapter: chapter.name === 'General' ? '' : chapter.name })}>Add file to this folder</button>
-                      {chapter.files.map((r) => renderFile(r))}
+                      {[...chapter.files].sort((a, b) => new Date(a.created_at) - new Date(b.created_at) || Number(a.id) - Number(b.id)).map((r) => renderFile(r))}
                     </div>
                   </details>
                 ))}

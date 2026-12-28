@@ -145,7 +145,7 @@ router.get('/', asyncHandler(async (req, res) => {
        LEFT JOIN users u ON u.id = r.uploader_id
        LEFT JOIN bookmarks b ON b.resource_id = r.id AND b.user_id = $1
       ${where.length ? 'WHERE ' + where.join(' AND ') : ''}
-      ORDER BY r.created_at DESC
+      ORDER BY ${req.query.order === 'oldest' ? 'r.created_at ASC, r.id ASC' : 'r.created_at DESC, r.id DESC'}
       LIMIT $${values.length + 1}`,
     [...values, resultLimit],
   );
