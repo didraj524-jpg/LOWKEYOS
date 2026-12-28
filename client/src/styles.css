@@ -304,6 +304,7 @@ textarea.in { padding: 12px; line-height: 1.55; resize: vertical; }
 .library-filter-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); align-items: end; gap: 12px; }
 .library-clear { min-height: 42px; justify-self: start; }
 .library-folder-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.library-upload-destination { margin: 0 0 12px; padding: 10px 14px; border-radius: 12px; background: var(--accent-soft); color: var(--accent-text); }
 .chapter-list > .library-folder-actions { padding: 12px 0; }
 .resource-list > .ghost { margin: 8px 0; align-self: flex-start; }
 .library-result-count { margin: 0 0 12px; }

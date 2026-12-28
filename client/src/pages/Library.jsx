@@ -392,19 +392,20 @@ function UploadForm({ onDone, onCancel, folders, location }) {
 
   return (
     <form className="dropzone" onSubmit={submit}>
-      <p className="muted small">Use the same subject name to keep files together in one subject folder. Add a chapter when the file belongs in a specific chapter folder.</p>
+      {location?.subject ? <p className="library-upload-destination"><strong>Uploading to</strong> {location.subject}{location.chapter ? ` / ${location.chapter}` : ' / General'}</p>
+        : <p className="muted small">Choose a subject and optional chapter for this file.</p>}
       <div className="form-row">
         <label className="field" style={{ flexBasis: 260 }}>Title
           <input className="in" value={form.title} onChange={update('title')} required maxLength={150} placeholder="e.g. End-sem paper 2025" />
         </label>
-        <label className="field">Subject folder
+        {!location?.subject && <label className="field">Subject folder
           <input className="in" list="campusos-subject-folders" value={form.subject} onChange={update('subject')} required maxLength={100} placeholder="Choose existing or type new…" />
           <datalist id="campusos-subject-folders">{folders.map((folder) => <option key={folder.subject} value={folder.subject} />)}</datalist>
-        </label>
-        <label className="field">Chapter folder (optional)
+        </label>}
+        {!location?.subject && <label className="field">Chapter folder (optional)
           <input className="in" list="campusos-chapter-folders" value={form.chapter} onChange={update('chapter')} maxLength={100} placeholder="Choose existing or type new…" />
           <datalist id="campusos-chapter-folders">{normalizedChapters.map((chapter) => <option key={chapter} value={chapter} />)}</datalist>
-        </label>
+        </label>}
       </div>
       <div className="form-row">
         <label className="field">Type
@@ -576,7 +577,7 @@ export default function Library() {
 
   const openUpload = (location = {}) => {
     setNewFolder(null);
-    setUploadLocation(location);
+    setUploadLocation({ ...(filter === 'Notes' ? { kind: 'Notes' } : {}), ...location });
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
   const startFolder = (subjectName = '') => {
