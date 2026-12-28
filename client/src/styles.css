@@ -1741,3 +1741,20 @@ h2 { line-height: 1.25; font-weight: 650; }
 @container (max-width: 430px) {
   .free-widget-grid .dashboard-quick-action-list { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* Measure the natural content height outside the grid's placement flow. */
+.free-widget-grid .widget-measure {
+  position: absolute; visibility: hidden; pointer-events: none;
+  grid-column: auto; grid-row: auto; height: auto; padding: 0;
+}
+.free-widget-grid .widget-measure .widget-content,
+.free-widget-grid .widget-measure .widget-natural-content {
+  height: auto; min-height: 0; flex: none; overflow: visible;
+}
+.free-widget-grid .widget-measure .widget-natural-content > * { flex: none; height: auto; }
+.free-widget-grid .widget-measure .dashboard-quick-actions { grid-template-rows: auto auto; }
+.free-widget-grid .widget-measure .dashboard-quick-action-list { grid-auto-rows: auto; }
+.free-widget-grid .widget-measure .dashboard-quick-action { height: auto; }
+.free-widget-grid :is(.dashboard-row-subject strong, .dashboard-deadline-copy strong) {
+  white-space: normal; overflow: visible; overflow-wrap: anywhere; text-overflow: clip;
+}

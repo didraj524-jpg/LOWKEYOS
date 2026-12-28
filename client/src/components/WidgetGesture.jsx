@@ -1,6 +1,25 @@
 import { useEffect, useRef, useState } from 'react';
 import { GRID_COLUMNS, GRID_ROW, WIDGETS } from '../dashboardLayout.js';
 
+const densityFor = (item) => item.h <= 5 || item.w <= 4 ? 'compact' : item.h >= 13 && item.w >= 7 ? 'expanded' : 'regular';
+
+// Measure at the proposed width so a resize cannot slice through wrapped text.
+function minimumHeight(root, width, item) {
+  const grid = root?.parentElement;
+  const content = root?.querySelector('.widget-content');
+  if (!grid || !content) return 3;
+  const measure = document.createElement('div');
+  measure.className = 'dashboard-widget widget-measure';
+  measure.dataset.density = densityFor(item);
+  measure.style.width = `${width}px`;
+  measure.setAttribute('aria-hidden', 'true');
+  measure.appendChild(content.cloneNode(true));
+  grid.appendChild(measure);
+  const height = Math.ceil(measure.getBoundingClientRect().height / GRID_ROW);
+  measure.remove();
+  return Math.max(3, Math.min(80, height));
+}
+
 export default function WidgetGesture({ item, editing, onEdit, onChange, onRemove, selected, onSelect, onGestureStart, onGestureEnd, children }) {
   const root = useRef(null);
   const gesture = useRef(null);
@@ -37,6 +56,7 @@ export default function WidgetGesture({ item, editing, onEdit, onChange, onRemov
       original: { ...item }, live: editing,
       unitX: (grid.getBoundingClientRect().width + gapX) / GRID_COLUMNS,
       unitY: GRID_ROW + gapY,
+      gapX,
     };
     gesture.current = g;
     const activate = () => {
@@ -80,6 +100,15 @@ export default function WidgetGesture({ item, editing, onEdit, onChange, onRemov
         h: g.mode === 'right' ? o.h : Math.max(3, Math.min(80, o.h + row)),
       };
     }
+    if (g.mode !== 'move') {
+      const proposed = { ...o, ...next };
+      const width = proposed.w * g.unitX - g.gapX;
+      const minHeight = minimumHeight(root.current, width, proposed);
+      if (proposed.h < minHeight) {
+        next.h = minHeight;
+        if (g.mode === 'top') next.y = Math.max(0, o.y + o.h - minHeight);
+      }
+    }
     const accepted = onChange(item.id, next);
     setInvalid(accepted === false);
   };
@@ -92,7 +121,7 @@ export default function WidgetGesture({ item, editing, onEdit, onChange, onRemov
   });
   return (
     <div ref={root} data-dashboard-widget={item.id}
-      data-density={item.h <= 5 || item.w <= 4 ? 'compact' : item.h >= 13 && item.w >= 7 ? 'expanded' : 'regular'}
+      data-density={densityFor(item)}
       style={{ gridColumn: `${item.x + 1} / span ${item.w}`, gridRow: `${item.y + 1} / span ${item.h}` }}
       className={`dashboard-widget ${editing ? 'widget-editing' : ''} ${editing && selected ? 'widget-selected' : ''} ${active ? 'widget-active' : ''} ${invalid ? 'widget-invalid' : ''}`}
       {...handlers('move')}
