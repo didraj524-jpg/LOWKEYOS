@@ -799,7 +799,6 @@ export default function Library() {
               open={openFolder?.subject === subject.name}>
               <summary className="subject-folder-summary" onClick={(event) => {
                 event.preventDefault();
-                if (openFolder?.subject !== subject.name) markFolderRead(subject.name);
                 setOpenFolder((current) => current?.subject === subject.name ? null : { subject: subject.name, chapter: '' });
               }}>
                 <span className="folder-title"><LibraryIcon type="subject" folder={subject.name} /> {subject.name}</span>
