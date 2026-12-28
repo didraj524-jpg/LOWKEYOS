@@ -1755,6 +1755,15 @@ h2 { line-height: 1.25; font-weight: 650; }
 .free-widget-grid .widget-measure .dashboard-quick-actions { grid-template-rows: auto auto; }
 .free-widget-grid .widget-measure .dashboard-quick-action-list { grid-auto-rows: auto; }
 .free-widget-grid .widget-measure .dashboard-quick-action { height: auto; }
+.free-widget-grid .dashboard-widget[data-dashboard-widget="actions"][data-density="compact"] .dashboard-quick-actions {
+  display: flex; flex-direction: column; justify-content: flex-start; gap: 8px;
+}
+.free-widget-grid .dashboard-widget[data-dashboard-widget="actions"][data-density="compact"] .dashboard-quick-action-list {
+  display: flex; flex-wrap: wrap; gap: 8px;
+}
+.free-widget-grid .dashboard-widget[data-dashboard-widget="actions"][data-density="compact"] .dashboard-quick-action {
+  width: auto; height: auto; min-height: 36px; padding: 6px 12px;
+}
 .free-widget-grid :is(.dashboard-row-subject strong, .dashboard-deadline-copy strong) {
   white-space: normal; overflow: visible; overflow-wrap: anywhere; text-overflow: clip;
 }
