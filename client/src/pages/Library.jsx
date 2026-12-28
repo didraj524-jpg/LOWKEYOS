@@ -12,6 +12,11 @@ import { rankSmartMatches } from '../search.js';
 const FILTERS = [['all', 'All'], ['Notes', 'Notes'], ['PYQ', 'PYQs'], ['saved', 'Saved']];
 const EMPTY_FORM = { title: '', subject: '', chapter: '', kind: 'PYQ', year: '' };
 const formatSeconds = (milliseconds) => `${(Math.max(0, milliseconds || 0) / 1000).toFixed(1)}s`;
+const NEW_FILE_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
+const isRecentlyUploaded = (createdAt) => {
+  const age = Date.now() - new Date(createdAt).getTime();
+  return age >= 0 && age < NEW_FILE_WINDOW_MS;
+};
 
 function UploadForm({ onDone, onCancel, folders, location }) {
   const [form, setForm] = useState(() => ({ ...EMPTY_FORM, ...location }));
@@ -681,10 +686,10 @@ export default function Library() {
 
   const renderFile = (r, showLocation = false) => (
     <article className="resource-row" key={r.id}>
+      {isRecentlyUploaded(r.created_at) && <span className="library-new-corner">New</span>}
       <LibraryIcon type="document" mime={r.mime_type} />
       <div className="resource-info">
         <div className="resource-name">{r.title}</div>
-        {unreadFiles.some((file) => String(file.id) === String(r.id)) && <span className="library-new-label">New</span>}
         {showLocation && <div className="resource-location">{r.subject} / {r.chapter?.trim() || 'General'}</div>}
         <div className="muted small">{r.kind}{r.year ? ` · ${r.year}` : ''} · {fileSize(r.size_bytes)} · {r.uploader_name || 'Former student'}</div>
       </div>
