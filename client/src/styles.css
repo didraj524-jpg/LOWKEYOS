@@ -1550,3 +1550,17 @@ h2 { line-height: 1.25; font-weight: 650; }
   .dashboard-editor-size select { max-width: 115px; }
   .dashboard-editor-footer .btn, .dashboard-editor-footer .ghost { min-height: 44px; }
 }
+
+.widget-edit-banner { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 16px; border: 1px solid var(--border); background: var(--surface); border-radius: 16px; }
+.widget-edit-banner p { margin: 2px 0 0; }
+.widget-edit-options > summary { cursor: pointer; color: var(--accent-text); padding: 8px 0; }
+.dashboard-widget { position: relative; }
+.widget-editing { touch-action: none; cursor: grab; user-select: none; -webkit-user-select: none; outline: 2px dashed var(--border-control); outline-offset: 3px; border-radius: 16px; }
+.widget-active { outline-color: var(--accent); box-shadow: 0 8px 24px rgb(0 0 0 / 20%); z-index: 3; }
+.widget-edit-tools { position: absolute; top: -10px; right: 8px; display: flex; align-items: center; gap: 5px; background: var(--selected-bg); color: var(--selected-text); border-radius: 999px; padding: 3px 5px 3px 10px; font-size: 12px; }
+.widget-edit-tools button, .widget-resize-handle { border: 0; background: var(--accent); color: var(--accent-on-solid); cursor: pointer; }
+.widget-edit-tools button { width: 30px; height: 30px; border-radius: 50%; font-size: 20px; }
+.widget-resize-handle { position: absolute; right: -8px; bottom: -8px; width: 36px; height: 36px; border-radius: 50%; touch-action: none; cursor: nwse-resize; z-index: 4; }
+@media (prefers-reduced-motion: no-preference) {
+  .widget-editing { transition: outline-color 150ms ease, box-shadow 150ms ease; }
+}

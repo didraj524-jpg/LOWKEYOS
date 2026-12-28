@@ -1,3 +1,4 @@
+import WidgetGesture from '../components/WidgetGesture.jsx';
 import DashboardEditor from '../components/DashboardEditor.jsx';
 import { loadLayout, saveLayout, WIDGETS } from '../dashboardLayout.js';
 import { useEffect, useState } from 'react';
@@ -240,12 +241,30 @@ export default function Dashboard() {
       <div className="dashboard-customize-bar">
         <button type="button" className="ghost" aria-expanded={customizing} onClick={customizing ? cancelEditing : beginEditing}>{customizing ? 'Close editor' : 'Customize dashboard'}</button>
       </div>
-      {customizing && <DashboardEditor layout={displayedLayout} onChange={setDraft} onSave={saveEditing} onCancel={cancelEditing} />}
+      {customizing && <div className="widget-edit-banner" role="status">
+        <div><strong>Editing dashboard</strong><p className="muted small">Drag widgets to move them. Drag the corner to resize.</p></div>
+        <button type="button" className="btn" onClick={saveEditing}>Save</button>
+      </div>}
+      {customizing && <details className="widget-edit-options"><summary>Add widgets or use list controls</summary>
+        <DashboardEditor layout={displayedLayout} onChange={setDraft} onSave={saveEditing} onCancel={cancelEditing} />
+      </details>}
 
       {error && <p className="muted small" role="status">Couldn’t refresh the dashboard. Showing the last loaded data.</p>}
 
       <div className="dashboard-widget-grid">
-        {displayedLayout.map(({ id, size }) => <div key={id} className={`dashboard-widget dashboard-widget-${size}`}>{widgets[id]}</div>)}
+        {displayedLayout.map((item) => <WidgetGesture key={item.id} item={item} editing={customizing}
+          onEdit={beginEditing}
+          onMove={(id, target) => setDraft((current) => {
+            if (!current) return current;
+            const from = current.findIndex((w) => w.id === id);
+            const to = current.findIndex((w) => w.id === target);
+            if (from < 0 || to < 0 || from === to) return current;
+            const next = [...current]; next.splice(to, 0, next.splice(from, 1)[0]); return next;
+          })}
+          onResize={(id, size) => setDraft((current) => current?.map((w) => w.id === id ? { ...w, size } : w))}
+          onRemove={(id) => setDraft((current) => current?.filter((w) => w.id !== id))}>
+          {widgets[item.id]}
+        </WidgetGesture>)}
         {displayedLayout.length === 0 && <p className="muted">No widgets selected. Customize your dashboard to add some.</p>}
       </div>
     </div>
