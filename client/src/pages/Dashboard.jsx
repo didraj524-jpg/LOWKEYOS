@@ -1,7 +1,7 @@
 import WidgetGesture from '../components/WidgetGesture.jsx';
 import DashboardEditor from '../components/DashboardEditor.jsx';
-import { loadLayout, saveLayout, WIDGETS, cleanLayout, intersects, GRID_COLUMNS, GRID_ROW } from '../dashboardLayout.js';
-import { useEffect, useState } from 'react';
+import { loadLayout, saveLayout, WIDGETS, cleanLayout, intersects, GRID_COLUMNS, GRID_ROW, fitLayout } from '../dashboardLayout.js';
+import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../api.js';
 import { useAuth } from '../auth.jsx';
@@ -22,8 +22,17 @@ export default function Dashboard() {
   const [layout, setLayout] = useState(() => loadLayout(user.id));
   const [customizing, setCustomizing] = useState(false);
   const [draft, setDraft] = useState(null);
-  const displayedLayout = customizing && draft ? draft : layout;
-  const beginEditing = () => { setDraft(layout.map((item) => ({ ...item }))); setCustomizing(true); };
+  const [minimums, setMinimums] = useState({});
+  const [mobileGrid, setMobileGrid] = useState(() => window.matchMedia('(max-width: 600px)').matches);
+  useEffect(() => {
+    const query = window.matchMedia('(max-width: 600px)');
+    const update = () => setMobileGrid(query.matches);
+    query.addEventListener('change', update);
+    return () => query.removeEventListener('change', update);
+  }, []);
+  const measureWidget = useCallback((id, height) => setMinimums((previous) => previous[id] === height ? previous : { ...previous, [id]: height }), []);
+  const displayedLayout = fitLayout(customizing && draft ? draft : layout, minimums, mobileGrid);
+  const beginEditing = () => { setDraft(displayedLayout.map((item) => ({ ...item }))); setCustomizing(true); };
   const changeWidget = (id, patch) => {
     if (!draft) return false;
     const original = draft.find((item) => item.id === id);
@@ -57,8 +66,9 @@ export default function Dashboard() {
   const cancelEditing = () => { setDraft(null); setCustomizing(false); };
   const saveEditing = () => {
     if (!draft) return;
-    setLayout(draft);
-    saveLayout(user.id, draft);
+    const saved = cleanLayout(displayedLayout);
+    setLayout(saved);
+    saveLayout(user.id, saved);
     cancelEditing();
   };
   const [clockMs, setClockMs] = useState(() => Date.now());
@@ -284,6 +294,7 @@ export default function Dashboard() {
       <div className="dashboard-widget-grid free-widget-grid">
         {displayedLayout.map((item) => <WidgetGesture key={item.id} item={item} editing={customizing}
           onEdit={beginEditing}
+          onMeasure={measureWidget}
           onChange={changeWidget}
           onRemove={(id) => setDraft((current) => current?.filter((w) => w.id !== id))}>
           {widgets[item.id]}

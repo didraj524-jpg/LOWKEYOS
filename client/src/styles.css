@@ -1591,3 +1591,44 @@ h2 { line-height: 1.25; font-weight: 650; }
 }
 .free-widget-grid:has(.widget-editing) { padding-bottom: 96px; }
 .free-widget-grid .widget-content { overscroll-behavior: contain; }
+
+/* Editing keeps the page scrollable. Only the move and resize grips capture touch. */
+.widget-editing { touch-action: pan-y; outline: none; cursor: default; user-select: auto; -webkit-user-select: auto; }
+.widget-editing .widget-content { overflow: visible; overscroll-behavior: auto; }
+.widget-content .widget-natural-content { display: flex; flex-direction: column; width: 100%; min-width: 0; }
+.widget-natural-content > * { min-width: 0; }
+.widget-editing .widget-natural-content { pointer-events: none; }
+.widget-selected { outline: 1px solid var(--accent); outline-offset: 2px; border-radius: 16px; }
+.widget-active { box-shadow: 0 8px 24px rgb(0 0 0 / 16%); z-index: 4; }
+.widget-edit-tools { top: 4px; right: 4px; padding: 3px 5px; gap: 5px; }
+.widget-edit-tools .widget-drag-handle, .widget-edit-tools button {
+  touch-action: none; width: 32px; height: 32px; border-radius: 50%;
+  display: inline-grid; place-items: center; font-size: 19px;
+}
+.widget-edit-tools .widget-drag-handle { cursor: grab; }
+.widget-resize-handle { width: 24px; height: 24px; background: var(--accent); border: 2px solid var(--surface); }
+.widget-resize-width { right: -6px; top: 50%; bottom: auto; }
+.widget-resize-height { bottom: -4px; right: 50%; }
+.widget-resize-corner { bottom: -4px; right: -6px; }
+@media (prefers-reduced-motion: no-preference) {
+  .widget-selected, .widget-active { transition: box-shadow 180ms ease, outline-color 180ms ease; }
+}
+
+/* Keep content in the page flow visually, with a single set of editing grips. */
+.free-widget-grid .widget-content { overflow: visible; overscroll-behavior: auto; }
+.free-widget-grid .widget-natural-content { flex: 1; min-height: 0; }
+.free-widget-grid .widget-natural-content > * { flex: 1; }
+.widget-editing { touch-action: pan-y; outline: none; }
+.widget-selected { outline: 1px solid var(--accent); outline-offset: 1px; }
+.widget-edit-tools { z-index: 6; box-shadow: 0 3px 12px rgb(0 0 0 / 16%); }
+.widget-resize-handle { border: 2px solid var(--surface); }
+.widget-resize-width, .widget-resize-height { width: 16px; height: 24px; border-radius: 8px; }
+.widget-resize-height { width: 24px; height: 16px; }
+.widget-resize-corner { width: 20px; height: 20px; border-radius: 50%; }
+.widget-editing .widget-natural-content { pointer-events: auto; }
+.widget-editing .widget-drag-handle, .widget-editing .widget-resize-handle { touch-action: none; }
+@media (prefers-reduced-motion: no-preference) {
+  .free-widget-grid .dashboard-widget { animation: none; }
+}
+.free-widget-grid .widget-content .widget-natural-content { flex: 0 0 auto; height: auto; min-height: 0; }
+.free-widget-grid .widget-natural-content > * { flex: 0 0 auto; }

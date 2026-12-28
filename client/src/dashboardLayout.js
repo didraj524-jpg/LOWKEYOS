@@ -62,3 +62,18 @@ export function saveLayout(userId, layout) {
   try { localStorage.setItem('campusos:dashboard:v1:' + userId, JSON.stringify(cleanLayout(layout))); }
   catch { /* Storage can be unavailable in private browsing. */ }
 }
+
+// Expand displayed widgets to fit their content and resolve collisions downward.
+export function fitLayout(layout, minimums = {}, mobile = false) {
+  const placed = [];
+  for (const item of [...layout].sort((a, b) => a.y - b.y || a.x - b.x)) {
+    const min = minimums[item.id] || 0;
+    const w = mobile ? Math.max(item.w, 6) : Math.max(4, item.w);
+    const next = { ...item, w, h: Math.max(item.h, min), x: Math.min(item.x, GRID_COLUMNS - w) };
+    while (placed.some((other) => intersects(next, other))) {
+      next.y = Math.max(...placed.filter((other) => intersects(next, other)).map((other) => other.y + other.h));
+    }
+    placed.push(next);
+  }
+  return placed;
+}
