@@ -12,6 +12,7 @@ import Admin from './pages/Admin.jsx';
 import Board from './pages/Board.jsx';
 import CourseQuestions from './pages/CourseQuestions.jsx';
 import Syllabus from './pages/Syllabus.jsx';
+import VideoLibrary from './pages/VideoLibrary.jsx';
 import Polls from './pages/Polls.jsx';
 import MyCourses from './pages/MyCourses.jsx';
 import { ForgotPassword, ResetPassword } from './pages/PasswordReset.jsx';
@@ -48,6 +49,7 @@ export default function App() {
         <Route path="board" element={<Board />} />
         <Route path="questions" element={<CourseQuestions />} />
         <Route path="syllabus" element={<Syllabus />} />
+        <Route path="videos" element={<VideoLibrary />} />
         <Route path="polls" element={<Polls />} />
         <Route path="timetable" element={<Timetable />} />
         <Route path="courses" element={<MyCourses />} />

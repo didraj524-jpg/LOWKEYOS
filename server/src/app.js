@@ -21,6 +21,7 @@ import pollRoutes from './routes/polls.js';
 import notificationRoutes from './routes/notifications.js';
 import questionRoutes from './routes/questions.js';
 import syllabusRoutes from './routes/syllabi.js';
+import videoRoutes from './routes/videos.js';
 import eventRoutes from './routes/events.js';
 import { notifySuccessfulWrites } from './liveUpdates.js';
 import { requireAdmin } from './middleware/requireAdmin.js';
@@ -37,7 +38,7 @@ app.use(helmet({
   contentSecurityPolicy: {
     directives: {
       'connect-src': ["'self'", ...(objectStorageOrigin ? [objectStorageOrigin] : [])],
-      'img-src': ["'self'", 'data:', 'blob:'],
+      'img-src': ["'self'", 'data:', 'blob:', 'https://i.ytimg.com'],
       'frame-src': ["'self'", 'blob:'],
       'media-src': ["'self'", 'blob:'],
     },
@@ -75,6 +76,7 @@ app.use('/api/support', requireAuth, supportRoutes);
 app.use('/api/board', requireAuth, boardRoutes);
 app.use('/api/questions', requireAuth, questionRoutes);
 app.use('/api/syllabi', requireAuth, syllabusRoutes);
+app.use('/api/videos', requireAuth, videoRoutes);
 app.use('/api/polls', requireAuth, pollRoutes);
 app.use('/api/notifications', requireAuth, notificationRoutes);
 app.use('/api/admin', requireAuth, requireAdmin, adminRoutes);

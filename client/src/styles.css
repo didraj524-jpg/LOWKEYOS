@@ -1,4 +1,15 @@
 /* ---------- Theme colors ---------- */
+.video-library-page { max-width: 1080px; margin: 0 auto; display: flex; flex-direction: column; gap: 16px; }
+.video-share-form, .video-browse { display: flex; flex-direction: column; gap: 12px; }
+.video-share-form > .btn { align-self: flex-start; }
+.video-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(260px, 100%), 1fr)); gap: 16px; }
+.video-card { border: 1px solid var(--border); border-radius: 16px; overflow: hidden; background: var(--surface); }
+.video-link { display: block; color: var(--text); text-decoration: none; }
+.video-link img { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; background: var(--surface-soft); }
+.video-link > div { padding: 14px 16px 8px; }
+.video-link p { margin: 5px 0; color: var(--muted); font-size: 13px; }
+.video-link span { color: var(--accent-text); font-size: 13px; font-weight: 600; }
+.video-card-footer { padding: 8px 16px 14px; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
 :root {
   --icon-learning: #4938d3;
   --icon-campus: #007e75;

@@ -14,6 +14,7 @@ const NAV = [
   { to: '/board', label: 'Campus Board', icon: 'board', activityType: 'board' },
   { to: '/questions', label: 'Course Q&A', icon: 'question' },
   { to: '/syllabus', label: 'Syllabus', icon: 'syllabus', activityType: 'syllabus' },
+  { to: '/videos', label: 'Video Library', icon: 'play' },
   { to: '/polls', label: 'Polls', icon: 'polls', activityType: 'polls' },
   { to: '/timetable', label: 'Timetable', icon: 'timetable', activityType: 'timetable' },
   { to: '/courses', label: 'My courses', icon: 'courses' },
@@ -24,7 +25,7 @@ const NAV = [
   { to: '/admin', label: 'Students', icon: 'students', adminOnly: true, activityType: 'students' },
 ];
 const DESKTOP_NAV_GROUPS = [
-  { label: 'Learning', routes: ['/', '/timetable', '/deadlines', '/courses', '/syllabus', '/library'] },
+  { label: 'Learning', routes: ['/', '/timetable', '/deadlines', '/courses', '/syllabus', '/library', '/videos'] },
   { label: 'Campus', routes: ['/board', '/questions', '/polls'] },
   { label: 'Account', routes: ['/support', '/admin'] },
 ];

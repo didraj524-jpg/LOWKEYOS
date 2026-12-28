@@ -345,3 +345,15 @@ CREATE UNIQUE INDEX IF NOT EXISTS syllabus_entries_subject_exam_unique_idx
   ON syllabus_entries (lower(subject), exam_type);
 CREATE INDEX IF NOT EXISTS syllabus_entries_subject_idx
   ON syllabus_entries (lower(subject), exam_type, updated_at DESC);
+
+CREATE TABLE IF NOT EXISTS video_links (
+  id BIGSERIAL PRIMARY KEY,
+  user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  video_id TEXT NOT NULL,
+  title TEXT NOT NULL,
+  subject TEXT NOT NULL,
+  topic TEXT NOT NULL,
+  collection TEXT NOT NULL CHECK (collection IN ('community', 'admin')),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  UNIQUE (video_id, subject, topic, collection)
+);
