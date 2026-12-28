@@ -266,6 +266,13 @@ CREATE TABLE IF NOT EXISTS campus_activity_reads (
   PRIMARY KEY (user_id, activity_type)
 );
 
+CREATE TABLE IF NOT EXISTS resource_reads (
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  resource_id INTEGER NOT NULL REFERENCES resources(id) ON DELETE CASCADE,
+  read_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  PRIMARY KEY (user_id, resource_id)
+);
+
 -- Expand the activity types as new shared sections gain badges.
 ALTER TABLE campus_activity DROP CONSTRAINT IF EXISTS campus_activity_activity_type_check;
 ALTER TABLE campus_activity ADD CONSTRAINT campus_activity_activity_type_check

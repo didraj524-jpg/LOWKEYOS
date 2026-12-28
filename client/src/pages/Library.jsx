@@ -5,7 +5,6 @@ import LibraryIcon from '../components/LibraryIcon.jsx';
 import FilePreviewModal from '../components/FilePreviewModal.jsx';
 import { usePageActivation } from '../components/usePageActivation.js';
 import { fileSize } from '../format.js';
-import { markActivityRead } from '../notifications.js';
 import LoadingSkeleton from '../components/LoadingSkeleton.jsx';
 import ExpandableSearch from '../components/ExpandableSearch.jsx';
 import { rankSmartMatches } from '../search.js';
@@ -515,9 +514,20 @@ export default function Library() {
   const [previewingId, setPreviewingId] = useState(null);
   const [lastUploadSummary, setLastUploadSummary] = useState(null);
   const [searchPending, setSearchPending] = useState(false);
+  const [unreadFiles, setUnreadFiles] = useState([]);
   const [fuzzyFallback, setFuzzyFallback] = useState(false);
 
-  useEffect(() => { markActivityRead('files'); }, []);
+  useEffect(() => {
+    let active = true;
+    const refresh = () => api.get('/notifications').then((data) => {
+      if (active) setUnreadFiles(data.unreadFiles || []);
+    }).catch(() => {});
+    refresh();
+    window.addEventListener('campusos:notifications-read', refresh);
+    window.addEventListener('campusos:shared-update', refresh);
+    window.addEventListener('focus', refresh);
+    return () => { active = false; window.removeEventListener('campusos:notifications-read', refresh); window.removeEventListener('campusos:shared-update', refresh); window.removeEventListener('focus', refresh); };
+  }, []);
   usePageActivation('/library', () => setReload((current) => current + 1));
 
   useEffect(() => {
@@ -608,7 +618,17 @@ export default function Library() {
     }
   };
 
-  const download = (item) => api.download(`/resources/${item.id}/download`, item.file_name).catch((e) => setError(e.message));
+  const markFileRead = (id) => {
+    if (!unreadFiles.some((file) => String(file.id) === String(id))) return;
+    api.post(`/notifications/read-file/${id}`).then(() => {
+      setUnreadFiles((files) => files.filter((file) => String(file.id) !== String(id)));
+      window.dispatchEvent(new Event('campusos:notifications-read'));
+    }).catch(() => {});
+  };
+  const download = (item) => {
+    markFileRead(item.id);
+    return api.download(`/resources/${item.id}/download`, item.file_name).catch((e) => setError(e.message));
+  };
 
   const previewFile = async (item) => {
     setError('');
@@ -618,6 +638,7 @@ export default function Library() {
         version: `${item.created_at}:${item.size_bytes}:${item.file_name}`,
       });
       setPreview({ blobUrl, name: item.file_name, contentType: item.mime_type, download: () => api.download(`/resources/${item.id}/download`, item.file_name) });
+      markFileRead(item.id);
     } catch (err) {
       setError(err.message);
     } finally {
@@ -646,6 +667,7 @@ export default function Library() {
       <LibraryIcon type="document" mime={r.mime_type} />
       <div className="resource-info">
         <div className="resource-name">{r.title}</div>
+        {unreadFiles.some((file) => String(file.id) === String(r.id)) && <span className="library-new-label">New</span>}
         {showLocation && <div className="resource-location">{r.subject} / {r.chapter?.trim() || 'General'}</div>}
         <div className="muted small">{r.kind}{r.year ? ` · ${r.year}` : ''} · {fileSize(r.size_bytes)} · {r.uploader_name || 'Former student'}</div>
       </div>
@@ -764,6 +786,7 @@ export default function Library() {
               }}>
                 <span className="folder-title"><LibraryIcon type="subject" folder={subject.name} /> {subject.name}</span>
                 <span className="folder-count">{subject.files.length} {subject.files.length === 1 ? 'file' : 'files'}</span>
+                {unreadFiles.filter((file) => file.subject.trim().toLowerCase() === subject.name.toLowerCase()).length > 0 && <span className="library-unread-badge" aria-label="Unread files">{unreadFiles.filter((file) => file.subject.trim().toLowerCase() === subject.name.toLowerCase()).length}</span>}
               </summary>
               <div className="chapter-list">
                 <div className="library-folder-actions">
@@ -779,6 +802,7 @@ export default function Library() {
                     }}>
                       <span className="folder-title"><LibraryIcon type="chapter" folder={`${subject.name}/${chapter.name}`} /> {chapter.name}</span>
                       <span className="folder-count">{chapter.files.length}</span>
+                      {unreadFiles.filter((file) => file.subject.trim().toLowerCase() === subject.name.toLowerCase() && file.chapter.toLowerCase() === chapter.name.toLowerCase()).length > 0 && <span className="library-unread-badge" aria-label="Unread files">{unreadFiles.filter((file) => file.subject.trim().toLowerCase() === subject.name.toLowerCase() && file.chapter.toLowerCase() === chapter.name.toLowerCase()).length}</span>}
                     </summary>
                     <div className="resource-list">
                       <button className="ghost" onClick={() => openUpload({ subject: subject.name, chapter: chapter.name === 'General' ? '' : chapter.name })}>Add file to this folder</button>

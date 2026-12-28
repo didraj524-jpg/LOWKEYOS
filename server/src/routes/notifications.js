@@ -40,7 +40,26 @@ router.get('/', asyncHandler(async (req, res) => {
       GROUP BY reads.activity_type`,
     [req.userId],
   );
-  res.json({ counts: Object.fromEntries(rows.map((row) => [row.type, row.count])) });
+  const [fileCount] = await query(
+    `SELECT count(*)::int AS count FROM resources r
+      JOIN campus_activity_reads baseline ON baseline.user_id = $1 AND baseline.activity_type = 'files'
+     WHERE r.created_at > baseline.read_at AND r.uploader_id IS DISTINCT FROM $1
+       AND NOT EXISTS (SELECT 1 FROM resource_reads rr WHERE rr.user_id = $1 AND rr.resource_id = r.id)`, [req.userId],
+  );
+  const files = await query(
+    `SELECT r.id, r.subject, COALESCE(NULLIF(btrim(r.chapter), ''), 'General') AS chapter
+       FROM resources r JOIN campus_activity_reads baseline ON baseline.user_id = $1 AND baseline.activity_type = 'files'
+      WHERE r.created_at > baseline.read_at AND r.uploader_id IS DISTINCT FROM $1
+        AND NOT EXISTS (SELECT 1 FROM resource_reads rr WHERE rr.user_id = $1 AND rr.resource_id = r.id)`, [req.userId],
+  );
+  res.json({ counts: { ...Object.fromEntries(rows.map((row) => [row.type, row.count])), files: fileCount.count }, unreadFiles: files });
+}));
+
+router.post('/read-file/:id', asyncHandler(async (req, res) => {
+  if (!/^\d+$/.test(req.params.id)) throw badRequest('Invalid file');
+  await query(`INSERT INTO resource_reads (user_id, resource_id)
+    SELECT $1, id FROM resources WHERE id = $2 ON CONFLICT (user_id, resource_id) DO NOTHING`, [req.userId, req.params.id]);
+  res.status(204).end();
 }));
 
 router.post('/read/:type', asyncHandler(async (req, res) => {
