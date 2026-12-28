@@ -1,6 +1,6 @@
 import WidgetGesture from '../components/WidgetGesture.jsx';
 import DashboardEditor from '../components/DashboardEditor.jsx';
-import { loadLayout, saveLayout, hasSavedLayout, clearLayout, phoneDefaultLayout, WIDGETS, DEFAULT_LAYOUT, cleanLayout, intersects, GRID_COLUMNS, fitLayout } from '../dashboardLayout.js';
+import { loadLayout, saveLayout, hasSavedLayout, clearLayout, phoneDefaultLayout, dimensions, WIDGETS, DEFAULT_LAYOUT, cleanLayout, intersects, GRID_COLUMNS, fitLayout } from '../dashboardLayout.js';
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../api.js';
@@ -82,6 +82,20 @@ export default function Dashboard() {
     setDraft(cleanLayout(next.map((item) => reordered
       ? { id: item.id, size: item.size }
       : { ...item, ...(item.size !== displayedLayout.find((w) => w.id === item.id)?.size ? { w: undefined } : {}) })));
+  };
+  const addWidget = (id) => {
+    if (!draft || draft.some((item) => item.id === id) || !WIDGETS[id]) return;
+    const size = WIDGETS[id].size;
+    const { w, h } = dimensions(id, size);
+    const bottom = Math.max(0, ...draft.map((item) => item.y + item.h));
+    setDraft([...draft, { id, size, w: mobileGrid ? GRID_COLUMNS : w, h, x: 0, y: bottom }]);
+    setDraftIsDefault(false);
+    setSelectedWidget(id);
+  };
+  const restoreDefault = () => {
+    setDraft((mobileGrid ? phoneDefaultLayout() : DEFAULT_LAYOUT).map((item) => ({ ...item })));
+    setDraftIsDefault(true);
+    setSelectedWidget(null);
   };
   const cancelEditing = () => { setDraft(null); setCustomizing(false); setSelectedWidget(null); };
   const saveEditing = () => {
@@ -311,18 +325,18 @@ export default function Dashboard() {
       {customizing && <div className="widget-edit-banner" role="status">
         <div><strong>Editing dashboard</strong><p className="muted small">Drag any part of a widget to move it. Select it to resize.</p></div>
         <div className="dashboard-edit-actions">
-          <button type="button" className="ghost" onClick={() => { setDraft((mobileGrid ? phoneDefaultLayout() : DEFAULT_LAYOUT).map((item) => ({ ...item }))); setDraftIsDefault(true); setSelectedWidget(null); }}>Restore default</button>
+          <button type="button" className="ghost" onClick={restoreDefault}>Restore default</button>
           <button type="button" className="ghost" onClick={cancelEditing}>Cancel</button>
           <button type="button" className="btn" onClick={saveEditing}>Save</button>
         </div>
       </div>}
       {customizing && <details className="widget-edit-options"><summary>Add widgets or use list controls</summary>
-        <DashboardEditor layout={displayedLayout} onChange={changeList} onSave={saveEditing} onCancel={cancelEditing} />
+        <DashboardEditor layout={displayedLayout} onChange={changeList} onAdd={addWidget} onReset={restoreDefault} onSave={saveEditing} onCancel={cancelEditing} />
       </details>}
 
       {error && <p className="muted small" role="status">Couldn’t refresh the dashboard. Showing the last loaded data.</p>}
 
-      {!customizing && mobileGrid && usesDefault ? <>
+      {!customizing && usesDefault ? <>
         <div className="dashboard-overview-grid">{widgets.next}{widgets.deadlines}</div>
         {widgets.actions}{widgets.tools}
         <div className="dashboard-lower-grid">{widgets.schedule}{widgets.campus}</div>

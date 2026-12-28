@@ -1,10 +1,8 @@
 import { useLayoutEffect, useRef, useState } from 'react';
-import { SIZES, WIDGETS, DEFAULT_LAYOUT } from '../dashboardLayout.js';
+import { SIZES, WIDGETS } from '../dashboardLayout.js';
 import Icon from './Icon.jsx';
 
-const copyDefault = () => DEFAULT_LAYOUT.map((item) => ({ ...item }));
-
-export default function DashboardEditor({ layout, onChange, onSave, onCancel }) {
+export default function DashboardEditor({ layout, onChange, onAdd, onReset, onSave, onCancel }) {
   const [dragging, setDragging] = useState(null);
   const [adding, setAdding] = useState(false);
   const list = useRef(null);
@@ -88,10 +86,10 @@ export default function DashboardEditor({ layout, onChange, onSave, onCancel }) 
       {available.length > 0 && <div className="dashboard-editor-add">
         <button className="ghost" type="button" aria-expanded={adding} onClick={() => setAdding(!adding)}>+ Add a widget</button>
         {adding && <div className="dashboard-quick-action-list">{available.map((id) => <button className="ghost" type="button" key={id}
-          onClick={() => onChange([...layout, { id, size: WIDGETS[id].size }])}>+ {WIDGETS[id].title}</button>)}</div>}
+          onClick={() => onAdd(id)}>+ {WIDGETS[id].title}</button>)}</div>}
       </div>}
       <div className="dashboard-editor-footer">
-        <button className="ghost" type="button" onClick={() => onChange(copyDefault())}>Reset</button>
+        <button className="ghost" type="button" onClick={onReset}>Reset</button>
         <span className="dashboard-editor-spacer" />
         <button className="ghost" type="button" onClick={onCancel}>Cancel</button>
         <button className="btn" type="button" onClick={onSave}>Save layout</button>
