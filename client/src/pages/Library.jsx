@@ -732,10 +732,12 @@ export default function Library() {
           }, {})).sort((a, b) => a.name.localeCompare(b.name));
           return (
             <details className="subject-folder" key={subject.name.toLocaleLowerCase()}
-              open={openFolder?.subject.toLocaleLowerCase() === subject.name.toLocaleLowerCase() || undefined}
-              onToggle={(event) => { if (!event.currentTarget.open && openFolder?.subject === subject.name) setOpenFolder(null); }}>
-              <summary className="subject-folder-summary">
-                <span className="folder-title"><span aria-hidden="true">📁</span> {subject.name}</span>
+              open={openFolder?.subject === subject.name}>
+              <summary className="subject-folder-summary" onClick={(event) => {
+                event.preventDefault();
+                setOpenFolder((current) => current?.subject === subject.name ? null : { subject: subject.name, chapter: '' });
+              }}>
+                <span className="folder-title"><span className="library-folder-icon subject-icon"><Icon name="folder" size={24} /></span> {subject.name}</span>
                 <span className="folder-count">{subject.files.length} {subject.files.length === 1 ? 'file' : 'files'}</span>
               </summary>
               <div className="chapter-list">
@@ -745,16 +747,19 @@ export default function Library() {
                 </div>
                 {chapters.map((chapter) => (
                   <details className="chapter-folder" key={chapter.name.toLocaleLowerCase()}
-                    open={(openFolder?.subject === subject.name && openFolder?.chapter.toLocaleLowerCase() === chapter.name.toLocaleLowerCase()) || undefined}
-                    onToggle={(event) => { if (!event.currentTarget.open && openFolder?.chapter === chapter.name) setOpenFolder(null); }}>
-                    <summary className="chapter-folder-summary">
-                      <span>📂 {chapter.name}</span>
+                    open={openFolder?.subject === subject.name && openFolder?.chapter === chapter.name}>
+                    <summary className="chapter-folder-summary" onClick={(event) => {
+                      event.preventDefault();
+                      setOpenFolder((current) => ({ subject: subject.name, chapter: current?.chapter === chapter.name ? '' : chapter.name }));
+                    }}>
+                      <span className="folder-title"><span className="library-folder-icon chapter-icon"><Icon name="folder" size={19} /></span> {chapter.name}</span>
                       <span className="folder-count">{chapter.files.length}</span>
                     </summary>
                     <div className="resource-list">
                       <button className="ghost" onClick={() => openUpload({ subject: subject.name, chapter: chapter.name === 'General' ? '' : chapter.name })}>Add file to this folder</button>
                       {chapter.files.map((r) => (
                         <article className="resource-row" key={r.id}>
+                          <span className="library-file-icon" aria-hidden="true">{r.mime_type === 'application/pdf' ? 'PDF' : 'IMG'}</span>
                           <div className="resource-info">
                             <div className="resource-name">{r.title}</div>
                             <div className="muted small">{r.kind}{r.year ? ` · ${r.year}` : ''} · {fileSize(r.size_bytes)} · {r.uploader_name || 'Former student'}</div>
