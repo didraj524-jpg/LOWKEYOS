@@ -29,6 +29,13 @@ export default function Dashboard() {
   const gestureLayout = useRef(null);
   const [mobileGrid, setMobileGrid] = useState(() => window.matchMedia(phoneLayoutQuery).matches);
   useEffect(() => {
+    if (mobileGrid) {
+      setCustomizing(false);
+      setDraft(null);
+      setSelectedWidget(null);
+    }
+  }, [mobileGrid]);
+  useEffect(() => {
     const query = window.matchMedia(phoneLayoutQuery);
     const update = () => setMobileGrid(query.matches);
     query.addEventListener('change', update);
@@ -319,10 +326,10 @@ export default function Dashboard() {
         </div>
       </header>
 
-      <div className="dashboard-customize-bar">
+      {!mobileGrid && <div className="dashboard-customize-bar">
         <button type="button" className="ghost" aria-expanded={customizing} onClick={() => customizing ? cancelEditing() : beginEditing()}>{customizing ? 'Close editor' : 'Customize dashboard'}</button>
-      </div>
-      {customizing && <div className="widget-edit-banner" role="status">
+      </div>}
+      {!mobileGrid && customizing && <div className="widget-edit-banner" role="status">
         <div><strong>Editing dashboard</strong><p className="muted small">Drag any part of a widget to move it. Select it to resize.</p></div>
         <div className="dashboard-edit-actions">
           <button type="button" className="ghost" onClick={restoreDefault}>Restore default</button>
@@ -330,13 +337,13 @@ export default function Dashboard() {
           <button type="button" className="btn" onClick={saveEditing}>Save</button>
         </div>
       </div>}
-      {customizing && <details className="widget-edit-options"><summary>Add widgets or use list controls</summary>
+      {!mobileGrid && customizing && <details className="widget-edit-options"><summary>Add widgets or use list controls</summary>
         <DashboardEditor layout={displayedLayout} onChange={changeList} onAdd={addWidget} onReset={restoreDefault} onSave={saveEditing} onCancel={cancelEditing} />
       </details>}
 
       {error && <p className="muted small" role="status">Couldn’t refresh the dashboard. Showing the last loaded data.</p>}
 
-      {!customizing && usesDefault ? <>
+      {mobileGrid || (!customizing && usesDefault) ? <>
         <div className="dashboard-overview-grid">{widgets.next}{widgets.deadlines}</div>
         {widgets.actions}{widgets.tools}
         <div className="dashboard-lower-grid">{widgets.schedule}{widgets.campus}</div>

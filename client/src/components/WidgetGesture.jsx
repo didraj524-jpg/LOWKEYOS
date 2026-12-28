@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { GRID_COLUMNS, GRID_ROW, WIDGETS } from '../dashboardLayout.js';
 
 const densityFor = (item) => item.h <= 5 || item.w <= 4 ? 'compact' : item.h >= 13 && item.w >= 7 ? 'expanded' : 'regular';
@@ -25,6 +25,11 @@ export default function WidgetGesture({ item, editing, onEdit, onChange, onRemov
   const gesture = useRef(null);
   const timer = useRef(null);
   const suppressClick = useRef(false);
+  const frame = useRef(0);
+  const pending = useRef(null);
+  const previousRect = useRef(null);
+  const lastPatch = useRef('');
+  const [dragOffset, setDragOffset] = useState(null);
   const [active, setActive] = useState(false);
   const [invalid, setInvalid] = useState(false);
   useEffect(() => {
@@ -33,13 +38,33 @@ export default function WidgetGesture({ item, editing, onEdit, onChange, onRemov
       if (gesture.current?.live && event.cancelable) event.preventDefault();
     };
     node?.addEventListener('touchmove', preventDragScroll, { passive: false });
-    return () => { clearTimeout(timer.current); node?.removeEventListener('touchmove', preventDragScroll); };
+    return () => { clearTimeout(timer.current); cancelAnimationFrame(frame.current); node?.removeEventListener('touchmove', preventDragScroll); };
   }, []);
+  useLayoutEffect(() => {
+    const node = root.current;
+    if (!node) return;
+    const rect = node.getBoundingClientRect();
+    const previous = previousRect.current;
+    if (editing && !active && previous && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      const dx = previous.left - rect.left, dy = previous.top - rect.top;
+      if ((dx || dy) && node.animate) {
+        node.getAnimations().forEach((animation) => animation.cancel());
+        node.animate([{ transform: `translate(${dx}px, ${dy}px)` }, { transform: 'translate(0, 0)' }],
+          { duration: 180, easing: 'cubic-bezier(.2,.8,.2,1)' });
+      }
+    }
+    previousRect.current = rect;
+  }, [item.x, item.y, item.w, item.h, editing, active]);
   const finish = () => {
+    if (pending.current) { processMove(pending.current); pending.current = null; }
+    cancelAnimationFrame(frame.current);
+    frame.current = 0;
+    lastPatch.current = '';
     if (gesture.current?.live) onGestureEnd();
     clearTimeout(timer.current);
     gesture.current = null;
     setActive(false);
+    setDragOffset(null);
     setInvalid(false);
   };
   const start = (event, mode) => {
@@ -50,7 +75,7 @@ export default function WidgetGesture({ item, editing, onEdit, onChange, onRemov
     const gapX = parseFloat(style.columnGap) || 0;
     const gapY = parseFloat(style.rowGap) || 0;
     suppressClick.current = false;
-    const element = event.currentTarget;
+    const element = mode === 'move' ? root.current : event.currentTarget;
     const g = {
       x: event.clientX, y: event.clientY, pointer: event.pointerId, mode,
       original: { ...item }, live: editing,
@@ -73,7 +98,7 @@ export default function WidgetGesture({ item, editing, onEdit, onChange, onRemov
     if (editing) activate();
     else timer.current = setTimeout(activate, 500);
   };
-  const move = (event) => {
+  const processMove = (event) => {
     const g = gesture.current;
     if (!g || event.pointerId !== g.pointer) return;
     const dx = event.clientX - g.x;
@@ -88,6 +113,8 @@ export default function WidgetGesture({ item, editing, onEdit, onChange, onRemov
     let next;
     if (g.mode === 'move') {
       next = { x: Math.max(0, Math.min(GRID_COLUMNS - o.w, o.x + col)), y: Math.max(0, o.y + row) };
+      // Follow the pointer between grid positions while the layout snaps underneath.
+      setDragOffset({ x: dx - (next.x - o.x) * g.unitX, y: dy - (next.y - o.y) * g.unitY });
     } else if (g.mode === 'left') {
       const x = Math.max(0, Math.min(o.x + o.w - 2, o.x + col));
       next = { x, w: o.x + o.w - x };
@@ -109,8 +136,20 @@ export default function WidgetGesture({ item, editing, onEdit, onChange, onRemov
         if (g.mode === 'top') next.y = Math.max(0, o.y + o.h - minHeight);
       }
     }
+    const signature = JSON.stringify(next);
+    if (signature === lastPatch.current) return;
+    lastPatch.current = signature;
     const accepted = onChange(item.id, next);
     setInvalid(accepted === false);
+  };
+  const move = (event) => {
+    if (!gesture.current || event.pointerId !== gesture.current.pointer) return;
+    pending.current = { pointerId: event.pointerId, clientX: event.clientX, clientY: event.clientY };
+    if (!frame.current) frame.current = requestAnimationFrame(() => {
+      frame.current = 0;
+      if (pending.current) processMove(pending.current);
+      pending.current = null;
+    });
   };
   const handlers = (mode) => ({
     onPointerDown: (event) => start(event, mode),
@@ -122,7 +161,8 @@ export default function WidgetGesture({ item, editing, onEdit, onChange, onRemov
   return (
     <div ref={root} data-dashboard-widget={item.id}
       data-density={densityFor(item)}
-      style={{ gridColumn: `${item.x + 1} / span ${item.w}`, gridRow: `${item.y + 1} / span ${item.h}` }}
+      style={{ gridColumn: `${item.x + 1} / span ${item.w}`, gridRow: `${item.y + 1} / span ${item.h}`,
+        ...(active && dragOffset ? { translate: `${dragOffset.x}px ${dragOffset.y}px` } : {}) }}
       className={`dashboard-widget ${editing ? 'widget-editing' : ''} ${editing && selected ? 'widget-selected' : ''} ${active ? 'widget-active' : ''} ${invalid ? 'widget-invalid' : ''}`}
       {...handlers('move')}
       onContextMenu={(event) => { if (editing || gesture.current) event.preventDefault(); }}
