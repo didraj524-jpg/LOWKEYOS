@@ -1722,13 +1722,3 @@ h2 { line-height: 1.25; font-weight: 650; }
   width: 36px; height: 20px; cursor: ns-resize;
 }
 .widget-resize-left svg, .widget-resize-top svg { width: 16px; height: 16px; pointer-events: none; }
-
-/* Small widgets scroll internally without changing the grid dimensions. */
-.free-widget-grid .widget-content {
-  overflow: auto; overscroll-behavior: contain; min-height: 0; min-width: 0;
-  scrollbar-width: thin; height: 100%;
-}
-.free-widget-grid .widget-content .widget-natural-content {
-  flex: 0 0 auto; height: auto; min-height: 100%;
-}
-.free-widget-grid .widget-natural-content > * { flex: 0 0 auto; }
