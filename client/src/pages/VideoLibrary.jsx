@@ -2,6 +2,8 @@ import { useEffect, useMemo, useState } from 'react';
 import { api } from '../api.js';
 import { useAuth } from '../auth.jsx';
 import { normalizeSearchText, smartSearchScore } from '../search.js';
+import Icon from '../components/Icon.jsx';
+import LibraryIcon from '../components/LibraryIcon.jsx';
 
 const RELATED = [
   ['calculus', 'differentiation', 'derivatives', 'integration', 'integrals'],
@@ -33,6 +35,19 @@ export default function VideoLibrary() {
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [fetchingTitle, setFetchingTitle] = useState(false);
+  useEffect(() => {
+    const url = form.url.trim();
+    if (!editing || !/^https?:\/\/(?:www\.|m\.)?(?:youtube\.com|youtu\.be)\//i.test(url)) { setFetchingTitle(false); return undefined; }
+    let active = true;
+    const timer = setTimeout(() => {
+      setFetchingTitle(true);
+      api.post('/videos/metadata', { url }).then(({ title }) => {
+        if (active && title) setForm((current) => ({ ...current, title: current.title || title }));
+      }).catch(() => {}).finally(() => { if (active) setFetchingTitle(false); });
+    }, 350);
+    return () => { active = false; clearTimeout(timer); };
+  }, [editing, form.url]);
   const refresh = () => api.get('/videos').then((data) => setVideos(data.videos || []));
   useEffect(() => {
     refresh().catch((err) => setError(err.message)).finally(() => setLoading(false));
@@ -67,7 +82,7 @@ export default function VideoLibrary() {
       {editing && <form className="card video-share-form" onSubmit={publish}>
         <h2>Share a YouTube link</h2>
         <label className="field">YouTube URL<input className="in" type="url" required placeholder="https://youtube.com/watch?v=…" {...field('url')} /></label>
-        <label className="field">Video title<input className="in" required maxLength={150} {...field('title')} /></label>
+        <label className="field">Video title<input className="in" required maxLength={150} placeholder={fetchingTitle ? 'Fetching title…' : 'Auto-filled from YouTube when available'} {...field('title')} /></label>
         <div className="form-row"><label className="field">Subject<input className="in" required maxLength={100} list="video-subjects" {...field('subject')} /></label>
           <label className="field">Topic<input className="in" required maxLength={100} {...field('topic')} /></label></div>
         <datalist id="video-subjects">{[...new Set(videos.map((v) => v.subject))].map((name) => <option key={name} value={name} />)}</datalist>
@@ -78,11 +93,19 @@ export default function VideoLibrary() {
       <div className="chips" aria-label="Video collections">{[['community', 'Community Videos'], ['admin', 'Admin Picks']].map(([key, label]) =>
         <button key={key} className={`chip${tab === key ? ' on' : ''}`} aria-pressed={tab === key} onClick={() => changeTab(key)}>{label}</button>)}</div>
       <label className="field">Search all videos<input className="in" type="search" value={query} onChange={(event) => { setQuery(event.target.value); setSubject(''); setTopic(''); }} placeholder="Search a subject, topic or lesson…" /></label>
-      {!query.trim() && <div className="video-browse"><div className="chips" aria-label="Subjects">
-        <button className={`chip${!subject ? ' on' : ''}`} onClick={() => { setSubject(''); setTopic(''); }}>All subjects</button>
-        {subjects.map((name) => <button key={name} className={`chip${subject === name ? ' on' : ''}`} onClick={() => { setSubject(name); setTopic(''); }}>{name}</button>)}
-      </div>{subject && <div className="chips" aria-label="Topics"><button className={`chip${!topic ? ' on' : ''}`} onClick={() => setTopic('')}>All topics</button>
-        {topics.map((name) => <button key={name} className={`chip${topic === name ? ' on' : ''}`} onClick={() => setTopic(name)}>{name}</button>)}</div>}</div>}
+      {!query.trim() && <div className="video-browse">
+        <div className="video-filters">
+          <label className="field">Subject<select className="in" value={subject} onChange={(event) => { setSubject(event.target.value); setTopic(''); }}>
+            <option value="">All subjects</option>{subjects.map((name) => <option key={name}>{name}</option>)}
+          </select></label>
+          {subject && <label className="field">Topic<select className="in" value={topic} onChange={(event) => setTopic(event.target.value)}>
+            <option value="">All topics</option>{topics.map((name) => <option key={name}>{name}</option>)}
+          </select></label>}
+        </div>
+        {!subject && subjects.length > 0 && <div className="video-subject-grid">{subjects.map((name) => <button key={name} className="video-subject-card" onClick={() => { setSubject(name); setTopic(''); }}>
+          <LibraryIcon type="subject" folder={name} /><span><strong>{name}</strong><small>{collection.filter((v) => v.subject === name).length} videos</small></span><Icon name="chevronRight" />
+        </button>)}</div>}
+      </div>}
       {loading ? <p className="muted">Loading videos…</p> : !results.length ? <p className="empty">{query ? 'No matching videos. Try a different topic.' : 'No videos here yet.'}</p> :
         <div className="video-grid">{results.map((video) => <article className="video-card" key={video.id}>
           <a href={`https://www.youtube.com/watch?v=${video.video_id}`} target="_blank" rel="noopener noreferrer" className="video-link">

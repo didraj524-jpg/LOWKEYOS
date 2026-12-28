@@ -27,6 +27,20 @@ router.get('/', asyncHandler(async (req, res) => {
   res.json({ videos });
 }));
 
+router.post('/metadata', asyncHandler(async (req, res) => {
+  const id = youtubeId(req.body.url);
+  if (!id) throw badRequest('Enter a valid YouTube video link.');
+  try {
+    const endpoint = new URL('https://www.youtube.com/oembed');
+    endpoint.searchParams.set('url', `https://www.youtube.com/watch?v=${id}`);
+    endpoint.searchParams.set('format', 'json');
+    const response = await fetch(endpoint, { signal: AbortSignal.timeout(5000) });
+    if (!response.ok) throw new Error('Metadata unavailable');
+    const data = await response.json();
+    res.json({ title: String(data.title || '').slice(0, 150), channel: String(data.author_name || '').slice(0, 100) });
+  } catch { res.json({ title: '', channel: '' }); }
+}));
+
 router.post('/', asyncHandler(async (req, res) => {
   const videoId = youtubeId(req.body.url);
   if (!videoId) throw badRequest('Enter a valid YouTube video link.');
