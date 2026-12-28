@@ -2,8 +2,6 @@ import { useEffect, useMemo, useState } from 'react';
 import { api } from '../api.js';
 import { useAuth } from '../auth.jsx';
 import { normalizeSearchText, smartSearchScore } from '../search.js';
-import Icon from '../components/Icon.jsx';
-import LibraryIcon from '../components/LibraryIcon.jsx';
 
 const RELATED = [
   ['calculus', 'differentiation', 'derivatives', 'integration', 'integrals'],
@@ -58,7 +56,7 @@ export default function VideoLibrary() {
   const results = useMemo(() => {
     if (query.trim()) return videos.map((video, index) => ({ video, index, score: relevance(video, query) }))
       .filter(({ score }) => Number.isFinite(score)).sort((a, b) => a.score - b.score || a.index - b.index).map(({ video }) => video);
-    return collection.filter((v) => (!subject || normalizeSearchText(v.subject).includes(normalizeSearchText(subject))) && (!topic || v.topic === topic));
+    return collection.filter((v) => (!subject || v.subject === subject) && (!topic || v.topic === topic));
   }, [videos, collection, query, subject, topic]);
   const publish = async (event) => {
     event.preventDefault(); setSaving(true); setError('');
@@ -94,18 +92,14 @@ export default function VideoLibrary() {
         <button key={key} className={`chip${tab === key ? ' on' : ''}`} aria-pressed={tab === key} onClick={() => changeTab(key)}>{label}</button>)}</div>
       <label className="field">Search all videos<input className="in" type="search" value={query} onChange={(event) => { setQuery(event.target.value); setSubject(''); setTopic(''); }} placeholder="Search a subject, topic or lesson…" /></label>
       {!query.trim() && <div className="video-browse">
-        <div className="video-filters">
-          <label className="field">Subject<input className="in" type="search" list="video-browse-subjects" value={subject}
-            placeholder="Type or choose a subject…" onChange={(event) => { setSubject(event.target.value); setTopic(''); }} />
-            <datalist id="video-browse-subjects">{subjects.map((name) => <option key={name} value={name} />)}</datalist>
-          </label>
-          {subject && <label className="field">Topic<select className="in" value={topic} onChange={(event) => setTopic(event.target.value)}>
-            <option value="">All topics</option>{topics.map((name) => <option key={name}>{name}</option>)}
-          </select></label>}
+        <div className="chips" aria-label="Subjects">
+          <button className={`chip${!subject ? ' on' : ''}`} onClick={() => { setSubject(''); setTopic(''); }}>All subjects</button>
+          {subjects.map((name) => <button key={name} className={`chip${subject === name ? ' on' : ''}`} onClick={() => { setSubject(name); setTopic(''); }}>{name}</button>)}
         </div>
-        {!subject && subjects.length > 0 && <div className="video-subject-grid">{subjects.map((name) => <button key={name} className="video-subject-card" onClick={() => { setSubject(name); setTopic(''); }}>
-          <LibraryIcon type="subject" folder={name} /><span><strong>{name}</strong><small>{collection.filter((v) => v.subject === name).length} videos</small></span><Icon name="chevronRight" />
-        </button>)}</div>}
+        {subject && <div className="chips" aria-label="Topics">
+          <button className={`chip${!topic ? ' on' : ''}`} onClick={() => setTopic('')}>All topics</button>
+          {topics.map((name) => <button key={name} className={`chip${topic === name ? ' on' : ''}`} onClick={() => setTopic(name)}>{name}</button>)}
+        </div>}
       </div>}
       {loading ? <p className="muted">Loading videos…</p> : !results.length ? <p className="empty">{query ? 'No matching videos. Try a different topic.' : 'No videos here yet.'}</p> :
         <div className="video-grid">{results.map((video) => <article className="video-card" key={video.id}>

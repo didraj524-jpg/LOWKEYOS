@@ -2,10 +2,6 @@
 .video-library-page { max-width: 1080px; margin: 0 auto; display: flex; flex-direction: column; gap: 16px; }
 .video-share-form, .video-browse { display: flex; flex-direction: column; gap: 12px; }
 .video-share-form > .btn { align-self: flex-start; }
-.video-filters, .video-subject-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(180px, 100%), 1fr)); gap: 12px; }
-.video-subject-card { display: flex; align-items: center; gap: 10px; padding: 12px; text-align: left; border: 1px solid var(--border); border-radius: 14px; background: var(--surface); color: var(--text); }
-.video-subject-card > span:nth-child(2) { flex: 1; min-width: 0; }
-.video-subject-card small { display: block; color: var(--muted); }
 .video-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(260px, 100%), 1fr)); gap: 16px; }
 .video-card { border: 1px solid var(--border); border-radius: 16px; overflow: hidden; background: var(--surface); }
 .video-link { display: block; color: var(--text); text-decoration: none; }
