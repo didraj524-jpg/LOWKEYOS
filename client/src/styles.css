@@ -1,15 +1,15 @@
 /* ---------- Theme colors ---------- */
 :root {
-  --icon-learning: #5451bb;
-  --icon-campus: #087b78;
-  --icon-planning: #a56822;
-  --icon-people: #7654a4;
+  --icon-learning: #4938d3;
+  --icon-campus: #007e75;
+  --icon-planning: #a95305;
+  --icon-people: #8034b5;
 }
 :root[data-theme="dark"] {
-  --icon-learning: #aba7ff;
-  --icon-campus: #62c8bd;
-  --icon-planning: #e5b474;
-  --icon-people: #c4a1ee;
+  --icon-learning: #7463ff;
+  --icon-campus: #00b59d;
+  --icon-planning: #ef9b24;
+  --icon-people: #ad57e8;
 }
 /* Apply color to feature silhouettes in navigation and dashboard tiles.
    Selected items inherit their existing foreground for contrast. */
