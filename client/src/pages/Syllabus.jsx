@@ -3,6 +3,7 @@ import { api } from '../api.js';
 import { useAuth } from '../auth.jsx';
 import { usePageActivation } from '../components/usePageActivation.js';
 import Icon from '../components/Icon.jsx';
+import LibraryIcon from '../components/LibraryIcon.jsx';
 import { compressSyllabusImage } from '../imageCompression.js';
 import { markActivityRead } from '../notifications.js';
 import LoadingSkeleton from '../components/LoadingSkeleton.jsx';
@@ -314,7 +315,7 @@ export default function Syllabus() {
           <section className={`syllabus-folder${isOpen ? ' is-open' : ''}`} key={folderSubject}>
             <button className="syllabus-folder-toggle" type="button" aria-expanded={isOpen}
               onClick={() => toggleSubjectFolder(folderSubject)}>
-              <Icon name="folder" size={24} />
+              <LibraryIcon type="subject" folder={folderSubject} />
               <span className="syllabus-folder-heading">
                 <strong>{folderSubject}</strong>
                 <span className="muted small">{entries.length} {entries.length === 1 ? 'syllabus' : 'syllabi'}</span>
