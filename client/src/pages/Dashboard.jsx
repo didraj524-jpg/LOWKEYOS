@@ -1,4 +1,5 @@
 import WidgetGesture from '../components/WidgetGesture.jsx';
+import WidgetLongPress from '../components/WidgetLongPress.jsx';
 import DashboardEditor from '../components/DashboardEditor.jsx';
 import { loadLayout, saveLayout, hasSavedLayout, clearLayout, phoneDefaultLayout, dimensions, WIDGETS, DEFAULT_LAYOUT, cleanLayout, intersects, GRID_COLUMNS, fitLayout } from '../dashboardLayout.js';
 import { useEffect, useRef, useState } from 'react';
@@ -344,9 +345,22 @@ export default function Dashboard() {
       {error && <p className="muted small" role="status">Couldn’t refresh the dashboard. Showing the last loaded data.</p>}
 
       {mobileGrid || (!customizing && usesDefault) ? <>
-        <div className="dashboard-overview-grid">{widgets.next}{widgets.deadlines}</div>
-        {widgets.actions}{widgets.tools}
-        <div className="dashboard-lower-grid">{widgets.schedule}{widgets.campus}</div>
+        {mobileGrid ? <>
+          <div className="dashboard-overview-grid">{widgets.next}{widgets.deadlines}</div>
+          {widgets.actions}{widgets.tools}
+          <div className="dashboard-lower-grid">{widgets.schedule}{widgets.campus}</div>
+        </> : <>
+          <div className="dashboard-overview-grid">
+            <WidgetLongPress onEdit={() => beginEditing('next')}>{widgets.next}</WidgetLongPress>
+            <WidgetLongPress onEdit={() => beginEditing('deadlines')}>{widgets.deadlines}</WidgetLongPress>
+          </div>
+          <WidgetLongPress onEdit={() => beginEditing('actions')}>{widgets.actions}</WidgetLongPress>
+          <WidgetLongPress onEdit={() => beginEditing('tools')}>{widgets.tools}</WidgetLongPress>
+          <div className="dashboard-lower-grid">
+            <WidgetLongPress onEdit={() => beginEditing('schedule')}>{widgets.schedule}</WidgetLongPress>
+            <WidgetLongPress onEdit={() => beginEditing('campus')}>{widgets.campus}</WidgetLongPress>
+          </div>
+        </>}
       </> : <div className="dashboard-widget-grid free-widget-grid" onClick={(event) => {
         if (customizing && event.target === event.currentTarget) { event.stopPropagation(); saveEditing(); }
       }}>

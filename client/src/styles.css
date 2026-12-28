@@ -1758,3 +1758,7 @@ h2 { line-height: 1.25; font-weight: 650; }
 .free-widget-grid :is(.dashboard-row-subject strong, .dashboard-deadline-copy strong) {
   white-space: normal; overflow: visible; overflow-wrap: anywhere; text-overflow: clip;
 }
+@media (pointer: fine) {
+  .legacy-widget-trigger { min-width: 0; user-select: none; -webkit-user-select: none; }
+  .legacy-widget-trigger > * { height: 100%; }
+}

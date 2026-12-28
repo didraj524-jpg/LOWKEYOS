@@ -165,6 +165,7 @@ export default function WidgetGesture({ item, editing, onEdit, onChange, onRemov
         ...(active && dragOffset ? { translate: `${dragOffset.x}px ${dragOffset.y}px` } : {}) }}
       className={`dashboard-widget ${editing ? 'widget-editing' : ''} ${editing && selected ? 'widget-selected' : ''} ${active ? 'widget-active' : ''} ${invalid ? 'widget-invalid' : ''}`}
       {...handlers('move')}
+      onDragStart={(event) => event.preventDefault()}
       onContextMenu={(event) => { if (editing || gesture.current) event.preventDefault(); }}
       onClickCapture={(event) => {
         if (event.target.closest('.widget-edit-tools, .widget-resize-handle')) return;
