@@ -1,5 +1,25 @@
 /* ---------- Theme colors ---------- */
 :root {
+  --icon-learning: #5451bb;
+  --icon-campus: #087b78;
+  --icon-planning: #a56822;
+  --icon-people: #7654a4;
+}
+:root[data-theme="dark"] {
+  --icon-learning: #aba7ff;
+  --icon-campus: #62c8bd;
+  --icon-planning: #e5b474;
+  --icon-people: #c4a1ee;
+}
+/* Apply color to feature silhouettes in navigation and dashboard tiles.
+   Selected items inherit their existing foreground for contrast. */
+.app-icon-dashboard, .app-icon-notes, .app-icon-library, .app-icon-syllabus, .app-icon-courses { color: var(--icon-learning); }
+.app-icon-board, .app-icon-question, .app-icon-polls { color: var(--icon-campus); }
+.app-icon-timetable, .app-icon-deadlines { color: var(--icon-planning); }
+.app-icon-students, .app-icon-support { color: var(--icon-people); }
+.nav.active .app-icon, .nav[aria-current="page"] .app-icon { color: inherit; --icon-detail: var(--accent-soft); }
+.dashboard-tool-icon, .dashboard-calendar-icon { --icon-detail: var(--accent-soft); }
+:root {
   color-scheme: light;
   --app-bg: #F6F5F1;
   --surface: #fff;

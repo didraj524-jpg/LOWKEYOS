@@ -28,9 +28,33 @@ const PATHS = {
   play: 'M7 4.5v15l12-7.5z',
 };
 
+// Filled silhouettes are reserved for destinations. Utility actions retain
+// their familiar stroke treatment at small sizes.
+const FILLED = {
+  dashboard: ['M3.5 4h7.5v7H3.5zM13 4h7.5v7H13zM3.5 13h7.5v7H3.5zM13 13h7.5v7H13z', ''],
+  timetable: ['M5 5h14a2 2 0 0 1 2 2v13H3V7a2 2 0 0 1 2-2Z', 'M3 10h18M7.5 3v4M16.5 3v4M7 14h3m3 0h4m-10 3h3'],
+  deadlines: ['M12 2.5a9.5 9.5 0 1 0 0 19 9.5 9.5 0 0 0 0-19Z', 'M7.5 12l3 3 6-6'],
+  notes: ['M6 2.5h9l5 5V21H4V4.5a2 2 0 0 1 2-2Z', 'M14 3v6h6M8 13h8m-8 4h6'],
+  library: ['M3 5h7v15H5a2 2 0 0 1-2-2ZM12 3h9v17h-9Z', 'M5.5 9h3m6-2h4m-4 4h4'],
+  board: ['M5 3.5h14a2 2 0 0 1 2 2V20H3V5.5a2 2 0 0 1 2-2Z', 'M7 8h10M7 12h10M7 16h6'],
+  question: ['M12 3a9 9 0 0 1 0 18H8l-5 2v-7A9 9 0 0 1 12 3Z', 'M9 9a3 3 0 1 1 5 2c-1.2 1-2 1.5-2 3m0 3h.01'],
+  syllabus: ['M3 5c3-1.5 6-1.5 9 .5 3-2 6-2 9-.5v15c-3-1.5-6-1.5-9 .5-3-2-6-2-9-.5Z', 'M12 6v14M6 9c1.2-.4 2.4-.3 3.5.1m5 0c1.1-.4 2.3-.5 3.5-.1'],
+  polls: ['M4 12h4v7H4zm6-8h4v15h-4zm6 5h4v10h-4z', 'M3 21h18'],
+  courses: ['m2 9 10-5 10 5-10 5Zm4 4 6 3 6-3v4c-4 3-8 3-12 0Z', 'M21 10v6'],
+  students: ['M12 3a4 4 0 1 0 0 8 4 4 0 0 0 0-8ZM4.5 20a7.5 7.5 0 0 1 15 0ZM4.5 5.5a3 3 0 0 0 0 6M19.5 5.5a3 3 0 0 1 0 6', ''],
+  support: ['M3 12a9 9 0 0 1 18 0v6h-5v-7h3a7 7 0 0 0-14 0h3v7H3Z', 'M18 18c0 3-3 3-6 3'],
+};
+
 export default function Icon({ name, size = 20 }) {
+  const filled = FILLED[name];
+  if (filled) return (
+    <svg className={`app-icon app-icon-${name}`} width={size} height={size} viewBox="0 0 24 24" aria-hidden="true">
+      <path d={filled[0]} fill="currentColor" />
+      {filled[1] && <path className="app-icon-detail" d={filled[1]} fill="none" stroke="var(--icon-detail, var(--surface))" strokeWidth="1.65" strokeLinecap="round" strokeLinejoin="round" />}
+    </svg>
+  );
   return (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75"
+    <svg className="app-icon" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75"
       strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
       <path d={PATHS[name]} />
     </svg>
