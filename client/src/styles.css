@@ -1462,37 +1462,3 @@ h2 { line-height: 1.25; font-weight: 650; }
 .timetable-slot[data-kind="lab"] { border-left-color: var(--icon-campus); }
 .timetable-slot[data-kind="tutorial"] { border-left-color: var(--icon-planning); }
 .timetable-overlap { color: var(--accent-text); background: var(--accent-soft); border-radius: 999px; padding: 4px 9px; font-size: 12px; font-weight: 600; }
-
-/* Surface depth and interaction polish */
-:root[data-theme="dark"] {
-  --text: #F8FAFC;
-  --secondary: #CBD5E1;
-  --muted: #AAB9CC;
-  --depth-surface: rgb(26 37 49 / 88%);
-  --depth-top: rgb(255 255 255 / 16%);
-  --depth-edge: rgb(180 203 230 / 16%);
-}
-:root[data-theme="dark"] .main-live-wallpaper { opacity: .65; }
-:root[data-theme="light"] .main-live-wallpaper { opacity: .65; }
-:root[data-theme="dark"] .dashboard-page {
-  background: radial-gradient(ellipse at 15% 0%, rgb(91 104 255 / 9%), transparent 55%);
-}
-:root[data-theme="dark"] :is(.card, .dashboard-deadlines, .dashboard-schedule, .dashboard-activity, .dashboard-tool, .video-card, .board-post, .question-card, .poll-card, .subject-folder) {
-  background-color: var(--depth-surface);
-  border-color: var(--depth-edge);
-  border-top-color: var(--depth-top);
-}
-@supports (backdrop-filter: blur(12px)) {
-  :root[data-theme="dark"] :is(.dashboard-deadlines, .dashboard-schedule, .dashboard-activity, .video-card) {
-    backdrop-filter: blur(12px);
-  }
-}
-.timetable-slot { border-left-color: #668BFA; }
-.timetable-slot[data-kind="lab"] { border-left-color: #A477E8; }
-.timetable-slot[data-kind="tutorial"] { border-left-color: #D59A38; }
-.dashboard-deadline-dot.late { background: #FF796B; box-shadow: 0 0 0 3px rgb(255 121 107 / 17%); }
-@media (hover: hover) and (prefers-reduced-motion: no-preference) {
-  :is(.dashboard-tool, .video-card) { transition: border-color 180ms ease, transform 180ms ease, box-shadow 180ms ease; }
-  :is(.dashboard-tool, .video-card):hover { transform: translateY(-2px); border-color: var(--accent); box-shadow: 0 8px 20px rgb(0 0 0 / 14%); }
-  .btn:not(:disabled):hover { transform: translateY(-1px); box-shadow: 0 4px 12px rgb(0 0 0 / 16%); }
-}
