@@ -1,3 +1,5 @@
+import DashboardEditor from '../components/DashboardEditor.jsx';
+import { loadLayout, saveLayout, WIDGETS } from '../dashboardLayout.js';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../api.js';
@@ -16,6 +18,18 @@ const timeToMinutes = (value) => {
 
 export default function Dashboard() {
   const { user } = useAuth();
+  const [layout, setLayout] = useState(() => loadLayout(user.id));
+  const [customizing, setCustomizing] = useState(false);
+  const [draft, setDraft] = useState(null);
+  const displayedLayout = customizing && draft ? draft : layout;
+  const beginEditing = () => { setDraft(layout.map((item) => ({ ...item }))); setCustomizing(true); };
+  const cancelEditing = () => { setDraft(null); setCustomizing(false); };
+  const saveEditing = () => {
+    if (!draft) return;
+    setLayout(draft);
+    saveLayout(user.id, draft);
+    cancelEditing();
+  };
   const [clockMs, setClockMs] = useState(() => Date.now());
   const now = new Date(clockMs);
   const day = todayIndex();
@@ -85,23 +99,15 @@ export default function Dashboard() {
     { to: '/courses', icon: 'courses', title: 'My courses', detail: 'Find resources by subject' },
   ];
 
-  return (
-    <div className="dashboard-page">
-      <header className="dashboard-heading">
-        <div>
-          <h1>{greeting}, {user.name.split(' ')[0]}</h1>
-          <p className="muted">{dateText} <span aria-hidden="true">·</span> Here’s your day at a glance.</p>
-        </div>
-        <div className="dashboard-day-summary" aria-label={`${todaySlots.length} classes and ${totalOpenDeadlines} open deadlines`}>
-          <span>{todaySlots.length} {todaySlots.length === 1 ? 'class' : 'classes'}</span>
-          <span aria-hidden="true">·</span>
-          <span>{totalOpenDeadlines} {totalOpenDeadlines === 1 ? 'deadline' : 'deadlines'}</span>
-        </div>
-      </header>
-
-      {error && <p className="muted small" role="status">Couldn’t refresh the dashboard. Showing the last loaded data.</p>}
-
-      <div className="dashboard-overview-grid">
+  const shortcutWidgets = {
+    notes: ['/notes', 'notes', 'Open your saved notes'],
+    pyqs: ['/library', 'library', 'Browse past papers'],
+    questions: ['/questions', 'question', 'Ask or explain a problem'],
+    courses: ['/courses', 'courses', 'Find subject resources'],
+  };
+  const widgets = {
+    next: (
+      <>
         <section className="dashboard-next-class" aria-labelledby="next-class-title">
           {nextClass ? <>
             <div className="dashboard-eyebrow">{currentClass ? 'IN PROGRESS' : 'UP NEXT'} <span aria-hidden="true">·</span> TODAY</div>
@@ -121,11 +127,17 @@ export default function Dashboard() {
           </>}
         </section>
 
+
+      </>
+    ),
+    deadlines: (
+      <>
         <section className="card dashboard-deadlines" aria-labelledby="dashboard-deadlines-title">
           <div className="dashboard-section-heading">
           <div><h2 id="dashboard-deadlines-title">Due next</h2><p className="muted small">Assignments and dates coming up.</p></div>
             <Link className="text-link" to="/deadlines">See all <span aria-hidden="true">→</span></Link>
           </div>
+
           {deadlines.length === 0 ? <p className="empty">Nothing due soon. Enjoy it while it lasts.</p> : deadlines.slice(0, 3).map((d) => {
             const due = dueLabel(d.due_date);
             return <div className="dashboard-deadline-row" key={d.id}>
@@ -134,8 +146,10 @@ export default function Dashboard() {
             </div>;
           })}
         </section>
-      </div>
-
+      </>
+    ),
+    actions: (
+      <>
       <section className="dashboard-quick-actions" aria-labelledby="quick-actions-title">
         <h2 id="quick-actions-title">Quick actions</h2>
         <div className="dashboard-quick-action-list">
@@ -152,6 +166,11 @@ export default function Dashboard() {
         </div>
       </section>
 
+
+      </>
+    ),
+    tools: (
+      <>
       <section className="dashboard-tools" aria-labelledby="study-tools-title">
         <div className="dashboard-section-heading dashboard-tools-heading">
           <div><h2 id="study-tools-title">Your study tools</h2><p className="muted small">Notes, past papers and course questions.</p></div>
@@ -165,7 +184,11 @@ export default function Dashboard() {
         </div>
       </section>
 
-      <div className="dashboard-lower-grid">
+
+      </>
+    ),
+    schedule: (
+      <>
         <section className="card dashboard-schedule" aria-labelledby="dashboard-schedule-title">
           <div className="dashboard-section-heading">
             <div><h2 id="dashboard-schedule-title">Next in your timetable</h2><p className="muted small">Your classes today</p></div>
@@ -179,12 +202,51 @@ export default function Dashboard() {
           </div>)}
         </section>
 
+
+      </>
+    ),
+    campus: (
+      <>
         <section className="card dashboard-activity" aria-labelledby="dashboard-activity-title">
           <div className="dashboard-section-heading"><div><h2 id="dashboard-activity-title">Around campus</h2><p className="muted small">Board posts, polls and student support.</p></div></div>
           <Link className="dashboard-activity-link" to="/board"><span className="dashboard-tool-icon"><Icon name="board" size={18} /></span><span><strong>Campus board</strong><small>Posts and student discussions</small></span><span aria-hidden="true">→</span></Link>
           <Link className="dashboard-activity-link" to="/polls"><span className="dashboard-tool-icon"><Icon name="polls" size={18} /></span><span><strong>Polls</strong><small>Share your vote</small></span><span aria-hidden="true">→</span></Link>
           <Link className="dashboard-activity-link" to={user.isAdmin ? '/admin' : '/support'}><span className="dashboard-tool-icon"><Icon name="support" size={18} /></span><span><strong>{user.isAdmin ? 'Student support' : 'Message admin'}</strong><small>Get help or respond to students</small></span><span aria-hidden="true">→</span></Link>
         </section>
+
+      </>
+    ),
+    summary: <section className="card"><h2>Today’s totals</h2><p>{todaySlots.length} classes · {totalOpenDeadlines} open deadlines</p></section>,
+    ...Object.fromEntries(Object.entries(shortcutWidgets).map(([id, [to, icon, detail]]) => [id,
+      <Link className="dashboard-tool" to={to}><span className="dashboard-tool-icon"><Icon name={icon} size={19} /></span>
+        <span className="dashboard-tool-copy"><strong>{WIDGETS[id].title}</strong><small>{detail}</small></span><span aria-hidden="true">↗</span></Link>
+    ])),
+  };
+
+  return (
+    <div className="dashboard-page">
+      <header className="dashboard-heading">
+        <div>
+          <h1>{greeting}, {user.name.split(' ')[0]}</h1>
+          <p className="muted">{dateText} <span aria-hidden="true">·</span> Here’s your day at a glance.</p>
+        </div>
+        <div className="dashboard-day-summary" aria-label={`${todaySlots.length} classes and ${totalOpenDeadlines} open deadlines`}>
+          <span>{todaySlots.length} {todaySlots.length === 1 ? 'class' : 'classes'}</span>
+          <span aria-hidden="true">·</span>
+          <span>{totalOpenDeadlines} {totalOpenDeadlines === 1 ? 'deadline' : 'deadlines'}</span>
+        </div>
+      </header>
+
+      <div className="dashboard-customize-bar">
+        <button type="button" className="ghost" aria-expanded={customizing} onClick={customizing ? cancelEditing : beginEditing}>{customizing ? 'Close editor' : 'Customize dashboard'}</button>
+      </div>
+      {customizing && <DashboardEditor layout={displayedLayout} onChange={setDraft} onSave={saveEditing} onCancel={cancelEditing} />}
+
+      {error && <p className="muted small" role="status">Couldn’t refresh the dashboard. Showing the last loaded data.</p>}
+
+      <div className="dashboard-widget-grid">
+        {displayedLayout.map(({ id, size }) => <div key={id} className={`dashboard-widget dashboard-widget-${size}`}>{widgets[id]}</div>)}
+        {displayedLayout.length === 0 && <p className="muted">No widgets selected. Customize your dashboard to add some.</p>}
       </div>
     </div>
   );
