@@ -30,6 +30,7 @@
 .app-icon-videoPlay, .nav[aria-current="page"] .app-icon-videoPlay { color: #ee424c; }
 .app-icon-students, .app-icon-support { color: var(--icon-people); }
 .nav.active .app-icon, .nav[aria-current="page"] .app-icon { color: inherit; --icon-detail: var(--accent-soft); }
+.nav.active .app-icon-videoPlay, .nav[aria-current="page"] .app-icon-videoPlay { color: #ee424c; }
 .dashboard-tool-icon, .dashboard-calendar-icon { --icon-detail: var(--accent-soft); }
 :root {
   color-scheme: light;
