@@ -44,8 +44,9 @@ export default function Dashboard() {
     const original = draft.find((item) => item.id === id);
     if (!original) return false;
     const candidate = { ...original, ...patch };
-    candidate.w = Math.max(2, Math.min(GRID_COLUMNS - candidate.x, candidate.w));
+    candidate.w = Math.max(2, Math.min(GRID_COLUMNS, candidate.w));
     candidate.h = Math.max(3, Math.min(80, candidate.h));
+    candidate.y = Math.max(0, candidate.y);
     candidate.x = Math.max(0, Math.min(GRID_COLUMNS - candidate.w, candidate.x));
     candidate.y = Math.max(0, Math.min(2000, candidate.y));
     // Leave other widgets in place. A conflicting drop is rejected.
@@ -177,7 +178,7 @@ export default function Dashboard() {
             <Link className="text-link" to="/deadlines">See all <span aria-hidden="true">→</span></Link>
           </div>
 
-          {deadlines.length === 0 ? <p className="empty">Nothing due soon. Enjoy it while it lasts.</p> : deadlines.slice(0, 3).map((d) => {
+          {deadlines.length === 0 ? <p className="empty">Nothing due soon. Enjoy it while it lasts.</p> : deadlines.slice(0, 5).map((d) => {
             const due = dueLabel(d.due_date);
             return <div className="dashboard-deadline-row" key={d.id}>
               <span className={`dashboard-deadline-dot ${due.tone || ''}`} aria-hidden="true" />
@@ -233,7 +234,7 @@ export default function Dashboard() {
             <div><h2 id="dashboard-schedule-title">Next in your timetable</h2><p className="muted small">Your classes today</p></div>
             <Link className="text-link" to="/timetable">Full timetable <span aria-hidden="true">→</span></Link>
           </div>
-          {todaySlots.length === 0 ? <p className="empty">No classes are on today’s timetable.</p> : todaySlots.slice(0, 4).map((c) => <div className="dashboard-class-row" key={`${c.id}-${c.start_time}`}>
+          {todaySlots.length === 0 ? <p className="empty">No classes are on today’s timetable.</p> : todaySlots.slice(0, 8).map((c) => <div className="dashboard-class-row" key={`${c.id}-${c.start_time}`}>
             <span className="dashboard-calendar-icon"><Icon name="timetable" size={16} /></span>
             <span className="dashboard-row-time">{timeRange(c.start_time, c.end_time)}</span>
             <span className="dashboard-row-subject"><strong>{c.subject}</strong><small>{c.room || (slots.length ? 'My timetable' : 'Official timetable')}</small></span>
@@ -263,7 +264,12 @@ export default function Dashboard() {
   };
 
   return (
-    <div className="dashboard-page">
+    <div className="dashboard-page" onClick={(event) => {
+      if (!customizing) return;
+      const target = event.target;
+      if (target.closest('[data-dashboard-widget], button, a, input, select, summary, details, .widget-edit-banner')) return;
+      saveEditing();
+    }}>
       <header className="dashboard-heading">
         <div>
           <h1>{greeting}, {user.name.split(' ')[0]}</h1>
@@ -293,7 +299,9 @@ export default function Dashboard() {
 
       {error && <p className="muted small" role="status">Couldn’t refresh the dashboard. Showing the last loaded data.</p>}
 
-      <div className="dashboard-widget-grid free-widget-grid">
+      <div className="dashboard-widget-grid free-widget-grid" onClick={(event) => {
+        if (customizing && event.target === event.currentTarget) { event.stopPropagation(); saveEditing(); }
+      }}>
         {displayedLayout.map((item) => <WidgetGesture key={item.id} item={item} editing={customizing}
           selected={selectedWidget === item.id}
           onSelect={() => setSelectedWidget(item.id)}

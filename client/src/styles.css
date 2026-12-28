@@ -1642,3 +1642,21 @@ h2 { line-height: 1.25; font-weight: 650; }
   .widget-edit-banner { flex-wrap: wrap; }
   .dashboard-edit-actions { width: 100%; justify-content: flex-end; }
 }
+
+/* Edge grips appear only on the selected widget. */
+.widget-resize-left { left: -6px; right: auto; top: 50%; bottom: auto; width: 16px; height: 24px; cursor: ew-resize; }
+.widget-resize-right { right: -6px; top: 50%; bottom: auto; }
+.widget-resize-top { top: -6px; bottom: auto; left: 50%; right: auto; width: 24px; height: 16px; cursor: ns-resize; }
+.widget-resize-bottom { bottom: -4px; right: 50%; width: 24px; height: 16px; cursor: ns-resize; }
+.free-widget-grid .widget-content, .free-widget-grid .widget-natural-content { height: 100%; }
+.free-widget-grid .widget-natural-content > * { flex: 1; }
+.free-widget-grid .widget-content { min-height: 0; }
+.free-widget-grid .dashboard-widget[data-density="compact"] :is(.dashboard-deadline-row, .dashboard-class-row, .dashboard-activity-link) { padding-top: 5px; padding-bottom: 5px; }
+.free-widget-grid .dashboard-widget[data-density="compact"] :is(h2, .dashboard-row-subject strong, .dashboard-deadline-copy strong) { font-size: 14px; }
+.free-widget-grid .dashboard-widget[data-density="compact"] :is(.dashboard-deadline-copy span, .dashboard-row-subject small, .dashboard-activity-link small, .dashboard-section-heading p) { display: none; }
+.free-widget-grid .dashboard-widget[data-density="compact"] .dashboard-deadline-row:nth-of-type(n+4),
+.free-widget-grid .dashboard-widget[data-density="compact"] .dashboard-class-row:nth-of-type(n+4) { display: none; }
+.free-widget-grid .dashboard-widget[data-density="regular"] .dashboard-deadline-row:nth-of-type(n+5),
+.free-widget-grid .dashboard-widget[data-density="regular"] .dashboard-class-row:nth-of-type(n+6) { display: none; }
+.free-widget-grid .dashboard-widget[data-density="expanded"] :is(.dashboard-deadline-copy strong, .dashboard-row-subject strong) { font-size: 16px; }
+.free-widget-grid .dashboard-widget[data-density="expanded"] h2 { font-size: 22px; }

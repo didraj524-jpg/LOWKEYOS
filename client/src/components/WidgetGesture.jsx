@@ -77,10 +77,16 @@ export default function WidgetGesture({ item, editing, onEdit, onChange, onRemov
     let next;
     if (g.mode === 'move') {
       next = { x: Math.max(0, Math.min(GRID_COLUMNS - o.w, o.x + col)), y: Math.max(0, o.y + row) };
+    } else if (g.mode === 'left') {
+      const x = Math.max(0, Math.min(o.x + o.w - 2, o.x + col));
+      next = { x, w: o.x + o.w - x };
+    } else if (g.mode === 'top') {
+      const y = Math.max(0, Math.min(o.y + o.h - 3, o.y + row));
+      next = { y, h: o.y + o.h - y };
     } else {
       next = {
-        w: g.mode === 'height' ? o.w : Math.max(2, Math.min(GRID_COLUMNS - o.x, o.w + col)),
-        h: g.mode === 'width' ? o.h : Math.max(3, Math.min(80, o.h + row)),
+        w: g.mode === 'bottom' ? o.w : Math.max(2, Math.min(GRID_COLUMNS - o.x, o.w + col)),
+        h: g.mode === 'right' ? o.h : Math.max(3, Math.min(80, o.h + row)),
       };
     }
     const accepted = onChange(item.id, next);
@@ -95,6 +101,7 @@ export default function WidgetGesture({ item, editing, onEdit, onChange, onRemov
   });
   return (
     <div ref={root} data-dashboard-widget={item.id}
+      data-density={item.h <= 5 || item.w <= 4 ? 'compact' : item.h >= 13 && item.w >= 7 ? 'expanded' : 'regular'}
       style={{ gridColumn: `${item.x + 1} / span ${item.w}`, gridRow: `${item.y + 1} / span ${item.h}` }}
       className={`dashboard-widget ${editing ? 'widget-editing' : ''} ${editing && selected ? 'widget-selected' : ''} ${active ? 'widget-active' : ''} ${invalid ? 'widget-invalid' : ''}`}
       {...handlers('move')}
@@ -115,12 +122,12 @@ export default function WidgetGesture({ item, editing, onEdit, onChange, onRemov
           <span>{WIDGETS[item.id].title}</span>
           <button type="button" aria-label={'Remove ' + WIDGETS[item.id].title} onClick={(event) => { event.stopPropagation(); onRemove(item.id); }}>×</button>
         </div>
-        {['width', 'height', 'corner'].map((mode) => <button key={mode} type="button"
+        {['left', 'right', 'top', 'bottom', 'corner'].map((mode) => <button key={mode} type="button"
           className={`widget-resize-handle widget-resize-${mode}`} aria-label={`Resize ${WIDGETS[item.id].title} ${mode}`}
           {...handlers(mode)} onPointerDown={(event) => { event.stopPropagation(); start(event, mode); }}
           onClick={(event) => {
             event.stopPropagation();
-            if (event.detail === 0) onChange(item.id, mode === 'height' ? { h: Math.min(80, item.h + 1) } : { w: Math.min(GRID_COLUMNS - item.x, item.w + 1) });
+            if (event.detail === 0) onChange(item.id, mode === 'top' || mode === 'bottom' ? { h: Math.min(80, item.h + 1) } : { w: Math.min(GRID_COLUMNS - item.x, item.w + 1) });
           }} />)}
       </>}
     </div>
