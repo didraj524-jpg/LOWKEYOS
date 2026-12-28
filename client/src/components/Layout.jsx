@@ -14,7 +14,7 @@ const NAV = [
   { to: '/board', label: 'Campus Board', icon: 'board', activityType: 'board' },
   { to: '/questions', label: 'Course Q&A', icon: 'question' },
   { to: '/syllabus', label: 'Syllabus', icon: 'syllabus', activityType: 'syllabus' },
-  { to: '/videos', label: 'Video Library', icon: 'play' },
+  { to: '/videos', label: 'Video Library', icon: 'videoPlay' },
   { to: '/polls', label: 'Polls', icon: 'polls', activityType: 'polls' },
   { to: '/timetable', label: 'Timetable', icon: 'timetable', activityType: 'timetable' },
   { to: '/courses', label: 'My courses', icon: 'courses' },

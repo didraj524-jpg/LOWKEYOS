@@ -27,6 +27,7 @@
 .app-icon-dashboard, .app-icon-notes, .app-icon-library, .app-icon-syllabus, .app-icon-courses { color: var(--icon-learning); }
 .app-icon-board, .app-icon-question, .app-icon-polls { color: var(--icon-campus); }
 .app-icon-timetable, .app-icon-deadlines { color: var(--icon-planning); }
+.app-icon-videoPlay, .nav[aria-current="page"] .app-icon-videoPlay { color: #ee424c; }
 .app-icon-students, .app-icon-support { color: var(--icon-people); }
 .nav.active .app-icon, .nav[aria-current="page"] .app-icon { color: inherit; --icon-detail: var(--accent-soft); }
 .dashboard-tool-icon, .dashboard-calendar-icon { --icon-detail: var(--accent-soft); }

@@ -31,6 +31,7 @@ const PATHS = {
 // Filled silhouettes are reserved for destinations. Utility actions retain
 // their familiar stroke treatment at small sizes.
 const FILLED = {
+  videoPlay: ['M7 4.5a1.5 1.5 0 0 1 2.2-1.3l11 7.5a1.6 1.6 0 0 1 0 2.6l-11 7.5A1.5 1.5 0 0 1 7 19.5Z', ''],
   dashboard: ['M3.5 4h7.5v7H3.5zM13 4h7.5v7H13zM3.5 13h7.5v7H3.5zM13 13h7.5v7H13z', ''],
   timetable: ['M5 5h14a2 2 0 0 1 2 2v13H3V7a2 2 0 0 1 2-2Z', 'M3 10h18M7.5 3v4M16.5 3v4M7 14h3m3 0h4m-10 3h3'],
   deadlines: ['M12 2.5a9.5 9.5 0 1 0 0 19 9.5 9.5 0 0 0 0-19Z', 'M7.5 12l3 3 6-6'],
