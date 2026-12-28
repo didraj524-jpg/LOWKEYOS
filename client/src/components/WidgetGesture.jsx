@@ -1,44 +1,53 @@
 import { useEffect, useRef, useState } from 'react';
-import { SIZES, WIDGETS } from '../dashboardLayout.js';
+import { GRID_COLUMNS, GRID_ROW, WIDGETS } from '../dashboardLayout.js';
 
-export default function WidgetGesture({ item, editing, onEdit, onMove, onResize, onRemove, children }) {
+export default function WidgetGesture({ item, editing, onEdit, onChange, onRemove, children }) {
   const root = useRef(null);
   const gesture = useRef(null);
   const timer = useRef(null);
+  const suppressClick = useRef(false);
   const [active, setActive] = useState(false);
+  const [invalid, setInvalid] = useState(false);
   useEffect(() => {
     const node = root.current;
     const preventDragScroll = (event) => {
       if (gesture.current?.live && event.cancelable) event.preventDefault();
     };
     node?.addEventListener('touchmove', preventDragScroll, { passive: false });
-    return () => {
-      clearTimeout(timer.current);
-      node?.removeEventListener('touchmove', preventDragScroll);
-    };
+    return () => { clearTimeout(timer.current); node?.removeEventListener('touchmove', preventDragScroll); };
   }, []);
   const finish = () => {
     clearTimeout(timer.current);
     gesture.current = null;
     setActive(false);
+    setInvalid(false);
   };
   const start = (event, mode) => {
-    if (event.button !== 0 || (!editing && mode === 'resize')) return;
+    if (event.button !== 0 || (!editing && mode !== 'move')) return;
+    const grid = root.current?.parentElement;
+    if (!grid) return;
+    const style = getComputedStyle(grid);
+    const gapX = parseFloat(style.columnGap) || 0;
+    const gapY = parseFloat(style.rowGap) || 0;
+    suppressClick.current = false;
     const element = event.currentTarget;
-    const g = { x: event.clientX, y: event.clientY, pointer: event.pointerId, mode, size: item.size, live: editing };
+    const g = {
+      x: event.clientX, y: event.clientY, pointer: event.pointerId, mode,
+      original: { ...item }, live: editing,
+      unitX: (grid.getBoundingClientRect().width + gapX) / GRID_COLUMNS,
+      unitY: GRID_ROW + gapY,
+    };
     gesture.current = g;
-    if (editing) {
-      element.setPointerCapture(event.pointerId);
+    const activate = () => {
+      if (gesture.current !== g) return;
+      try { element.setPointerCapture(g.pointer); } catch { finish(); return; }
+      g.live = true;
+      suppressClick.current = true;
       setActive(true);
-    } else {
-      timer.current = setTimeout(() => {
-        if (gesture.current !== g) return;
-        g.live = true;
-        try { element.setPointerCapture(g.pointer); } catch { finish(); return; }
-        onEdit();
-        setActive(true);
-      }, 500);
-    }
+      if (!editing) onEdit();
+    };
+    if (editing) activate();
+    else timer.current = setTimeout(activate, 500);
   };
   const move = (event) => {
     const g = gesture.current;
@@ -49,16 +58,20 @@ export default function WidgetGesture({ item, editing, onEdit, onMove, onResize,
       if (Math.hypot(dx, dy) > 10) finish();
       return;
     }
-    if (g.mode === 'resize') {
-      const delta = Math.trunc((dx + dy) / 65);
-      const size = SIZES[Math.max(0, Math.min(SIZES.length - 1, SIZES.indexOf(g.size) + delta))];
-      if (size !== item.size) onResize(item.id, size);
-      return;
+    const col = Math.round(dx / g.unitX);
+    const row = Math.round(dy / g.unitY);
+    const o = g.original;
+    let next;
+    if (g.mode === 'move') {
+      next = { x: Math.max(0, Math.min(GRID_COLUMNS - o.w, o.x + col)), y: Math.max(0, o.y + row) };
+    } else {
+      next = {
+        w: g.mode === 'height' ? o.w : Math.max(2, Math.min(GRID_COLUMNS - o.x, o.w + col)),
+        h: g.mode === 'width' ? o.h : Math.max(3, Math.min(80, o.h + row)),
+      };
     }
-    const target = document.elementFromPoint(event.clientX, event.clientY)?.closest('[data-dashboard-widget]');
-    if (target && target.dataset.dashboardWidget !== item.id) onMove(item.id, target.dataset.dashboardWidget);
-    if (event.clientY < 75) window.scrollBy(0, -12);
-    else if (event.clientY > window.innerHeight - 75) window.scrollBy(0, 12);
+    const accepted = onChange(item.id, next);
+    setInvalid(accepted === false);
   };
   const handlers = (mode) => ({
     onPointerDown: (event) => start(event, mode),
@@ -69,22 +82,30 @@ export default function WidgetGesture({ item, editing, onEdit, onMove, onResize,
   });
   return (
     <div ref={root} data-dashboard-widget={item.id}
-      className={`dashboard-widget dashboard-widget-${item.size} ${editing ? 'widget-editing' : ''} ${active ? 'widget-active' : ''}`}
+      style={{ gridColumn: `${item.x + 1} / span ${item.w}`, gridRow: `${item.y + 1} / span ${item.h}` }}
+      className={`dashboard-widget ${editing ? 'widget-editing' : ''} ${active ? 'widget-active' : ''} ${invalid ? 'widget-invalid' : ''}`}
       {...handlers('move')}
       onContextMenu={(event) => { if (editing || gesture.current) event.preventDefault(); }}
       onClickCapture={(event) => {
         if (event.target.closest('.widget-edit-tools, .widget-resize-handle')) return;
-        if (editing || gesture.current?.live) { event.preventDefault(); event.stopPropagation(); }
+        if (editing || suppressClick.current || gesture.current?.live) {
+          suppressClick.current = false;
+          event.preventDefault(); event.stopPropagation();
+        }
       }}>
-      {children}
+      <div className="widget-content">{children}</div>
       {editing && <>
         <div className="widget-edit-tools" onPointerDown={(event) => event.stopPropagation()}>
           <span>{WIDGETS[item.id].title}</span>
           <button type="button" aria-label={'Remove ' + WIDGETS[item.id].title} onClick={(event) => { event.stopPropagation(); onRemove(item.id); }}>×</button>
         </div>
-        <button type="button" className="widget-resize-handle" aria-label={'Resize ' + WIDGETS[item.id].title}
-          {...handlers('resize')} onPointerDown={(event) => { event.stopPropagation(); start(event, 'resize'); }}
-          onClick={(event) => { event.stopPropagation(); if (event.detail === 0) onResize(item.id, SIZES[(SIZES.indexOf(item.size) + 1) % SIZES.length]); }}>◢</button>
+        {['width', 'height', 'corner'].map((mode) => <button key={mode} type="button"
+          className={`widget-resize-handle widget-resize-${mode}`} aria-label={`Resize ${WIDGETS[item.id].title} ${mode}`}
+          {...handlers(mode)} onPointerDown={(event) => { event.stopPropagation(); start(event, mode); }}
+          onClick={(event) => {
+            event.stopPropagation();
+            if (event.detail === 0) onChange(item.id, mode === 'height' ? { h: Math.min(80, item.h + 1) } : { w: Math.min(GRID_COLUMNS - item.x, item.w + 1) });
+          }}>{mode === 'width' ? '↔' : mode === 'height' ? '↕' : '◢'}</button>)}
       </>}
     </div>
   );

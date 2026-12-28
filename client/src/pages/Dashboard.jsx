@@ -1,6 +1,6 @@
 import WidgetGesture from '../components/WidgetGesture.jsx';
 import DashboardEditor from '../components/DashboardEditor.jsx';
-import { loadLayout, saveLayout, WIDGETS } from '../dashboardLayout.js';
+import { loadLayout, saveLayout, WIDGETS, cleanLayout, intersects, GRID_COLUMNS, GRID_ROW } from '../dashboardLayout.js';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../api.js';
@@ -24,6 +24,36 @@ export default function Dashboard() {
   const [draft, setDraft] = useState(null);
   const displayedLayout = customizing && draft ? draft : layout;
   const beginEditing = () => { setDraft(layout.map((item) => ({ ...item }))); setCustomizing(true); };
+  const changeWidget = (id, patch) => {
+    if (!draft) return false;
+    const original = draft.find((item) => item.id === id);
+    if (!original) return false;
+    const candidate = { ...original, ...patch };
+    candidate.w = Math.max(2, Math.min(GRID_COLUMNS - candidate.x, candidate.w));
+    candidate.h = Math.max(3, Math.min(80, candidate.h));
+    candidate.x = Math.max(0, Math.min(GRID_COLUMNS - candidate.w, candidate.x));
+    candidate.y = Math.max(0, Math.min(2000, candidate.y));
+    // Keep the dragged widget under the pointer and move obstructing widgets down.
+    const placed = [candidate];
+    const displaced = draft.filter((item) => item.id !== id).sort((a, b) => a.y - b.y || a.x - b.x);
+    for (const item of displaced) {
+      let next = { ...item };
+      while (placed.some((other) => intersects(next, other))) {
+        next.y = Math.max(...placed.filter((other) => intersects(next, other)).map((other) => other.y + other.h));
+      }
+      placed.push(next);
+    }
+    if (placed.some((item) => item.y > 2000)) return false;
+    setDraft(placed);
+    return true;
+  };
+  const changeList = (next) => {
+    // Preserve free positions for unchanged items, and repack list reorders.
+    const reordered = next.some((item, index) => displayedLayout[index]?.id !== item.id);
+    setDraft(cleanLayout(next.map((item) => reordered
+      ? { id: item.id, size: item.size }
+      : { ...item, ...(item.size !== displayedLayout.find((w) => w.id === item.id)?.size ? { w: undefined } : {}) })));
+  };
   const cancelEditing = () => { setDraft(null); setCustomizing(false); };
   const saveEditing = () => {
     if (!draft) return;
@@ -242,26 +272,19 @@ export default function Dashboard() {
         <button type="button" className="ghost" aria-expanded={customizing} onClick={customizing ? cancelEditing : beginEditing}>{customizing ? 'Close editor' : 'Customize dashboard'}</button>
       </div>
       {customizing && <div className="widget-edit-banner" role="status">
-        <div><strong>Editing dashboard</strong><p className="muted small">Drag widgets to move them. Drag the corner to resize.</p></div>
+        <div><strong>Editing dashboard</strong><p className="muted small">Drag anywhere to move. Use the side, bottom or corner handles to resize.</p></div>
         <button type="button" className="btn" onClick={saveEditing}>Save</button>
       </div>}
       {customizing && <details className="widget-edit-options"><summary>Add widgets or use list controls</summary>
-        <DashboardEditor layout={displayedLayout} onChange={setDraft} onSave={saveEditing} onCancel={cancelEditing} />
+        <DashboardEditor layout={displayedLayout} onChange={changeList} onSave={saveEditing} onCancel={cancelEditing} />
       </details>}
 
       {error && <p className="muted small" role="status">Couldn’t refresh the dashboard. Showing the last loaded data.</p>}
 
-      <div className="dashboard-widget-grid">
+      <div className="dashboard-widget-grid free-widget-grid">
         {displayedLayout.map((item) => <WidgetGesture key={item.id} item={item} editing={customizing}
           onEdit={beginEditing}
-          onMove={(id, target) => setDraft((current) => {
-            if (!current) return current;
-            const from = current.findIndex((w) => w.id === id);
-            const to = current.findIndex((w) => w.id === target);
-            if (from < 0 || to < 0 || from === to) return current;
-            const next = [...current]; next.splice(to, 0, next.splice(from, 1)[0]); return next;
-          })}
-          onResize={(id, size) => setDraft((current) => current?.map((w) => w.id === id ? { ...w, size } : w))}
+          onChange={changeWidget}
           onRemove={(id) => setDraft((current) => current?.filter((w) => w.id !== id))}>
           {widgets[item.id]}
         </WidgetGesture>)}

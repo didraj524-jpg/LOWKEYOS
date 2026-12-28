@@ -12,29 +12,53 @@ export const WIDGETS = {
   summary: { title: 'Today’s totals', size: 'small' },
 };
 
+// Legacy editor labels remain available to the list controls.
 export const SIZES = ['small', 'medium', 'large', 'full'];
-export const DEFAULT_LAYOUT = ['next', 'deadlines', 'actions', 'tools', 'schedule', 'campus']
-  .map((id) => ({ id, size: WIDGETS[id].size }));
+export const GRID_COLUMNS = 12;
+export const GRID_ROW = 24;
+const widths = { small: 4, medium: 6, large: 8, full: 12 };
+const heights = { next: 10, deadlines: 10, actions: 5, tools: 7, schedule: 12, campus: 10 };
+const clamp = (n, min, max) => Math.max(min, Math.min(max, n));
 
-export function cleanLayout(value) {
-  if (!Array.isArray(value)) return DEFAULT_LAYOUT.map((item) => ({ ...item }));
-  const seen = new Set();
-  return value.flatMap((item) => {
-    if (!item || !Object.hasOwn(WIDGETS, item.id) || seen.has(item.id)) return [];
-    seen.add(item.id);
-    return [{ id: item.id, size: SIZES.includes(item.size) ? item.size : WIDGETS[item.id].size }];
-  });
+export function dimensions(id, size = WIDGETS[id]?.size) {
+  return { w: widths[size] || 4, h: heights[id] || 5 };
 }
-
-export function loadLayout(userId) {
-  try {
-    return cleanLayout(JSON.parse(localStorage.getItem('campusos:dashboard:v1:' + userId)));
-  } catch {
-    return cleanLayout(null);
+export function intersects(a, b) {
+  return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
+}
+// Find the first free position, keeping existing widgets in place.
+export function placeWidget(item, occupied) {
+  for (let y = 0; ; y++) {
+    for (let x = 0; x <= GRID_COLUMNS - item.w; x++) {
+      const candidate = { ...item, x, y };
+      if (!occupied.some((other) => intersects(candidate, other))) return candidate;
+    }
   }
 }
-
+export function cleanLayout(value) {
+  if (!Array.isArray(value)) return cleanLayout(['next', 'deadlines', 'actions', 'tools', 'schedule', 'campus'].map((id) => ({ id, size: WIDGETS[id].size })));
+  const result = [];
+  for (const item of value) {
+    if (!item || !Object.hasOwn(WIDGETS, item.id) || result.some((other) => other.id === item.id)) continue;
+    const size = SIZES.includes(item.size) ? item.size : WIDGETS[item.id].size;
+    const defaults = dimensions(item.id, size);
+    const w = Number.isInteger(item.w) ? clamp(item.w, 2, GRID_COLUMNS) : defaults.w;
+    const h = Number.isInteger(item.h) ? clamp(item.h, 3, 80) : defaults.h;
+    let widget = { id: item.id, size, w, h };
+    if (Number.isInteger(item.x) && Number.isInteger(item.y)) {
+      widget = { ...widget, x: clamp(item.x, 0, GRID_COLUMNS - w), y: clamp(item.y, 0, 2000) };
+    }
+    if (widget.x === undefined || result.some((other) => intersects(widget, other))) widget = placeWidget(widget, result);
+    result.push(widget);
+  }
+  return result;
+}
+export const DEFAULT_LAYOUT = cleanLayout(null);
+export function loadLayout(userId) {
+  try { return cleanLayout(JSON.parse(localStorage.getItem('campusos:dashboard:v1:' + userId))); }
+  catch { return cleanLayout(null); }
+}
 export function saveLayout(userId, layout) {
   try { localStorage.setItem('campusos:dashboard:v1:' + userId, JSON.stringify(cleanLayout(layout))); }
-  catch { /* The current session still works if storage is unavailable. */ }
+  catch { /* Storage can be unavailable in private browsing. */ }
 }
