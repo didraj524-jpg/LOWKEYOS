@@ -1,3 +1,4 @@
+import { useQuickAction } from '../components/useQuickAction.js';
 import { useEffect, useRef, useState } from 'react';
 import { api } from '../api.js';
 import Icon from '../components/Icon.jsx';
@@ -597,6 +598,7 @@ export default function Library() {
     setUploadLocation({ ...(filter === 'Notes' ? { kind: 'Notes' } : {}), ...location });
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
+  useQuickAction('upload-pyq', () => openUpload({ kind: 'PYQ' }));
   const startFolder = (subjectName = '') => {
     setFolderName('');
     setNewFolder({ subject: subjectName });

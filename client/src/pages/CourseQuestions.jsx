@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react';
+import { useQuickAction } from '../components/useQuickAction.js';
+import { useEffect, useRef, useState } from 'react';
 import { api } from '../api.js';
 import { useAuth } from '../auth.jsx';
 import { compressQuestionImage } from '../imageCompression.js';
@@ -27,6 +28,8 @@ export default function CourseQuestions() {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
 
+  const composer = useRef(null);
+  useQuickAction('ask-question', () => { if (composer.current) composer.current.open = true; });
   const refresh = async () => {
     const suffix = filterSubject ? `?subject=${encodeURIComponent(filterSubject)}` : '';
     const [feed, subjectList] = await Promise.all([
@@ -180,7 +183,7 @@ export default function CourseQuestions() {
 
       {error && <div className="notice error" role="alert">{error}</div>}
 
-      <details className="card composer-disclosure question-compose-disclosure">
+      <details ref={composer} className="card composer-disclosure question-compose-disclosure">
         <summary>
           <span className="composer-disclosure-copy">
             <strong>Ask a course question</strong>

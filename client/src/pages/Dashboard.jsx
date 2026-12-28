@@ -6,6 +6,7 @@ import { dueLabel, timeRange, todayIndex } from '../format.js';
 import { usePageActivation } from '../components/usePageActivation.js';
 import Icon from '../components/Icon.jsx';
 import LoadingSkeleton from '../components/LoadingSkeleton.jsx';
+import { sendQuickAction } from '../components/useQuickAction.js';
 
 const dashboardCache = new Map();
 const timeToMinutes = (value) => {
@@ -134,6 +135,22 @@ export default function Dashboard() {
           })}
         </section>
       </div>
+
+      <section className="dashboard-quick-actions" aria-labelledby="quick-actions-title">
+        <h2 id="quick-actions-title">Quick actions</h2>
+        <div className="dashboard-quick-action-list">
+          {[
+            { action: 'upload-pyq', to: '/library', icon: 'library', label: 'Upload a PYQ' },
+            { action: 'ask-question', to: '/questions', icon: 'question', label: 'Post a question' },
+            { action: 'add-deadline', to: '/deadlines', icon: 'deadlines', label: 'Add a deadline' },
+          ].map(({ action, to, icon, label }) => (
+            <Link key={action} className="dashboard-quick-action" to={to} state={{ quickAction: action }}
+              onClick={(event) => { if (!event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) sendQuickAction(action); }}>
+              <Icon name={icon} size={18} /> {label}
+            </Link>
+          ))}
+        </div>
+      </section>
 
       <section className="dashboard-tools" aria-labelledby="study-tools-title">
         <div className="dashboard-section-heading dashboard-tools-heading">
