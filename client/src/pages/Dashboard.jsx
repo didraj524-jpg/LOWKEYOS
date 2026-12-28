@@ -1,7 +1,7 @@
 import WidgetGesture from '../components/WidgetGesture.jsx';
 import DashboardEditor from '../components/DashboardEditor.jsx';
 import { loadLayout, saveLayout, WIDGETS, DEFAULT_LAYOUT, cleanLayout, intersects, GRID_COLUMNS, fitLayout } from '../dashboardLayout.js';
-import { useCallback, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../api.js';
 import { useAuth } from '../auth.jsx';
@@ -23,7 +23,6 @@ export default function Dashboard() {
   const [customizing, setCustomizing] = useState(false);
   const [draft, setDraft] = useState(null);
   const [selectedWidget, setSelectedWidget] = useState(null);
-  const [minimums, setMinimums] = useState({});
   const [mobileGrid, setMobileGrid] = useState(() => window.matchMedia('(max-width: 600px)').matches);
   useEffect(() => {
     const query = window.matchMedia('(max-width: 600px)');
@@ -31,9 +30,8 @@ export default function Dashboard() {
     query.addEventListener('change', update);
     return () => query.removeEventListener('change', update);
   }, []);
-  const measureWidget = useCallback((id, height) => setMinimums((previous) => previous[id] === height ? previous : { ...previous, [id]: height }), []);
   // Keep coordinates stable while editing. Fit content only for the viewing layout.
-  const displayedLayout = customizing && draft ? draft : fitLayout(layout, minimums, mobileGrid);
+  const displayedLayout = customizing && draft ? draft : fitLayout(layout, {}, mobileGrid);
   const beginEditing = (id = null) => {
     if (!customizing) setDraft(displayedLayout.map((item) => ({ ...item })));
     setSelectedWidget(id);
@@ -306,7 +304,6 @@ export default function Dashboard() {
           selected={selectedWidget === item.id}
           onSelect={() => setSelectedWidget(item.id)}
           onEdit={() => beginEditing(item.id)}
-          onMeasure={measureWidget}
           onChange={changeWidget}
           onRemove={(id) => setDraft((current) => current?.filter((w) => w.id !== id))}>
           {widgets[item.id]}

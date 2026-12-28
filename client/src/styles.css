@@ -1680,3 +1680,12 @@ h2 { line-height: 1.25; font-weight: 650; }
   box-shadow: 0 3px 12px rgb(0 0 0 / 22%); cursor: nwse-resize; touch-action: none;
 }
 .widget-resize-corner svg { width: 24px; height: 24px; pointer-events: none; }
+
+/* Grid dimensions are authoritative. Content never changes the saved size. */
+.free-widget-grid .dashboard-widget { min-width: 0; min-height: 0; }
+.free-widget-grid .widget-content,
+.free-widget-grid .widget-content .widget-natural-content {
+  flex: 1 1 0; height: 0; min-height: 0; overflow: hidden;
+}
+.free-widget-grid .widget-natural-content > * { flex: 1 1 0; min-height: 0; height: auto; }
+.free-widget-grid .widget-natural-content > .dashboard-next-class { height: auto; }

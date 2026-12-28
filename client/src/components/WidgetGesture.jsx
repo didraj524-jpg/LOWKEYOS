@@ -1,9 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { GRID_COLUMNS, GRID_ROW, WIDGETS } from '../dashboardLayout.js';
 
-export default function WidgetGesture({ item, editing, onEdit, onChange, onRemove, onMeasure, selected, onSelect, children }) {
+export default function WidgetGesture({ item, editing, onEdit, onChange, onRemove, selected, onSelect, children }) {
   const root = useRef(null);
-  const content = useRef(null);
   const gesture = useRef(null);
   const timer = useRef(null);
   const suppressClick = useRef(false);
@@ -17,15 +16,6 @@ export default function WidgetGesture({ item, editing, onEdit, onChange, onRemov
     node?.addEventListener('touchmove', preventDragScroll, { passive: false });
     return () => { clearTimeout(timer.current); node?.removeEventListener('touchmove', preventDragScroll); };
   }, []);
-  useEffect(() => {
-    const node = content.current;
-    if (!node || !window.ResizeObserver) return undefined;
-    const measure = () => onMeasure(item.id, Math.max(3, Math.ceil((node.scrollHeight + 8) / GRID_ROW)));
-    const observer = new ResizeObserver(measure);
-    observer.observe(node);
-    measure();
-    return () => observer.disconnect();
-  }, [item.id, onMeasure]);
   const finish = () => {
     clearTimeout(timer.current);
     gesture.current = null;
@@ -113,7 +103,7 @@ export default function WidgetGesture({ item, editing, onEdit, onChange, onRemov
           event.preventDefault(); event.stopPropagation();
         }
       }}>
-      <div className="widget-content"><div className="widget-natural-content" ref={content}>{children}</div></div>
+      <div className="widget-content"><div className="widget-natural-content">{children}</div></div>
       {editing && selected && <>
         <div className="widget-edit-tools" onPointerDown={(event) => event.stopPropagation()}>
           <span>{WIDGETS[item.id].title}</span>
