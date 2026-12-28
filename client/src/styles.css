@@ -1746,8 +1746,3 @@ h2 { line-height: 1.25; font-weight: 650; }
 .free-widget-grid .widget-natural-content .dashboard-schedule {
   min-height: 0;
 }
-
-/* Allow native swipes over cards, including while editing. Resize grips retain capture. */
-.widget-editing { touch-action: pan-y; cursor: grab; }
-.free-widget-grid .widget-content { touch-action: pan-y; }
-.widget-editing .widget-resize-handle { touch-action: none; }

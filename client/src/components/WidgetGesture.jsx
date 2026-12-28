@@ -34,7 +34,7 @@ export default function WidgetGesture({ item, editing, onEdit, onChange, onRemov
     const element = event.currentTarget;
     const g = {
       x: event.clientX, y: event.clientY, pointer: event.pointerId, mode,
-      original: { ...item }, live: false,
+      original: { ...item }, live: editing,
       unitX: (grid.getBoundingClientRect().width + gapX) / GRID_COLUMNS,
       unitY: GRID_ROW + gapY,
     };
@@ -49,8 +49,8 @@ export default function WidgetGesture({ item, editing, onEdit, onChange, onRemov
       onSelect();
       if (!editing) onEdit();
     };
-    // Touch swipes scroll normally. A deliberate hold starts moving the card.
-    if (editing && (mode !== 'move' || event.pointerType !== 'touch')) activate();
+    // In edit mode the entire card is a drag surface on touch and mouse.
+    if (editing) activate();
     else timer.current = setTimeout(activate, 500);
   };
   const move = (event) => {
