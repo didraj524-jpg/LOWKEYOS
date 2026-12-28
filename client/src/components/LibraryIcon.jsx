@@ -2,11 +2,14 @@ const FOLDER_COLORS = [
   ['#E3A32B', '#B77715'], ['#5789E5', '#3564B5'], ['#9266D8', '#7149B4'],
   ['#2FAD91', '#20836E'], ['#DF7059', '#B9503C'], ['#D0659A', '#A94478'],
   ['#47A2BD', '#287D98'], ['#7CA845', '#58812A'],
+  ['#D5843B', '#A75C23'], ['#6978D4', '#4758AB'], ['#B769C4', '#88459B'],
+  ['#23A6AB', '#167C82'], ['#C58262', '#985A40'], ['#8494C4', '#5D709F'],
+  ['#B39B35', '#87721E'], ['#D65F78', '#A83F57'],
 ];
 
 function folderColor(name = '') {
-  let hash = 0;
-  for (const char of name.trim().toLowerCase()) hash = (hash * 31 + char.codePointAt(0)) >>> 0;
+  let hash = 2166136261;
+  for (const char of name.trim().toLowerCase()) hash = Math.imul(hash ^ char.codePointAt(0), 16777619) >>> 0;
   return FOLDER_COLORS[hash % FOLDER_COLORS.length];
 }
 

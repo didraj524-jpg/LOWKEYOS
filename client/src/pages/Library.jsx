@@ -753,7 +753,7 @@ export default function Library() {
                       event.preventDefault();
                       setOpenFolder((current) => ({ subject: subject.name, chapter: current?.chapter === chapter.name ? '' : chapter.name }));
                     }}>
-                      <span className="folder-title"><LibraryIcon type="chapter" folder={subject.name} /> {chapter.name}</span>
+                      <span className="folder-title"><LibraryIcon type="chapter" folder={`${subject.name}/${chapter.name}`} /> {chapter.name}</span>
                       <span className="folder-count">{chapter.files.length}</span>
                     </summary>
                     <div className="resource-list">
