@@ -26,13 +26,23 @@ export default function LibraryIcon({ type, mime, folder }) {
     );
   }
   const pdf = mime === 'application/pdf';
+  if (pdf) return (
+    <span className="library-document-art pdf" aria-hidden="true">
+      <svg viewBox="0 0 34 40" fill="none">
+        <path d="M6 2h15l9 9v23a4 4 0 0 1-4 4H6a4 4 0 0 1-4-4V6a4 4 0 0 1 4-4Z" fill="currentColor" opacity=".16" />
+        <path d="M6 2h15l9 9v23a4 4 0 0 1-4 4H6a4 4 0 0 1-4-4V6a4 4 0 0 1 4-4Z" stroke="currentColor" strokeWidth="1.8" />
+        <path d="M21 2v9h9" fill="currentColor" opacity=".55" />
+        <rect x="0" y="19" width="34" height="14" rx="3" fill="currentColor" />
+        <path d="M6 29v-6h2.2a1.8 1.8 0 0 1 0 3.6H6m7 2.4v-6h1.5c3.5 0 3.5 6 0 6H13m8 0v-6h5m-5 3h4" stroke="#fff" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+      </svg>
+    </span>
+  );
   return (
-    <span className={`library-document-art ${pdf ? 'pdf' : 'image'}`} aria-hidden="true">
+    <span className="library-document-art image" aria-hidden="true">
       <svg viewBox="0 0 32 38" fill="none">
         <path d="M6 2h13l8 8v23a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3V5a3 3 0 0 1 3-3Z" fill="currentColor" opacity=".16" />
         <path d="M6 2h13l8 8v23a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3V5a3 3 0 0 1 3-3Z M19 2v8h8" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" />
-        {pdf ? <path d="M9 25c4-3 7-10 5-12-2-2-2 8 6 11 5 2 4-4-4-2-5 1-9 4-7 5 1 1 3-1 4-3" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
-          : <><circle cx="12" cy="16" r="2" fill="currentColor" /><path d="m7 28 6-7 4 4 4-5 4 8H7Z" fill="currentColor" /></>}
+        <circle cx="12" cy="16" r="2" fill="currentColor" /><path d="m7 28 6-7 4 4 4-5 4 8H7Z" fill="currentColor" />
       </svg>
     </span>
   );
