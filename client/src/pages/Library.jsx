@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { api } from '../api.js';
 import Icon from '../components/Icon.jsx';
+import LibraryIcon from '../components/LibraryIcon.jsx';
 import FilePreviewModal from '../components/FilePreviewModal.jsx';
 import { usePageActivation } from '../components/usePageActivation.js';
 import { fileSize } from '../format.js';
@@ -737,7 +738,7 @@ export default function Library() {
                 event.preventDefault();
                 setOpenFolder((current) => current?.subject === subject.name ? null : { subject: subject.name, chapter: '' });
               }}>
-                <span className="folder-title"><span className="library-folder-icon subject-icon"><Icon name="folder" size={24} /></span> {subject.name}</span>
+                <span className="folder-title"><LibraryIcon type="subject" /> {subject.name}</span>
                 <span className="folder-count">{subject.files.length} {subject.files.length === 1 ? 'file' : 'files'}</span>
               </summary>
               <div className="chapter-list">
@@ -752,14 +753,14 @@ export default function Library() {
                       event.preventDefault();
                       setOpenFolder((current) => ({ subject: subject.name, chapter: current?.chapter === chapter.name ? '' : chapter.name }));
                     }}>
-                      <span className="folder-title"><span className="library-folder-icon chapter-icon"><Icon name="folder" size={19} /></span> {chapter.name}</span>
+                      <span className="folder-title"><LibraryIcon type="chapter" /> {chapter.name}</span>
                       <span className="folder-count">{chapter.files.length}</span>
                     </summary>
                     <div className="resource-list">
                       <button className="ghost" onClick={() => openUpload({ subject: subject.name, chapter: chapter.name === 'General' ? '' : chapter.name })}>Add file to this folder</button>
                       {chapter.files.map((r) => (
                         <article className="resource-row" key={r.id}>
-                          <span className="library-file-icon" aria-hidden="true">{r.mime_type === 'application/pdf' ? 'PDF' : 'IMG'}</span>
+                          <LibraryIcon type="document" mime={r.mime_type} />
                           <div className="resource-info">
                             <div className="resource-name">{r.title}</div>
                             <div className="muted small">{r.kind}{r.year ? ` · ${r.year}` : ''} · {fileSize(r.size_bytes)} · {r.uploader_name || 'Former student'}</div>

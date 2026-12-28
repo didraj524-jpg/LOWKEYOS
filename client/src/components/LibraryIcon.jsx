@@ -1,0 +1,24 @@
+export default function LibraryIcon({ type, mime }) {
+  if (type === 'subject' || type === 'chapter') {
+    return (
+      <span className={`library-folder-art ${type}`} aria-hidden="true">
+        <svg viewBox="0 0 40 36" fill="none">
+          <path d="M3 9a3 3 0 0 1 3-3h10l4 4h14a3 3 0 0 1 3 3v16H3V9Z" fill="currentColor" opacity=".65" />
+          <path d="M3 14a3 3 0 0 1 3-3h28a3 3 0 0 1 3 3l-2 15a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3L3 14Z" fill="currentColor" />
+          <path d="M8 15h23" stroke="white" strokeOpacity=".38" strokeWidth="1.5" strokeLinecap="round" />
+        </svg>
+      </span>
+    );
+  }
+  const pdf = mime === 'application/pdf';
+  return (
+    <span className={`library-document-art ${pdf ? 'pdf' : 'image'}`} aria-hidden="true">
+      <svg viewBox="0 0 32 38" fill="none">
+        <path d="M6 2h13l8 8v23a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3V5a3 3 0 0 1 3-3Z" fill="currentColor" opacity=".16" />
+        <path d="M6 2h13l8 8v23a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3V5a3 3 0 0 1 3-3Z M19 2v8h8" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" />
+        {pdf ? <path d="M9 25c4-3 7-10 5-12-2-2-2 8 6 11 5 2 4-4-4-2-5 1-9 4-7 5 1 1 3-1 4-3" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
+          : <><circle cx="12" cy="16" r="2" fill="currentColor" /><path d="m7 28 6-7 4 4 4-5 4 8H7Z" fill="currentColor" /></>}
+      </svg>
+    </span>
+  );
+}
