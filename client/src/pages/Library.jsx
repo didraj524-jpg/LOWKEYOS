@@ -626,6 +626,22 @@ export default function Library() {
       window.dispatchEvent(new Event('campusos:notifications-read'));
     }).catch(() => {});
   };
+  const markFolderRead = (subjectName, chapterName = '') => {
+    const normalize = (value) => value.trim().toLocaleLowerCase();
+    const ids = unreadFiles.filter((file) => normalize(file.subject) === normalize(subjectName)
+      && (!chapterName || normalize(file.chapter) === normalize(chapterName))).map((file) => file.id);
+    if (!ids.length) return;
+    const save = async () => {
+      for (let i = 0; i < ids.length; i += 1000) {
+        const batch = ids.slice(i, i + 1000);
+        await api.post('/notifications/read-files', { ids: batch });
+        const read = new Set(batch.map(String));
+        setUnreadFiles((files) => files.filter((file) => !read.has(String(file.id))));
+      }
+      window.dispatchEvent(new Event('campusos:notifications-read'));
+    };
+    save().catch(() => {});
+  };
   const download = (item) => {
     markFileRead(item.id);
     return api.download(`/resources/${item.id}/download`, item.file_name).catch((e) => setError(e.message));
@@ -783,6 +799,7 @@ export default function Library() {
               open={openFolder?.subject === subject.name}>
               <summary className="subject-folder-summary" onClick={(event) => {
                 event.preventDefault();
+                if (openFolder?.subject !== subject.name) markFolderRead(subject.name);
                 setOpenFolder((current) => current?.subject === subject.name ? null : { subject: subject.name, chapter: '' });
               }}>
                 <span className="folder-title"><LibraryIcon type="subject" folder={subject.name} /> {subject.name}</span>
@@ -799,6 +816,7 @@ export default function Library() {
                     open={openFolder?.subject === subject.name && openFolder?.chapter === chapter.name}>
                     <summary className="chapter-folder-summary" onClick={(event) => {
                       event.preventDefault();
+                      if (openFolder?.chapter !== chapter.name) markFolderRead(subject.name, chapter.name);
                       setOpenFolder((current) => ({ subject: subject.name, chapter: current?.chapter === chapter.name ? '' : chapter.name }));
                     }}>
                       <span className="folder-title"><LibraryIcon type="chapter" folder={`${subject.name}/${chapter.name}`} /> {chapter.name}</span>

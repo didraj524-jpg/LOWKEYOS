@@ -62,6 +62,14 @@ router.post('/read-file/:id', asyncHandler(async (req, res) => {
   res.status(204).end();
 }));
 
+router.post('/read-files', asyncHandler(async (req, res) => {
+  const ids = req.body?.ids;
+  if (!Array.isArray(ids) || ids.length > 1000 || ids.some((id) => !/^\d+$/.test(String(id)))) throw badRequest('Invalid files');
+  await query(`INSERT INTO resource_reads (user_id, resource_id)
+    SELECT $1, id FROM resources WHERE id = ANY($2::int[]) ON CONFLICT (user_id, resource_id) DO NOTHING`, [req.userId, ids]);
+  res.status(204).end();
+}));
+
 router.post('/read/:type', asyncHandler(async (req, res) => {
   const { type } = req.params;
   if (!TYPES.includes(type)) throw badRequest('Unknown notification section');
