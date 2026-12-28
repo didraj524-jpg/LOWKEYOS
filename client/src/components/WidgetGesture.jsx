@@ -111,7 +111,7 @@ export default function WidgetGesture({ item, editing, onEdit, onChange, onRemov
           <span>{WIDGETS[item.id].title}</span>
           <button type="button" aria-label={'Remove ' + WIDGETS[item.id].title} onClick={(event) => { event.stopPropagation(); onRemove(item.id); }}>×</button>
         </div>
-        {['left', 'right', 'top', 'bottom', 'corner'].map((mode) => <button key={mode} type="button"
+        {['left', 'right', 'top', 'bottom'].map((mode) => <button key={mode} type="button"
           className={`widget-resize-handle widget-resize-${mode}`} aria-label={`Resize ${WIDGETS[item.id].title} ${mode}`}
           {...handlers(mode)} onPointerDown={(event) => { event.stopPropagation(); start(event, mode); }}
           onClick={(event) => {
