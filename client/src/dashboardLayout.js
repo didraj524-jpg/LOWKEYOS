@@ -10,9 +10,6 @@ export const WIDGETS = {
   questions: { title: 'Course Q&A', size: 'small' },
   courses: { title: 'My courses', size: 'small' },
   summary: { title: 'Today’s totals', size: 'small' },
-  uploadPyq: { title: 'Upload a PYQ', size: 'small' },
-  postQuestion: { title: 'Post a question', size: 'small' },
-  addDeadline: { title: 'Add a deadline', size: 'small' },
 };
 
 // Legacy editor labels remain available to the list controls.
