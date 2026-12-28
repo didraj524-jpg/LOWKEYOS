@@ -109,14 +109,14 @@ export default function WidgetGesture({ item, editing, onEdit, onChange, onRemov
           <span>{WIDGETS[item.id].title}</span>
           <button type="button" aria-label={'Remove ' + WIDGETS[item.id].title} onClick={(event) => { event.stopPropagation(); onRemove(item.id); }}>×</button>
         </div>
-        {['corner'].map((mode) => <button key={mode} type="button"
+        {['right', 'bottom', 'corner'].map((mode) => <button key={mode} type="button"
           className={`widget-resize-handle widget-resize-${mode}`} aria-label={`Resize ${WIDGETS[item.id].title} ${mode}`}
           {...handlers(mode)} onPointerDown={(event) => { event.stopPropagation(); start(event, mode); }}
           onClick={(event) => {
             event.stopPropagation();
             if (event.detail === 0) onChange(item.id, mode === 'top' || mode === 'bottom' ? { h: Math.min(80, item.h + 1) } : { w: Math.min(GRID_COLUMNS - item.x, item.w + 1) });
           }}>
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19 19 5M12 19l7-7" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" /></svg>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d={mode === 'right' ? 'M12 6v12' : mode === 'bottom' ? 'M6 12h12' : 'M5 19 19 5M12 19l7-7'} fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" /></svg>
         </button>)}
       </>}
     </div>

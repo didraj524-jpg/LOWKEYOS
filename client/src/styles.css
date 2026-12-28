@@ -1689,3 +1689,20 @@ h2 { line-height: 1.25; font-weight: 650; }
 }
 .free-widget-grid .widget-natural-content > * { flex: 1 1 0; min-height: 0; height: auto; }
 .free-widget-grid .widget-natural-content > .dashboard-next-class { height: auto; }
+
+/* Resize grips are overlays and never participate in card sizing. */
+.free-widget-grid .widget-resize-right,
+.free-widget-grid .widget-resize-bottom {
+  position: absolute; display: grid; place-items: center; padding: 0;
+  border: 2px solid var(--surface); border-radius: 9px; background: var(--accent);
+  color: var(--accent-on-solid); touch-action: none; z-index: 5;
+}
+.free-widget-grid .widget-resize-right {
+  right: -8px; left: auto; top: 50%; bottom: auto; transform: translateY(-50%);
+  width: 20px; height: 36px; cursor: ew-resize;
+}
+.free-widget-grid .widget-resize-bottom {
+  bottom: -8px; top: auto; left: 50%; right: auto; transform: translateX(-50%);
+  width: 36px; height: 20px; cursor: ns-resize;
+}
+.widget-resize-right svg, .widget-resize-bottom svg { width: 16px; height: 16px; pointer-events: none; }
