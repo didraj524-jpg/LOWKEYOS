@@ -54,6 +54,23 @@ export function cleanLayout(value) {
   return result;
 }
 export const DEFAULT_LAYOUT = cleanLayout(null);
+export function hasSavedLayout(userId) {
+  try { return Array.isArray(JSON.parse(localStorage.getItem('campusos:dashboard:v1:' + userId))); }
+  catch { return false; }
+}
+export function clearLayout(userId) {
+  try { localStorage.removeItem('campusos:dashboard:v1:' + userId); }
+  catch { /* Storage can be unavailable. */ }
+}
+export function phoneDefaultLayout() {
+  let y = 0;
+  return ['next', 'deadlines', 'actions', 'tools', 'schedule', 'campus'].map((id) => {
+    const h = heights[id];
+    const item = { id, size: WIDGETS[id].size, x: 0, y, w: GRID_COLUMNS, h };
+    y += h;
+    return item;
+  });
+}
 export function loadLayout(userId) {
   try { return cleanLayout(JSON.parse(localStorage.getItem('campusos:dashboard:v1:' + userId))); }
   catch { return cleanLayout(null); }

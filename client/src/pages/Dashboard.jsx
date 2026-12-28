@@ -1,6 +1,6 @@
 import WidgetGesture from '../components/WidgetGesture.jsx';
 import DashboardEditor from '../components/DashboardEditor.jsx';
-import { loadLayout, saveLayout, WIDGETS, DEFAULT_LAYOUT, cleanLayout, intersects, GRID_COLUMNS, fitLayout } from '../dashboardLayout.js';
+import { loadLayout, saveLayout, hasSavedLayout, clearLayout, phoneDefaultLayout, WIDGETS, DEFAULT_LAYOUT, cleanLayout, intersects, GRID_COLUMNS, fitLayout } from '../dashboardLayout.js';
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../api.js';
@@ -12,6 +12,7 @@ import LoadingSkeleton from '../components/LoadingSkeleton.jsx';
 import { sendQuickAction } from '../components/useQuickAction.js';
 
 const dashboardCache = new Map();
+const phoneLayoutQuery = '(max-width: 600px), (pointer: coarse) and (max-width: 900px)';
 const timeToMinutes = (value) => {
   const [hours, minutes] = String(value || '').slice(0, 5).split(':').map(Number);
   return Number.isFinite(hours) && Number.isFinite(minutes) ? hours * 60 + minutes : 0;
@@ -20,21 +21,27 @@ const timeToMinutes = (value) => {
 export default function Dashboard() {
   const { user } = useAuth();
   const [layout, setLayout] = useState(() => loadLayout(user.id));
+  const [usesDefault, setUsesDefault] = useState(() => !hasSavedLayout(user.id));
+  const [draftIsDefault, setDraftIsDefault] = useState(false);
   const [customizing, setCustomizing] = useState(false);
   const [draft, setDraft] = useState(null);
   const [selectedWidget, setSelectedWidget] = useState(null);
   const gestureLayout = useRef(null);
-  const [mobileGrid, setMobileGrid] = useState(() => window.matchMedia('(max-width: 600px)').matches);
+  const [mobileGrid, setMobileGrid] = useState(() => window.matchMedia(phoneLayoutQuery).matches);
   useEffect(() => {
-    const query = window.matchMedia('(max-width: 600px)');
+    const query = window.matchMedia(phoneLayoutQuery);
     const update = () => setMobileGrid(query.matches);
     query.addEventListener('change', update);
     return () => query.removeEventListener('change', update);
   }, []);
   // Keep coordinates stable while editing. Fit content only for the viewing layout.
-  const displayedLayout = customizing && draft ? draft : fitLayout(layout, {}, mobileGrid);
+  const displayedLayout = customizing && draft ? draft : usesDefault && mobileGrid
+    ? phoneDefaultLayout() : fitLayout(layout, {}, mobileGrid);
   const beginEditing = (id = null) => {
-    if (!customizing) setDraft(displayedLayout.map((item) => ({ ...item })));
+    if (!customizing) {
+      setDraft(displayedLayout.map((item) => ({ ...item })));
+      setDraftIsDefault(usesDefault);
+    }
     setSelectedWidget(id);
     setCustomizing(true);
   };
@@ -65,9 +72,11 @@ export default function Dashboard() {
       placed.push(next);
     }
     setDraft(placed);
+    setDraftIsDefault(false);
     return true;
   };
   const changeList = (next) => {
+    setDraftIsDefault(false);
     // Preserve free positions for unchanged items, and repack list reorders.
     const reordered = next.some((item, index) => displayedLayout[index]?.id !== item.id);
     setDraft(cleanLayout(next.map((item) => reordered
@@ -77,9 +86,11 @@ export default function Dashboard() {
   const cancelEditing = () => { setDraft(null); setCustomizing(false); setSelectedWidget(null); };
   const saveEditing = () => {
     if (!draft) return;
-    const saved = cleanLayout(draft);
+    const saved = draftIsDefault ? DEFAULT_LAYOUT : cleanLayout(draft);
     setLayout(saved);
-    saveLayout(user.id, saved);
+    setUsesDefault(draftIsDefault);
+    if (draftIsDefault) clearLayout(user.id);
+    else saveLayout(user.id, saved);
     cancelEditing();
   };
   const [clockMs, setClockMs] = useState(() => Date.now());
@@ -300,7 +311,7 @@ export default function Dashboard() {
       {customizing && <div className="widget-edit-banner" role="status">
         <div><strong>Editing dashboard</strong><p className="muted small">Drag any part of a widget to move it. Select it to resize.</p></div>
         <div className="dashboard-edit-actions">
-          <button type="button" className="ghost" onClick={() => { setDraft(DEFAULT_LAYOUT.map((item) => ({ ...item }))); setSelectedWidget(null); }}>Restore default</button>
+          <button type="button" className="ghost" onClick={() => { setDraft((mobileGrid ? phoneDefaultLayout() : DEFAULT_LAYOUT).map((item) => ({ ...item }))); setDraftIsDefault(true); setSelectedWidget(null); }}>Restore default</button>
           <button type="button" className="ghost" onClick={cancelEditing}>Cancel</button>
           <button type="button" className="btn" onClick={saveEditing}>Save</button>
         </div>
@@ -311,7 +322,11 @@ export default function Dashboard() {
 
       {error && <p className="muted small" role="status">Couldn’t refresh the dashboard. Showing the last loaded data.</p>}
 
-      <div className="dashboard-widget-grid free-widget-grid" onClick={(event) => {
+      {!customizing && mobileGrid && usesDefault ? <>
+        <div className="dashboard-overview-grid">{widgets.next}{widgets.deadlines}</div>
+        {widgets.actions}{widgets.tools}
+        <div className="dashboard-lower-grid">{widgets.schedule}{widgets.campus}</div>
+      </> : <div className="dashboard-widget-grid free-widget-grid" onClick={(event) => {
         if (customizing && event.target === event.currentTarget) { event.stopPropagation(); saveEditing(); }
       }}>
         {displayedLayout.map((item) => <WidgetGesture key={item.id} item={item} editing={customizing}
@@ -320,11 +335,11 @@ export default function Dashboard() {
           onEdit={() => beginEditing(item.id)}
           onGestureStart={beginGesture} onGestureEnd={endGesture}
           onChange={changeWidget}
-          onRemove={(id) => setDraft((current) => current?.filter((w) => w.id !== id))}>
+          onRemove={(id) => { setDraftIsDefault(false); setDraft((current) => current?.filter((w) => w.id !== id)); }}>
           {widgets[item.id]}
         </WidgetGesture>)}
         {displayedLayout.length === 0 && <p className="muted">No widgets selected. Customize your dashboard to add some.</p>}
-      </div>
+      </div>}
     </div>
   );
 }
