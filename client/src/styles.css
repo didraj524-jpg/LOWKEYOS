@@ -1706,3 +1706,19 @@ h2 { line-height: 1.25; font-weight: 650; }
   width: 36px; height: 20px; cursor: ns-resize;
 }
 .widget-resize-right svg, .widget-resize-bottom svg { width: 16px; height: 16px; pointer-events: none; }
+
+.free-widget-grid .widget-resize-left,
+.free-widget-grid .widget-resize-top {
+  position: absolute; display: grid; place-items: center; padding: 0;
+  border: 2px solid var(--surface); border-radius: 9px; background: var(--accent);
+  color: var(--accent-on-solid); touch-action: none; z-index: 5;
+}
+.free-widget-grid .widget-resize-left {
+  left: -8px; right: auto; top: 50%; bottom: auto; transform: translateY(-50%);
+  width: 20px; height: 36px; cursor: ew-resize;
+}
+.free-widget-grid .widget-resize-top {
+  top: -8px; bottom: auto; left: 50%; right: auto; transform: translateX(-50%);
+  width: 36px; height: 20px; cursor: ns-resize;
+}
+.widget-resize-left svg, .widget-resize-top svg { width: 16px; height: 16px; pointer-events: none; }
