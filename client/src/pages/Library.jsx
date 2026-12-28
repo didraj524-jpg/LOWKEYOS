@@ -686,7 +686,7 @@ export default function Library() {
 
   const renderFile = (r, showLocation = false) => (
     <article className="resource-row" key={r.id}>
-      {isRecentlyUploaded(r.created_at) && <span className="library-new-corner">New</span>}
+      {r.mime_type === 'application/pdf' && isRecentlyUploaded(r.created_at) && <span className="library-new-corner">New</span>}
       <LibraryIcon type="document" mime={r.mime_type} />
       <div className="resource-info">
         <div className="resource-name">{r.title}</div>
