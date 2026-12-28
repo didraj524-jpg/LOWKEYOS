@@ -346,6 +346,8 @@ textarea.in { padding: 12px; line-height: 1.55; resize: vertical; }
 .resource-row { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-top: 1px solid var(--line); }
 .resource-info { flex: 1 1 220px; min-width: 0; }
 .resource-name { font-weight: 600; overflow-wrap: anywhere; }
+.resource-location { color: var(--accent-text); font-size: 13px; overflow-wrap: anywhere; }
+.library-search-results .resource-row:first-child { border-top: 0; }
 .resource-actions { display: flex; align-items: center; gap: 2px; }
 @media (max-width: 640px) {
   .resource-row { align-items: flex-start; }

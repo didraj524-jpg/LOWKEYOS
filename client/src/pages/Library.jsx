@@ -641,6 +641,27 @@ export default function Library() {
     }
   };
 
+  const renderFile = (r, showLocation = false) => (
+    <article className="resource-row" key={r.id}>
+      <LibraryIcon type="document" mime={r.mime_type} />
+      <div className="resource-info">
+        <div className="resource-name">{r.title}</div>
+        {showLocation && <div className="resource-location">{r.subject} / {r.chapter?.trim() || 'General'}</div>}
+        <div className="muted small">{r.kind}{r.year ? ` · ${r.year}` : ''} · {fileSize(r.size_bytes)} · {r.uploader_name || 'Former student'}</div>
+      </div>
+      <div className="resource-actions">
+        <button className="ghost resource-preview" onClick={() => previewFile(r)} disabled={previewingId === r.id}
+          aria-label={`Preview ${r.title}`} title="Preview">{previewingId === r.id ? 'Opening…' : 'Preview'}</button>
+        <button className={`icon-btn${r.bookmarked ? ' on' : ''}`} onClick={() => toggleBookmark(r)}
+          aria-pressed={r.bookmarked} aria-label={`${r.bookmarked ? 'Remove bookmark' : 'Bookmark'}: ${r.title}`} title={r.bookmarked ? 'Remove bookmark' : 'Bookmark'}>
+          <Icon name="bookmark" size={22} />
+        </button>
+        <button className="icon-btn" onClick={() => download(r)} aria-label={`Download ${r.title}`} title="Download"><Icon name="download" /></button>
+        <button className="icon-btn" onClick={() => remove(r)} aria-label={`Delete ${r.title}${r.is_mine ? '' : ' (admin PIN required)'}`} title="Delete"><Icon name="trash" /></button>
+      </div>
+    </article>
+  );
+
   return (
     <section className="page library-page">
       <div className="page-head">
@@ -718,7 +739,10 @@ export default function Library() {
             {filter === 'saved' && !q && !subject && !chapter && !year ? 'You have not saved anything yet. Tap the bookmark on a file.' : hasFilters ? 'Nothing matches these filters yet.' : 'No files yet. Be the first to share one.'}
           </p>
         )}
-        {!searchPending && visibleItems.length > 0 && Object.values(visibleItems.reduce((groups, resource) => {
+        {!searchPending && q.trim() && visibleItems.length > 0 && <div className="library-search-results">
+          {visibleItems.map((resource) => renderFile(resource, true))}
+        </div>}
+        {!searchPending && !q.trim() && visibleItems.length > 0 && Object.values(visibleItems.reduce((groups, resource) => {
           const key = resource.subject.trim().toLocaleLowerCase();
           if (!groups[key]) groups[key] = { name: resource.subject.trim(), files: [] };
           groups[key].files.push(resource);
@@ -758,27 +782,7 @@ export default function Library() {
                     </summary>
                     <div className="resource-list">
                       <button className="ghost" onClick={() => openUpload({ subject: subject.name, chapter: chapter.name === 'General' ? '' : chapter.name })}>Add file to this folder</button>
-                      {chapter.files.map((r) => (
-                        <article className="resource-row" key={r.id}>
-                          <LibraryIcon type="document" mime={r.mime_type} />
-                          <div className="resource-info">
-                            <div className="resource-name">{r.title}</div>
-                            <div className="muted small">{r.kind}{r.year ? ` · ${r.year}` : ''} · {fileSize(r.size_bytes)} · {r.uploader_name || 'Former student'}</div>
-                          </div>
-                          <div className="resource-actions">
-                            <button className="ghost resource-preview" onClick={() => previewFile(r)} disabled={previewingId === r.id}
-                              aria-label={`Preview ${r.title}`} title="Preview">
-                              {previewingId === r.id ? 'Opening…' : 'Preview'}
-                            </button>
-                            <button className={`icon-btn${r.bookmarked ? ' on' : ''}`} onClick={() => toggleBookmark(r)}
-                              aria-pressed={r.bookmarked} aria-label={`${r.bookmarked ? 'Remove bookmark' : 'Bookmark'}: ${r.title}`} title={r.bookmarked ? 'Remove bookmark' : 'Bookmark'}>
-                              <Icon name="bookmark" size={22} />
-                            </button>
-                            <button className="icon-btn" onClick={() => download(r)} aria-label={`Download ${r.title}`} title="Download"><Icon name="download" /></button>
-                            <button className="icon-btn" onClick={() => remove(r)} aria-label={`Delete ${r.title}${r.is_mine ? '' : ' (admin PIN required)'}`} title="Delete"><Icon name="trash" /></button>
-                          </div>
-                        </article>
-                      ))}
+                      {chapter.files.map((r) => renderFile(r))}
                     </div>
                   </details>
                 ))}
