@@ -1664,3 +1664,19 @@ h2 { line-height: 1.25; font-weight: 650; }
 /* The card itself is the drag target while editing. */
 .widget-editing { touch-action: none; cursor: grab; user-select: none; -webkit-user-select: none; }
 .widget-editing.widget-active { cursor: grabbing; }
+
+/* The visible card fills its grid area, including when resized vertically. */
+.free-widget-grid .dashboard-widget { padding-bottom: 0; }
+.free-widget-grid .widget-content,
+.free-widget-grid .widget-content .widget-natural-content {
+  display: flex; flex-direction: column; flex: 1 1 auto; height: 100%; min-height: 0;
+}
+.free-widget-grid .widget-natural-content > * { flex: 1 1 auto; min-height: 0; }
+.free-widget-grid .widget-natural-content > .dashboard-next-class { height: 100%; }
+.free-widget-grid .widget-resize-corner {
+  position: absolute; right: -9px; bottom: -9px; top: auto; left: auto;
+  width: 42px; height: 42px; border-radius: 13px; border: 2px solid var(--surface);
+  background: var(--accent); color: var(--accent-on-solid); display: grid; place-items: center;
+  box-shadow: 0 3px 12px rgb(0 0 0 / 22%); cursor: nwse-resize; touch-action: none;
+}
+.widget-resize-corner svg { width: 24px; height: 24px; pointer-events: none; }
