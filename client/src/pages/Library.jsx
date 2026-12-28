@@ -13,8 +13,8 @@ const FILTERS = [['all', 'All'], ['Notes', 'Notes'], ['PYQ', 'PYQs'], ['saved', 
 const EMPTY_FORM = { title: '', subject: '', chapter: '', kind: 'PYQ', year: '' };
 const formatSeconds = (milliseconds) => `${(Math.max(0, milliseconds || 0) / 1000).toFixed(1)}s`;
 
-function UploadForm({ onDone, onCancel, folders, resources }) {
-  const [form, setForm] = useState(EMPTY_FORM);
+function UploadForm({ onDone, onCancel, folders, location }) {
+  const [form, setForm] = useState(() => ({ ...EMPTY_FORM, ...location }));
   const [file, setFile] = useState(null);
   const [pin, setPin] = useState('');
   const [error, setError] = useState('');
@@ -503,7 +503,10 @@ export default function Library() {
   const [subject, setSubject] = useState('');
   const [chapter, setChapter] = useState('');
   const [year, setYear] = useState('');
-  const [showUpload, setShowUpload] = useState(false);
+  const [uploadLocation, setUploadLocation] = useState(null);
+  const [newFolder, setNewFolder] = useState(null);
+  const [folderName, setFolderName] = useState('');
+  const [openFolder, setOpenFolder] = useState(null);
   const [reload, setReload] = useState(0);
   const [error, setError] = useState('');
   const [preview, setPreview] = useState(null);
@@ -571,6 +574,23 @@ export default function Library() {
     setQ(''); setFilter('all'); setSubject(''); setChapter(''); setYear('');
   };
 
+  const openUpload = (location = {}) => {
+    setNewFolder(null);
+    setUploadLocation(location);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+  const startFolder = (subjectName = '') => {
+    setFolderName('');
+    setNewFolder({ subject: subjectName });
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+  const prepareFolder = (event) => {
+    event.preventDefault();
+    const name = folderName.trim();
+    if (!name || !newFolder) return;
+    openUpload(newFolder.subject ? { subject: newFolder.subject, chapter: name } : { subject: name });
+  };
+
   const toggleBookmark = async (item) => {
     setError('');
     const next = !item.bookmarked;
@@ -623,14 +643,30 @@ export default function Library() {
     <section className="page library-page">
       <div className="page-head">
         <h1>Notes and PYQs</h1>
-        <button className="btn" onClick={() => setShowUpload(true)}>Share a file</button>
+        <div className="library-folder-actions">
+          <button className="ghost" onClick={() => { setUploadLocation(null); startFolder(); }}>New subject folder</button>
+          <button className="btn" onClick={() => openUpload()}>Share a file</button>
+        </div>
       </div>
 
-      {showUpload && (
+      {newFolder && <form className="dropzone" onSubmit={prepareFolder}>
+        <label className="field">{newFolder.subject ? `New chapter in ${newFolder.subject}` : 'New subject folder name'}
+          <input className="in" autoFocus required maxLength={100} value={folderName} onChange={(event) => setFolderName(event.target.value)} />
+        </label>
+        <p className="muted small">The folder appears for everyone after you share its first file.</p>
+        <div className="library-folder-actions"><button className="btn">Continue to upload</button>
+          <button className="ghost" type="button" onClick={() => setNewFolder(null)}>Cancel</button></div>
+      </form>}
+      {uploadLocation && (
         <UploadForm
-          onCancel={() => setShowUpload(false)}
+          onCancel={() => setUploadLocation(null)}
           folders={folders}
-          onDone={(summary) => { setLastUploadSummary(summary); setShowUpload(false); clearFilters(); setReload((n) => n + 1); }}
+          location={uploadLocation}
+          onDone={(summary) => {
+            setLastUploadSummary(summary); setUploadLocation(null); clearFilters();
+            setOpenFolder({ subject: uploadLocation.subject || '', chapter: uploadLocation.chapter || 'General' });
+            setReload((n) => n + 1);
+          }}
         />
       )}
       {lastUploadSummary && <p className="success" role="status">
@@ -694,19 +730,28 @@ export default function Library() {
             return groups;
           }, {})).sort((a, b) => a.name.localeCompare(b.name));
           return (
-            <details className="subject-folder" key={subject.name.toLocaleLowerCase()}>
+            <details className="subject-folder" key={subject.name.toLocaleLowerCase()}
+              open={openFolder?.subject.toLocaleLowerCase() === subject.name.toLocaleLowerCase() || undefined}
+              onToggle={(event) => { if (!event.currentTarget.open && openFolder?.subject === subject.name) setOpenFolder(null); }}>
               <summary className="subject-folder-summary">
                 <span className="folder-title"><span aria-hidden="true">📁</span> {subject.name}</span>
                 <span className="folder-count">{subject.files.length} {subject.files.length === 1 ? 'file' : 'files'}</span>
               </summary>
               <div className="chapter-list">
+                <div className="library-folder-actions">
+                  <button className="ghost" onClick={() => openUpload({ subject: subject.name })}>Add file</button>
+                  <button className="ghost" onClick={() => { setUploadLocation(null); startFolder(subject.name); }}>New chapter folder</button>
+                </div>
                 {chapters.map((chapter) => (
-                  <details className="chapter-folder" key={chapter.name.toLocaleLowerCase()}>
+                  <details className="chapter-folder" key={chapter.name.toLocaleLowerCase()}
+                    open={(openFolder?.subject === subject.name && openFolder?.chapter.toLocaleLowerCase() === chapter.name.toLocaleLowerCase()) || undefined}
+                    onToggle={(event) => { if (!event.currentTarget.open && openFolder?.chapter === chapter.name) setOpenFolder(null); }}>
                     <summary className="chapter-folder-summary">
                       <span>📂 {chapter.name}</span>
                       <span className="folder-count">{chapter.files.length}</span>
                     </summary>
                     <div className="resource-list">
+                      <button className="ghost" onClick={() => openUpload({ subject: subject.name, chapter: chapter.name === 'General' ? '' : chapter.name })}>Add file to this folder</button>
                       {chapter.files.map((r) => (
                         <article className="resource-row" key={r.id}>
                           <div className="resource-info">
