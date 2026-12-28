@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { GRID_COLUMNS, GRID_ROW, WIDGETS } from '../dashboardLayout.js';
 
-export default function WidgetGesture({ item, editing, onEdit, onChange, onRemove, selected, onSelect, children }) {
+export default function WidgetGesture({ item, editing, onEdit, onChange, onRemove, selected, onSelect, onGestureStart, onGestureEnd, children }) {
   const root = useRef(null);
   const gesture = useRef(null);
   const timer = useRef(null);
@@ -17,6 +17,7 @@ export default function WidgetGesture({ item, editing, onEdit, onChange, onRemov
     return () => { clearTimeout(timer.current); node?.removeEventListener('touchmove', preventDragScroll); };
   }, []);
   const finish = () => {
+    if (gesture.current?.live) onGestureEnd();
     clearTimeout(timer.current);
     gesture.current = null;
     setActive(false);
@@ -42,6 +43,7 @@ export default function WidgetGesture({ item, editing, onEdit, onChange, onRemov
       if (gesture.current !== g) return;
       try { element.setPointerCapture(g.pointer); } catch { finish(); return; }
       g.live = true;
+      onGestureStart();
       suppressClick.current = true;
       setActive(true);
       onSelect();

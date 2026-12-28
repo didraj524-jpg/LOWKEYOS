@@ -1,7 +1,7 @@
 import WidgetGesture from '../components/WidgetGesture.jsx';
 import DashboardEditor from '../components/DashboardEditor.jsx';
 import { loadLayout, saveLayout, WIDGETS, DEFAULT_LAYOUT, cleanLayout, intersects, GRID_COLUMNS, fitLayout } from '../dashboardLayout.js';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../api.js';
 import { useAuth } from '../auth.jsx';
@@ -23,6 +23,7 @@ export default function Dashboard() {
   const [customizing, setCustomizing] = useState(false);
   const [draft, setDraft] = useState(null);
   const [selectedWidget, setSelectedWidget] = useState(null);
+  const gestureLayout = useRef(null);
   const [mobileGrid, setMobileGrid] = useState(() => window.matchMedia('(max-width: 600px)').matches);
   useEffect(() => {
     const query = window.matchMedia('(max-width: 600px)');
@@ -37,20 +38,33 @@ export default function Dashboard() {
     setSelectedWidget(id);
     setCustomizing(true);
   };
+  const beginGesture = () => { gestureLayout.current = draft?.map((item) => ({ ...item })) || null; };
+  const endGesture = () => { gestureLayout.current = null; };
   const changeWidget = (id, patch) => {
     if (!draft) return false;
-    const original = draft.find((item) => item.id === id);
+    const baseline = gestureLayout.current || draft;
+    const original = baseline.find((item) => item.id === id);
     if (!original) return false;
     const candidate = { ...original, ...patch };
     candidate.w = Math.max(2, Math.min(GRID_COLUMNS, candidate.w));
     candidate.h = Math.max(3, Math.min(80, candidate.h));
-    candidate.y = Math.max(0, candidate.y);
     candidate.x = Math.max(0, Math.min(GRID_COLUMNS - candidate.w, candidate.x));
     candidate.y = Math.max(0, Math.min(2000, candidate.y));
-    // Leave other widgets in place. A conflicting drop is rejected.
-    if (draft.some((item) => item.id !== id && intersects(candidate, item))) return false;
-    if (Object.keys(patch).every((key) => candidate[key] === original[key])) return true;
-    setDraft((current) => current?.map((item) => item.id === id ? candidate : item));
+    // Preserve the active widget's requested position. Move collisions down
+    // from the gesture's starting layout so shrinking reverses the displacement.
+    const placed = [candidate];
+    const neighbors = baseline.filter((item) => item.id !== id).sort((a, b) => a.y - b.y || a.x - b.x);
+    for (const item of neighbors) {
+      const next = { ...item };
+      while (true) {
+        const collisions = placed.filter((other) => intersects(next, other));
+        if (!collisions.length) break;
+        next.y = Math.max(...collisions.map((other) => other.y + other.h));
+      }
+      if (next.y > 2000) return false;
+      placed.push(next);
+    }
+    setDraft(placed);
     return true;
   };
   const changeList = (next) => {
@@ -304,6 +318,7 @@ export default function Dashboard() {
           selected={selectedWidget === item.id}
           onSelect={() => setSelectedWidget(item.id)}
           onEdit={() => beginEditing(item.id)}
+          onGestureStart={beginGesture} onGestureEnd={endGesture}
           onChange={changeWidget}
           onRemove={(id) => setDraft((current) => current?.filter((w) => w.id !== id))}>
           {widgets[item.id]}
