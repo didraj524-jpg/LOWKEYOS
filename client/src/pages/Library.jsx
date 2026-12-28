@@ -738,7 +738,7 @@ export default function Library() {
                 event.preventDefault();
                 setOpenFolder((current) => current?.subject === subject.name ? null : { subject: subject.name, chapter: '' });
               }}>
-                <span className="folder-title"><LibraryIcon type="subject" /> {subject.name}</span>
+                <span className="folder-title"><LibraryIcon type="subject" folder={subject.name} /> {subject.name}</span>
                 <span className="folder-count">{subject.files.length} {subject.files.length === 1 ? 'file' : 'files'}</span>
               </summary>
               <div className="chapter-list">
@@ -753,7 +753,7 @@ export default function Library() {
                       event.preventDefault();
                       setOpenFolder((current) => ({ subject: subject.name, chapter: current?.chapter === chapter.name ? '' : chapter.name }));
                     }}>
-                      <span className="folder-title"><LibraryIcon type="chapter" /> {chapter.name}</span>
+                      <span className="folder-title"><LibraryIcon type="chapter" folder={subject.name} /> {chapter.name}</span>
                       <span className="folder-count">{chapter.files.length}</span>
                     </summary>
                     <div className="resource-list">

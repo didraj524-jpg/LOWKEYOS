@@ -1,11 +1,23 @@
-export default function LibraryIcon({ type, mime }) {
+const FOLDER_COLORS = [
+  ['#E3A32B', '#B77715'], ['#5789E5', '#3564B5'], ['#9266D8', '#7149B4'],
+  ['#2FAD91', '#20836E'], ['#DF7059', '#B9503C'], ['#D0659A', '#A94478'],
+  ['#47A2BD', '#287D98'], ['#7CA845', '#58812A'],
+];
+
+function folderColor(name = '') {
+  let hash = 0;
+  for (const char of name.trim().toLowerCase()) hash = (hash * 31 + char.codePointAt(0)) >>> 0;
+  return FOLDER_COLORS[hash % FOLDER_COLORS.length];
+}
+
+export default function LibraryIcon({ type, mime, folder }) {
   if (type === 'subject' || type === 'chapter') {
+    const [front, back] = folderColor(folder);
     return (
-      <span className={`library-folder-art ${type}`} aria-hidden="true">
+      <span className={`library-folder-art ${type}`} style={{ color: front }} aria-hidden="true">
         <svg viewBox="0 0 40 36" fill="none">
-          <path d="M3 9a3 3 0 0 1 3-3h10l4 4h14a3 3 0 0 1 3 3v16H3V9Z" fill="currentColor" opacity=".65" />
+          <path d="M3 9a3 3 0 0 1 3-3h10l4 4h14a3 3 0 0 1 3 3v16H3V9Z" fill={back} />
           <path d="M3 14a3 3 0 0 1 3-3h28a3 3 0 0 1 3 3l-2 15a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3L3 14Z" fill="currentColor" />
-          <path d="M8 15h23" stroke="white" strokeOpacity=".38" strokeWidth="1.5" strokeLinecap="round" />
         </svg>
       </span>
     );
