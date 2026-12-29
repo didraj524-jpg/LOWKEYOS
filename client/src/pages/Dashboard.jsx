@@ -10,7 +10,6 @@ import { usePageActivation } from '../components/usePageActivation.js';
 import Icon from '../components/Icon.jsx';
 import LoadingSkeleton from '../components/LoadingSkeleton.jsx';
 import { sendQuickAction } from '../components/useQuickAction.js';
-import DashboardContentWidget, { useDashboardWidgetData } from '../components/DashboardContentWidgets.jsx';
 
 const dashboardCache = new Map();
 const phoneLayoutQuery = '(max-width: 600px), (pointer: coarse) and (max-width: 900px)';
@@ -48,9 +47,6 @@ export default function Dashboard() {
   // Keep coordinates stable while editing. Fit content only for the viewing layout.
   const displayedLayout = customizing && draft ? draft : usesDefault && mobileGrid
     ? phoneDefaultLayout() : fitLayout(layout, {}, mobileGrid);
-  const activeWidgetIds = mobileGrid ? phoneDefaultLayout().map((item) => item.id) : displayedLayout.map((item) => item.id);
-  const [widgetRefreshKey, setWidgetRefreshKey] = useState(0);
-  const { data: widgetData, replace: replaceWidgetData } = useDashboardWidgetData(user.id, activeWidgetIds, widgetRefreshKey);
   const beginEditing = (id = null) => {
     if (!customizing) {
       setDraft(displayedLayout.map((item) => ({ ...item })));
@@ -178,7 +174,6 @@ export default function Dashboard() {
   usePageActivation('/', () => {
     setClockMs(Date.now());
     refresh();
-    setWidgetRefreshKey((value) => value + 1);
   });
 
   useEffect(() => {
@@ -220,6 +215,21 @@ export default function Dashboard() {
   const currentClass = todaySlots.find((slot) => timeToMinutes(slot.start_time) <= nowMinutes
     && timeToMinutes(slot.end_time) > nowMinutes);
   const nextClass = currentClass || todaySlots.find((slot) => timeToMinutes(slot.start_time) > nowMinutes);
+  const quickTools = [
+    { to: '/notes', icon: 'notes', title: 'My notes', detail: `${counts.notes} saved on this device` },
+    { to: '/library', icon: 'library', title: 'PYQs', detail: 'Past papers and shared notes' },
+    { to: '/questions', icon: 'question', title: 'Course Q&A', detail: 'Ask or explain a problem' },
+    { to: '/courses', icon: 'courses', title: 'My courses', detail: 'Find resources by subject' },
+  ];
+
+  const shortcutWidgets = {
+    notes: ['/notes', 'notes', 'Open your saved notes'],
+    pyqs: ['/library', 'library', 'Browse past papers'],
+    questions: ['/questions', 'question', 'Ask or explain a problem'],
+    courses: ['/courses', 'courses', 'Find subject resources'],
+    syllabus: ['/syllabus', 'syllabus', 'Browse subject syllabi'],
+    polls: ['/polls', 'polls', 'Vote in campus polls'],
+  };
   const widgets = {
     next: (
       <>
@@ -288,9 +298,15 @@ export default function Dashboard() {
       <>
       <section className="dashboard-tools" aria-labelledby="study-tools-title">
         <div className="dashboard-section-heading dashboard-tools-heading">
-          <div><h2 id="study-tools-title">Your study tools</h2><p className="muted small">Your most recent work, ready to pick up.</p></div>
+          <div><h2 id="study-tools-title">Your study tools</h2><p className="muted small">Notes, past papers and course questions.</p></div>
         </div>
-        <DashboardContentWidget id="tools" state={widgetData.notes} dataBundle={widgetData} onChanged={() => setWidgetRefreshKey((value) => value + 1)} />
+        <div className="dashboard-tool-grid">
+          {quickTools.map((tool) => <Link className="dashboard-tool" to={tool.to} key={tool.to}>
+            <span className="dashboard-tool-icon"><Icon name={tool.icon} size={19} /></span>
+            <span className="dashboard-tool-copy"><strong>{tool.title}</strong><small>{tool.detail}</small></span>
+            <span className="dashboard-tool-arrow" aria-hidden="true">↗</span>
+          </Link>)}
+        </div>
       </section>
 
 
@@ -314,14 +330,22 @@ export default function Dashboard() {
 
       </>
     ),
-    campus: <DashboardContentWidget id="campus" state={widgetData.campus} onReplace={replaceWidgetData} onChanged={() => setWidgetRefreshKey((value) => value + 1)} />,
-    notes: <DashboardContentWidget id="notes" state={widgetData.notes} onReplace={replaceWidgetData} onChanged={() => setWidgetRefreshKey((value) => value + 1)} />,
-    pyqs: <DashboardContentWidget id="pyqs" state={widgetData.pyqs} onReplace={replaceWidgetData} onChanged={() => setWidgetRefreshKey((value) => value + 1)} />,
-    questions: <DashboardContentWidget id="questions" state={widgetData.questions} onReplace={replaceWidgetData} onChanged={() => setWidgetRefreshKey((value) => value + 1)} />,
-    courses: <DashboardContentWidget id="courses" state={widgetData.courses} onReplace={replaceWidgetData} onChanged={() => setWidgetRefreshKey((value) => value + 1)} />,
-    syllabus: <DashboardContentWidget id="syllabus" state={widgetData.syllabus} onReplace={replaceWidgetData} onChanged={() => setWidgetRefreshKey((value) => value + 1)} />,
-    polls: <DashboardContentWidget id="polls" state={widgetData.polls} onReplace={replaceWidgetData} onChanged={() => setWidgetRefreshKey((value) => value + 1)} />,
-    summary: <section className="card dashboard-summary-widget"><span className="dashboard-summary-kicker">TODAY SO FAR</span><strong>{todaySlots.length}</strong><span>{todaySlots.length === 1 ? 'class on your schedule' : 'classes on your schedule'}</span><div>{totalOpenDeadlines} open deadlines</div></section>,
+    campus: (
+      <>
+        <section className="card dashboard-activity" aria-labelledby="dashboard-activity-title">
+          <div className="dashboard-section-heading"><div><h2 id="dashboard-activity-title">Around campus</h2><p className="muted small">Board posts, polls and student support.</p></div></div>
+          <Link className="dashboard-activity-link" to="/board"><span className="dashboard-tool-icon"><Icon name="board" size={18} /></span><span><strong>Campus board</strong><small>Posts and student discussions</small></span><span aria-hidden="true">→</span></Link>
+          <Link className="dashboard-activity-link" to="/polls"><span className="dashboard-tool-icon"><Icon name="polls" size={18} /></span><span><strong>Polls</strong><small>Share your vote</small></span><span aria-hidden="true">→</span></Link>
+          <Link className="dashboard-activity-link" to={user.isAdmin ? '/admin' : '/support'}><span className="dashboard-tool-icon"><Icon name="support" size={18} /></span><span><strong>{user.isAdmin ? 'Student support' : 'Message admin'}</strong><small>Get help or respond to students</small></span><span aria-hidden="true">→</span></Link>
+        </section>
+
+      </>
+    ),
+    summary: <section className="card"><h2>Today’s totals</h2><p>{todaySlots.length} classes · {totalOpenDeadlines} open deadlines</p></section>,
+    ...Object.fromEntries(Object.entries(shortcutWidgets).map(([id, [to, icon, detail]]) => [id,
+      <Link className="dashboard-tool" to={to}><span className="dashboard-tool-icon"><Icon name={icon} size={19} /></span>
+        <span className="dashboard-tool-copy"><strong>{WIDGETS[id].title}</strong><small>{detail}</small></span><span aria-hidden="true">↗</span></Link>
+    ])),
   };
 
   return (
