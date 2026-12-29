@@ -315,6 +315,9 @@ textarea.in { padding: 12px; line-height: 1.55; resize: vertical; }
 .auth-hero p { margin: 16px 0 0; color: var(--auth-muted); font-size: 18px; line-height: 1.5; max-width: 440px; }
 .auth-panel { flex: 1 1 420px; display: flex; align-items: center; justify-content: center; padding: 48px 24px; }
 .auth-card { width: 100%; max-width: 400px; display: flex; flex-direction: column; gap: 16px; }
+.auth-card-reset-code { animation: auth-reset-step-in 220ms cubic-bezier(.2,.75,.25,1) both; }
+@keyframes auth-reset-step-in { from { opacity: .84; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }
+@media (prefers-reduced-motion: reduce) { .auth-card-reset-code { animation: none; } }
 .auth-verification-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
 .auth-card h2 { font-size: 28px; }
 .auth-card .field { flex: none; }

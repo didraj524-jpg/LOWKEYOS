@@ -33,38 +33,51 @@ export function ForgotPassword() {
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [sendingCode, setSendingCode] = useState(false);
 
   const submit = async (event) => {
     event.preventDefault();
+    const sendingResetCode = !manualRecovery && step === 'email';
     if (step === 'code' && !manualRecovery && password !== confirmPassword) {
       setError('The passwords do not match.');
       return;
     }
     setBusy(true);
     setError('');
+    if (sendingResetCode) {
+      // Show the next step immediately while the email provider responds.
+      // The reset action stays disabled until the send request finishes.
+      setMessage('Sending your reset code…');
+      setStep('code');
+      setSendingCode(true);
+    }
     try {
       if (manualRecovery) {
         const result = await api.post('/auth/forgot-password/manual', { email, message: details });
         setMessage(result.message);
         setManualSubmitted(true);
-      } else if (step === 'email') {
+      } else if (sendingResetCode) {
         const result = await api.post('/auth/forgot-password', { email });
         setMessage(result.message);
-        setStep('code');
       } else {
         await api.post('/auth/reset-password', { email, code, password });
         setDone(true);
       }
     } catch (requestError) {
+      if (sendingResetCode) {
+        setStep('email');
+        setMessage('');
+      }
       setError(requestError.message);
     } finally {
+      if (sendingResetCode) setSendingCode(false);
       setBusy(false);
     }
   };
 
   return (
     <AuthShell>
-      <form className="card auth-card" onSubmit={submit}>
+      <form className={`card auth-card${!manualRecovery && step === 'code' ? ' auth-card-reset-code' : ''}`} onSubmit={submit}>
         {done ? <>
           <h2>Password reset complete</h2>
           <p className="success" role="status">Your password has been reset. Sign in with your new password.</p>
@@ -99,7 +112,7 @@ export function ForgotPassword() {
             </>}
             {error && <p className="error" role="alert">{error}</p>}
             {message && <p className="success" role="status">{message}</p>}
-            <button className="btn" disabled={busy}>{busy ? 'Please wait…' : manualRecovery ? 'Request admin help' : step === 'email' ? 'Send reset code' : 'Reset password'}</button>
+            <button className="btn" disabled={busy}>{busy ? sendingCode ? 'Sending reset code…' : 'Please wait…' : manualRecovery ? 'Request admin help' : step === 'email' ? 'Send reset code' : 'Reset password'}</button>
           </>}
           {manualSubmitted && <>
             <p className="success" role="status">{message}</p>
