@@ -350,7 +350,7 @@ export default function Dashboard() {
     <div className="dashboard-page" onClick={(event) => {
       if (!customizing) return;
       const target = event.target;
-      if (target.closest('[data-dashboard-widget], button, a, input, select, summary, details, .widget-edit-banner')) return;
+      if (target.closest('[data-dashboard-widget], button, a, input, select, summary, details, .dashboard-edit-popover')) return;
       saveEditing();
     }}>
       <header className="dashboard-heading">
@@ -368,17 +368,19 @@ export default function Dashboard() {
       {!mobileGrid && <div className="dashboard-customize-bar">
         <button type="button" className="ghost" aria-expanded={customizing} onClick={() => customizing ? cancelEditing() : beginEditing()}>{customizing ? 'Close editor' : 'Customize dashboard'}</button>
       </div>}
-      {!mobileGrid && customizing && <div className="widget-edit-banner" role="status">
-        <div><strong>Editing dashboard</strong><p className="muted small">Drag any part of a widget to move it. Select it to resize.</p></div>
-        <div className="dashboard-edit-actions">
-          <button type="button" className="ghost" onClick={restoreDefault}>Restore default</button>
-          <button type="button" className="ghost" onClick={cancelEditing}>Cancel</button>
-          <button type="button" className="btn" onClick={saveEditing}>Save</button>
+      {!mobileGrid && customizing && <aside className="dashboard-edit-popover" aria-label="Dashboard editor">
+        <div className="widget-edit-banner" role="status">
+          <div className="dashboard-edit-intro"><strong>Editing dashboard</strong><p className="muted small">Drag to move · Select a widget to resize</p></div>
+          <div className="dashboard-edit-actions">
+            <button type="button" className="ghost dashboard-edit-reset" onClick={restoreDefault}>Reset</button>
+            <button type="button" className="ghost dashboard-edit-cancel" onClick={cancelEditing}>Cancel</button>
+            <button type="button" className="btn dashboard-edit-save" onClick={saveEditing}>Save</button>
+          </div>
         </div>
-      </div>}
-      {!mobileGrid && customizing && <details className="widget-edit-options"><summary>Add widgets or use list controls</summary>
-        <DashboardEditor layout={displayedLayout} onChange={changeList} onAdd={addWidget} onReset={restoreDefault} onSave={saveEditing} onCancel={cancelEditing} />
-      </details>}
+        <details className="widget-edit-options"><summary>Add or arrange widgets</summary>
+          <DashboardEditor layout={displayedLayout} onChange={changeList} onAdd={addWidget} onReset={restoreDefault} onSave={saveEditing} onCancel={cancelEditing} />
+        </details>
+      </aside>}
 
       {error && <p className="muted small" role="status">Couldn’t refresh the dashboard. Showing the last loaded data.</p>}
 

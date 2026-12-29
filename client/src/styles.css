@@ -1779,22 +1779,41 @@ h2 { line-height: 1.25; font-weight: 650; }
 .dashboard-page :is(.dashboard-tool, .dashboard-quick-action) { border-radius: 18px; }
 .dashboard-page .widget-selected { border-radius: 24px; }
 
-/* Keep opening the desktop editor from shifting the pointer's page position. */
+/* Compact floating dashboard editor; opening it never shifts the dashboard. */
 @media (min-width: 761px) and (pointer: fine) {
-  .dashboard-page .widget-edit-banner {
+  .dashboard-page .dashboard-edit-popover {
     position: fixed; z-index: 60; top: 82px; right: 24px;
-    width: min(560px, calc(100vw - 48px));
-    box-shadow: 0 12px 36px rgb(0 0 0 / 25%);
+    width: min(440px, calc(100vw - 48px)); max-height: calc(100vh - 104px);
+    overflow: auto; border: 1px solid var(--border-control); border-radius: 17px;
+    background: var(--surface); box-shadow: 0 14px 38px rgb(0 0 0 / 28%);
+    animation: dashboard-editor-pop-in 170ms cubic-bezier(.2,.8,.2,1) both;
   }
-  .dashboard-page .widget-edit-options {
-    position: fixed; z-index: 59; top: 154px; right: 24px;
-    width: min(560px, calc(100vw - 48px)); max-height: calc(100vh - 180px);
-    overflow: auto; border: 1px solid var(--border); border-radius: 16px;
-    background: var(--surface); box-shadow: 0 16px 44px rgb(0 0 0 / 30%);
+  .dashboard-page .widget-edit-banner {
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    padding: 11px 12px; border: 0; border-radius: 0; background: transparent;
   }
-  .dashboard-page .widget-edit-options > summary { padding: 12px 16px; }
+  .dashboard-page .dashboard-edit-intro { min-width: 0; }
+  .dashboard-page .dashboard-edit-intro strong { display: block; font-size: 13px; line-height: 1.2; }
+  .dashboard-page .dashboard-edit-intro p { margin: 3px 0 0; font-size: 10px; line-height: 1.25; }
+  .dashboard-page .dashboard-edit-actions { flex: 0 0 auto; gap: 5px; }
+  .dashboard-page .dashboard-edit-actions button { min-height: 31px; padding: 5px 9px; border-radius: 9px; font-size: 11px; }
+  .dashboard-page .dashboard-edit-actions .dashboard-edit-save { min-width: 48px; }
+  .dashboard-page .widget-edit-options { border-top: 1px solid var(--border-subtle); }
+  .dashboard-page .widget-edit-options > summary { padding: 9px 13px; font-size: 11px; font-weight: 650; }
   .dashboard-page .widget-edit-options[open] > summary { border-bottom: 1px solid var(--border-subtle); }
-  .dashboard-page .widget-edit-options .dashboard-editor { margin: 0; border: 0; box-shadow: none; }
+  .dashboard-page .widget-edit-options .dashboard-editor { gap: 8px; margin: 0; padding: 10px 13px 12px; border: 0; border-radius: 0; box-shadow: none; }
+  .dashboard-page .widget-edit-options .dashboard-editor-heading { gap: 8px; }
+  .dashboard-page .widget-edit-options .dashboard-editor-heading h3 { font-size: 13px; }
+  .dashboard-page .widget-edit-options .dashboard-editor-hint { font-size: 10px; }
+  .dashboard-page .widget-edit-options .dashboard-editor-row { min-height: 38px; padding: 5px 2px; }
+  .dashboard-page .widget-edit-options .dashboard-drag-handle { width: 30px; height: 32px; font-size: 19px; }
+  .dashboard-page .widget-edit-options .dashboard-editor-controls .ghost { min-width: 30px; min-height: 30px; padding: 3px 7px; }
+  .dashboard-page .widget-edit-options .dashboard-editor-size select { min-height: 32px; }
+  .dashboard-page .widget-edit-options .dashboard-editor-footer { padding-top: 8px; }
+}
+@keyframes dashboard-editor-pop-in { from { opacity: 0; transform: translateY(-5px) scale(.985); } to { opacity: 1; transform: translateY(0) scale(1); } }
+@media (prefers-reduced-motion: reduce) {
+  .dashboard-page .dashboard-edit-popover { animation: none; }
 }
 
 /* Larger desktop hit areas keep edge grips easy to grab. */
