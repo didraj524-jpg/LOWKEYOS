@@ -21,7 +21,7 @@ function minimumHeight(root, width, item) {
   return Math.max(3, Math.min(MAX_GRID_ROWS, height));
 }
 
-export default function WidgetGesture({ item, editing, onEdit, onChange, onRemove, selected, onSelect, onGestureStart, onGestureEnd, children }) {
+export default function WidgetGesture({ item, editing, onEdit, onChange, onRemove, selected, onSelect, onGestureStart, onGestureEnd, hasWidgetBelow, children }) {
   const root = useRef(null);
   const gesture = useRef(null);
   const timer = useRef(null);
@@ -210,6 +210,7 @@ export default function WidgetGesture({ item, editing, onEdit, onChange, onRemov
     <div ref={root} data-dashboard-widget={item.id}
       data-density={densityFor(item)}
       style={{ gridColumn: `${item.x + 1} / span ${item.w}`, gridRow: `${item.y + 1} / span ${item.h}`,
+        paddingBottom: hasWidgetBelow ? '24px' : '0px',
         ...(active && dragOffset ? { translate: `${dragOffset.x}px ${dragOffset.y}px` } : {}) }}
       className={`dashboard-widget ${editing ? 'widget-editing' : ''} ${editing && selected ? 'widget-selected' : ''} ${active ? 'widget-active' : ''} ${resizing ? 'widget-resizing' : ''} ${invalid ? 'widget-invalid' : ''}`}
       {...handlers('move')}

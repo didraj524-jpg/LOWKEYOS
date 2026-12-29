@@ -392,6 +392,7 @@ export default function Dashboard() {
         if (customizing && event.target === event.currentTarget) { event.stopPropagation(); saveEditing(); }
       }}>
         {displayedLayout.map((item) => <WidgetGesture key={item.id} item={item} editing={customizing}
+          hasWidgetBelow={displayedLayout.some((other) => other.id !== item.id && other.y === item.y + item.h && item.x < other.x + other.w && item.x + item.w > other.x)}
           selected={selectedWidget === item.id}
           onSelect={() => setSelectedWidget(item.id)}
           onEdit={() => beginEditing(item.id)}

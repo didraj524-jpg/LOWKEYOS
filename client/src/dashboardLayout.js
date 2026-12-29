@@ -20,14 +20,14 @@ export const GRID_ROW = 12;
 export const MAX_GRID_ROWS = 160;
 const widths = { small: 4, medium: 6, large: 8, full: 12 };
 const heights = {
-  next: 20,
-  deadlines: 20,
-  actions: 6,
-  tools: 14,
+  next: 22,
+  deadlines: 22,
+  actions: 10,
+  tools: 16,
   schedule: 44,
   campus: 20,
-  questions: 10,
-  pyqs: 10,
+  questions: 12,
+  pyqs: 12,
 };
 const clamp = (n, min, max) => Math.max(min, Math.min(max, n));
 
