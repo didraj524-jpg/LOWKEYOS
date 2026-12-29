@@ -19,9 +19,15 @@ function doPost(event) {
       return jsonResponse({ ok: false });
     }
 
-    const plainText = `Your CampusOS verification code is ${payload.code}. It expires in 15 minutes. If you did not request this, you can ignore this message.`;
-    const htmlBody = `<div style="font-family:Arial,sans-serif;color:#182033;max-width:520px;margin:auto"><h2>Verify your email</h2><p>Enter this code in CampusOS to finish creating your account:</p><p style="font-size:30px;font-weight:700;letter-spacing:5px">${payload.code}</p><p>This code expires in 15 minutes. If you did not request it, you can ignore this message.</p></div>`;
-    MailApp.sendEmail(payload.to, 'Your CampusOS verification code', plainText, {
+    const isPasswordReset = payload.purpose === 'password-reset';
+    const subject = isPasswordReset ? 'Reset your CampusOS password' : 'Your CampusOS verification code';
+    const heading = isPasswordReset ? 'Reset your password' : 'Verify your email';
+    const action = isPasswordReset
+      ? 'Enter this code in CampusOS to choose a new password:'
+      : 'Enter this code in CampusOS to finish creating your account:';
+    const plainText = `${heading}. ${action} ${payload.code}. The code expires in 15 minutes. If you did not request this, you can ignore this message.`;
+    const htmlBody = `<div style="font-family:Arial,sans-serif;color:#182033;max-width:520px;margin:auto"><h2>${heading}</h2><p>${action}</p><p style="font-size:30px;font-weight:700;letter-spacing:5px">${payload.code}</p><p>This code expires in 15 minutes. If you did not request it, you can ignore this message.</p></div>`;
+    MailApp.sendEmail(payload.to, subject, plainText, {
       name: SENDER_NAME,
       htmlBody,
     });

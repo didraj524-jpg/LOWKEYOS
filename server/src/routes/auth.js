@@ -6,7 +6,7 @@ import { asyncHandler, HttpError, badRequest, requiredText } from '../utils.js';
 import { config } from '../config.js';
 import { createHash, createHmac, randomBytes, randomInt, timingSafeEqual } from 'node:crypto';
 import rateLimit from 'express-rate-limit';
-import { emailVerificationConfigured, sendEmailVerificationCode } from '../email.js';
+import { emailVerificationConfigured, sendEmailCode, sendEmailVerificationCode } from '../email.js';
 
 const router = Router();
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -129,7 +129,7 @@ router.post('/verify-email', verificationLimiter, asyncHandler(async (req, res) 
     }
     const inserted = await client.query(
       `WITH new_user AS (
-         INSERT INTO users (name, email, password_hash) VALUES ($1, $2, $3)
+         INSERT INTO users (name, email, password_hash, email_verified_at) VALUES ($1, $2, $3, now())
          RETURNING id, name, email
        ), activity AS (
          INSERT INTO campus_activity (activity_type, actor_id)
@@ -175,8 +175,47 @@ router.post('/login', asyncHandler(async (req, res) => {
   res.json({ token: signToken(user), user: publicUser(user) });
 }));
 
-// POST /api/auth/forgot-password { email, message }
+// POST /api/auth/forgot-password { email }
 router.post('/forgot-password', recoveryRequestLimiter, asyncHandler(async (req, res) => {
+  const email = requiredText(req.body.email, 'Email', 200).toLowerCase();
+  if (!EMAIL_RE.test(email)) throw badRequest('Enter a valid email address');
+  const genericMessage = 'If that verified email belongs to an active account, a password reset code will be sent.';
+  const [user] = await query('SELECT email FROM users WHERE lower(email) = $1 AND banned_at IS NULL AND email_verified_at IS NOT NULL', [email]);
+  if (!user || !emailVerificationConfigured()) {
+    res.status(202).json({ message: genericMessage });
+    return;
+  }
+
+  const [pending] = await query('SELECT last_sent_at FROM pending_password_resets WHERE email = $1', [email]);
+  if (pending && Date.now() - new Date(pending.last_sent_at).getTime() < 60_000) {
+    res.status(202).json({ message: genericMessage });
+    return;
+  }
+
+  const code = process.env.NODE_ENV === 'test' ? '123456' : String(randomInt(0, 1_000_000)).padStart(6, '0');
+  const codeHash = hashEmailCode(email, code);
+  await query(
+    `INSERT INTO pending_password_resets (email, code_hash, attempts, expires_at, last_sent_at)
+     VALUES ($1, $2, 0, now() + interval '15 minutes', now())
+     ON CONFLICT (email) DO UPDATE SET code_hash = EXCLUDED.code_hash, attempts = 0,
+       expires_at = EXCLUDED.expires_at, last_sent_at = now(), created_at = now()`,
+    [email, codeHash],
+  );
+  try {
+    await sendEmailCode(email, code, 'password-reset');
+  } catch (error) {
+    await query('DELETE FROM pending_password_resets WHERE email = $1 AND code_hash = $2', [email, codeHash]).catch(() => {});
+    if (error instanceof HttpError && error.status === 503) {
+      res.status(202).json({ message: genericMessage });
+      return;
+    }
+    throw error;
+  }
+  res.status(202).json({ message: genericMessage });
+}));
+
+// POST /api/auth/forgot-password/manual { email, message } — fallback for legacy accounts without usable email.
+router.post('/forgot-password/manual', recoveryRequestLimiter, asyncHandler(async (req, res) => {
   const email = requiredText(req.body.email, 'Email', 200).toLowerCase();
   if (!EMAIL_RE.test(email)) throw badRequest('Enter a valid email address');
   const message = typeof req.body.message === 'string' ? req.body.message.trim().slice(0, 600) : '';
@@ -186,8 +225,7 @@ router.post('/forgot-password', recoveryRequestLimiter, asyncHandler(async (req,
      ON CONFLICT DO NOTHING`,
     [email, message],
   );
-  // Same response for known and unknown accounts to prevent email enumeration.
-  res.json({ message: 'If the account matches, the request is recorded. Contact an admin through a trusted campus channel to verify your identity.' });
+  res.status(202).json({ message: 'If an active account matches, an admin recovery request has been recorded. An admin will verify your identity through a trusted campus channel.' });
 }));
 
 // POST /api/auth/reset-password { email, code, password }
@@ -196,9 +234,62 @@ router.post('/reset-password', recoveryCodeLimiter, asyncHandler(async (req, res
   if (!EMAIL_RE.test(email)) throw badRequest('Enter a valid email address');
   const code = requiredText(req.body.code, 'Recovery code', 32).replace(/[\s-]/g, '').toLowerCase();
   const password = typeof req.body.password === 'string' ? req.body.password : '';
-  if (!/^[a-f0-9]{12}$/.test(code)) throw badRequest('The recovery code is invalid or expired. Ask an admin for help.');
   if (password.length < 8) throw badRequest('Password must be at least 8 characters');
   if (password.length > 100) throw badRequest('Password is too long');
+
+  if (/^\d{6}$/.test(code)) {
+    const client = await pool.connect();
+    let committed = false;
+    try {
+      await client.query('BEGIN');
+      const result = await client.query(
+        `SELECT code_hash, attempts, expires_at
+           FROM pending_password_resets
+          WHERE email = $1
+          FOR UPDATE`,
+        [email],
+      );
+      const pending = result.rows[0];
+      if (!pending || pending.attempts >= 5 || new Date(pending.expires_at).getTime() <= Date.now()) {
+        if (pending) await client.query('DELETE FROM pending_password_resets WHERE email = $1', [email]);
+        await client.query('COMMIT');
+        committed = true;
+        throw badRequest('That reset code is invalid or expired. Request a new one.');
+      }
+      if (!matchesEmailCode(email, code, pending.code_hash)) {
+        await client.query('UPDATE pending_password_resets SET attempts = attempts + 1 WHERE email = $1', [email]);
+        await client.query('COMMIT');
+        committed = true;
+        throw badRequest('That reset code is incorrect.');
+      }
+      const updated = await client.query(
+        `UPDATE users SET password_hash = $1, auth_version = auth_version + 1
+          WHERE lower(email) = $2 AND banned_at IS NULL AND email_verified_at IS NOT NULL
+          RETURNING id`,
+        [await bcrypt.hash(password, 10), email],
+      );
+      if (!updated.rows[0]) throw badRequest('That reset code is invalid or expired. Request a new one.');
+      await client.query('DELETE FROM pending_password_resets WHERE email = $1', [email]);
+      await client.query(
+        `UPDATE account_recovery_requests
+            SET status = 'replaced', recovery_code_hash = NULL,
+                recovery_code_expires_at = NULL, recovery_code_used_at = NULL
+          WHERE user_id = $1 AND status = 'approved' AND recovery_code_used_at IS NULL`,
+        [updated.rows[0].id],
+      );
+      await client.query('COMMIT');
+      committed = true;
+      res.json({ message: 'Your password has been reset. Sign in with your new password.' });
+      return;
+    } catch (error) {
+      if (!committed) await client.query('ROLLBACK').catch(() => {});
+      throw error;
+    } finally {
+      client.release();
+    }
+  }
+
+  if (!/^[a-f0-9]{12}$/.test(code)) throw badRequest('The recovery code is invalid or expired. Ask an admin for help.');
 
   const client = await pool.connect();
   try {
@@ -222,6 +313,10 @@ router.post('/reset-password', recoveryCodeLimiter, asyncHandler(async (req, res
           SET status = 'completed', recovery_code_hash = NULL, recovery_code_used_at = now()
         WHERE id = $1`,
       [result.rows[0].id],
+    );
+    await client.query(
+      'DELETE FROM pending_password_resets WHERE email = (SELECT email FROM users WHERE id = $1)',
+      [userId],
     );
     await client.query('COMMIT');
     res.json({ message: 'Your password has been reset. Sign in with your new password.' });

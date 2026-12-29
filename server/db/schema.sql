@@ -14,6 +14,8 @@ CREATE TABLE IF NOT EXISTS users (
 ALTER TABLE users ADD COLUMN IF NOT EXISTS banned_at TIMESTAMPTZ;
 -- Incremented after a password reset to invalidate existing JWT sessions.
 ALTER TABLE users ADD COLUMN IF NOT EXISTS auth_version INTEGER NOT NULL DEFAULT 0;
+-- Only allow email-based password resets for addresses whose ownership was confirmed.
+ALTER TABLE users ADD COLUMN IF NOT EXISTS email_verified_at TIMESTAMPTZ;
 -- Last authenticated app activity, used for the admin roster's last-active indicator.
 ALTER TABLE users ADD COLUMN IF NOT EXISTS last_seen_at TIMESTAMPTZ;
 
@@ -29,6 +31,17 @@ CREATE TABLE IF NOT EXISTS pending_email_verifications (
   created_at    TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 CREATE INDEX IF NOT EXISTS pending_email_verifications_expiry_idx ON pending_email_verifications (expires_at);
+
+-- Password reset requests are confirmed through a short-lived email code.
+CREATE TABLE IF NOT EXISTS pending_password_resets (
+  email         TEXT PRIMARY KEY REFERENCES users(email) ON DELETE CASCADE,
+  code_hash     TEXT NOT NULL,
+  attempts      SMALLINT NOT NULL DEFAULT 0 CHECK (attempts BETWEEN 0 AND 5),
+  expires_at    TIMESTAMPTZ NOT NULL,
+  last_sent_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
+  created_at    TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS pending_password_resets_expiry_idx ON pending_password_resets (expires_at);
 
 -- Manual account recovery requests are verified by an admin out of band.
 CREATE TABLE IF NOT EXISTS account_recovery_requests (

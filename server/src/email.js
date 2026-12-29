@@ -5,10 +5,10 @@ export function emailVerificationConfigured() {
   return process.env.NODE_ENV === 'test' || Boolean(config.email.webhookUrl && config.email.webhookSecret);
 }
 
-export async function sendEmailVerificationCode(email, code) {
+export async function sendEmailCode(email, code, purpose = 'verification') {
   if (process.env.NODE_ENV === 'test') return;
   if (!emailVerificationConfigured()) {
-    throw new HttpError(503, 'Email verification is temporarily unavailable. Please try again later.');
+    throw new HttpError(503, 'Email delivery is temporarily unavailable. Please try again later.');
   }
 
   try {
@@ -19,6 +19,7 @@ export async function sendEmailVerificationCode(email, code) {
         secret: config.email.webhookSecret,
         to: email,
         code,
+        purpose,
       }),
       signal: AbortSignal.timeout(15_000),
     });
@@ -26,6 +27,8 @@ export async function sendEmailVerificationCode(email, code) {
     const result = await response.json();
     if (!result?.ok) throw new Error('Email bridge did not confirm delivery.');
   } catch {
-    throw new HttpError(503, 'CampusOS could not send the verification email. Please try again later.');
+    throw new HttpError(503, 'CampusOS could not send the email. Please try again later.');
   }
 }
+
+export const sendEmailVerificationCode = (email, code) => sendEmailCode(email, code, 'verification');

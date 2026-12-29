@@ -22,6 +22,7 @@ function AuthShell({ children }) {
 export function ForgotPassword() {
   const location = useLocation();
   const [email, setEmail] = useState(location.state?.email || '');
+  const [manualRecovery, setManualRecovery] = useState(false);
   const [details, setDetails] = useState('');
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
@@ -33,7 +34,9 @@ export function ForgotPassword() {
     setError('');
     setMessage('');
     try {
-      const result = await api.post('/auth/forgot-password', { email, message: details });
+      const result = manualRecovery
+        ? await api.post('/auth/forgot-password/manual', { email, message: details })
+        : await api.post('/auth/forgot-password', { email });
       setMessage(result.message);
     } catch (requestError) {
       setError(requestError.message);
@@ -45,22 +48,27 @@ export function ForgotPassword() {
   return (
     <AuthShell>
       <form className="card auth-card" onSubmit={submit}>
-        <h2>Request account recovery</h2>
-        <p className="muted">Enter the email on your CampusOS account. No email will be sent. Contact an admin through a known campus channel so they can verify your identity.</p>
+        <h2>{manualRecovery ? 'Request account recovery' : 'Reset your password'}</h2>
+        <p className="muted">{manualRecovery
+          ? 'Use this option if your account was created with an old or inaccessible email. An admin will verify your identity through a trusted campus channel.'
+          : 'Enter the email you verified on your CampusOS account. Older accounts or accounts with an inaccessible email can use admin-assisted recovery.'}</p>
         <label className="field">Account email
           <input className="in" type="email" value={email} onChange={(event) => setEmail(event.target.value)} autoComplete="email" required maxLength={200} />
         </label>
-        <label className="field">Anything that may help the admin find your account (optional)
+        {manualRecovery && <label className="field">Anything that may help the admin verify your account (optional)
           <textarea className="in" value={details} onChange={(event) => setDetails(event.target.value)} rows={3} maxLength={600}
-            placeholder="Do not include passwords, recovery codes, or sensitive ID details." />
+            placeholder="Do not include passwords or recovery codes." />
           <span className="muted small">{details.length}/600</span>
-        </label>
+        </label>}
         {error && <p className="error" role="alert">{error}</p>}
         {message && <p className="success" role="status">{message}</p>}
-        <button className="btn" disabled={busy}>{busy ? 'Submitting…' : 'Submit recovery request'}</button>
-        <p className="muted small">After verifying you, an admin can give you a one-time code that expires in 30 minutes.</p>
+        <button className="btn" disabled={busy}>{busy ? 'Please wait…' : manualRecovery ? 'Request admin help' : 'Email me a reset code'}</button>
+        {!manualRecovery && message && <Link className="btn" to="/reset-password" state={{ email }}>Enter reset code</Link>}
         <div className="muted" style={{ textAlign: 'center', fontSize: 14 }}>
-          <Link to="/reset-password" state={{ email }} style={{ color: 'var(--accent)', fontWeight: 600 }}>Have a recovery code?</Link>
+          <button type="button" onClick={() => { setManualRecovery((value) => !value); setMessage(''); setError(''); }}
+            style={{ border: 0, background: 'transparent', padding: 0, color: 'var(--accent)', fontWeight: 600, cursor: 'pointer' }}>
+            {manualRecovery ? 'I can access my email' : 'I can’t access this email'}
+          </button>
           {' · '}
           <Link to="/login" style={{ color: 'var(--accent)', fontWeight: 600 }}>Back to sign in</Link>
         </div>
@@ -108,12 +116,12 @@ export function ResetPassword() {
           </>
         ) : (
           <>
-            <p className="muted">Enter your account email and the one-time recovery code an admin gave you.</p>
+            <p className="muted">Enter the six-digit code sent to your email and choose a new password. Admin-issued recovery codes still work too.</p>
             <label className="field">Account email
               <input className="in" type="email" value={email} onChange={(event) => setEmail(event.target.value)} autoComplete="email" required maxLength={200} />
             </label>
             <label className="field">Recovery code
-              <input className="in" value={code} onChange={(event) => setCode(event.target.value.toUpperCase())} autoComplete="one-time-code" required minLength={12} maxLength={14} placeholder="AB12-CD34-EF56" />
+              <input className="in" value={code} onChange={(event) => setCode(event.target.value.toUpperCase())} autoComplete="one-time-code" required minLength={6} maxLength={14} placeholder="123456" />
             </label>
             <label className="field">New password
               <input className="in" type="password" value={password} onChange={(event) => setPassword(event.target.value)} autoComplete="new-password" required minLength={8} maxLength={100} />
@@ -127,7 +135,7 @@ export function ResetPassword() {
           </>
         )}
         {!done && <div className="muted" style={{ textAlign: 'center', fontSize: 14 }}>
-          <Link to="/forgot-password" state={{ email }} style={{ color: 'var(--accent)', fontWeight: 600 }}>Request account recovery</Link>
+          <Link to="/forgot-password" state={{ email }} style={{ color: 'var(--accent)', fontWeight: 600 }}>Request a reset code</Link>
           {' · '}
           <Link to="/login" style={{ color: 'var(--accent)', fontWeight: 600 }}>Back to sign in</Link>
         </div>}
