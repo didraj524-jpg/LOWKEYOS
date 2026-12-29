@@ -1779,6 +1779,45 @@ h2 { line-height: 1.25; font-weight: 650; }
 .dashboard-page :is(.dashboard-tool, .dashboard-quick-action) { border-radius: 18px; }
 .dashboard-page .widget-selected { border-radius: 24px; }
 
+.dashboard-rgl-container { width: 100%; min-width: 0; }
+.dashboard-rgl-grid { min-width: 0; }
+.dashboard-rgl-grid .react-grid-item { min-width: 0; }
+.dashboard-rgl-grid .dashboard-rgl-widget {
+  width: 100%; height: 100%; min-width: 0; min-height: 0; overflow: hidden;
+}
+.dashboard-rgl-grid .widget-content,
+.dashboard-rgl-grid .widget-natural-content {
+  display: flex; flex: 1 1 auto; flex-direction: column; width: 100%; height: 100%; min-width: 0; min-height: 0;
+}
+.dashboard-rgl-grid .widget-natural-content > * { flex: 1 1 auto; min-height: 0; }
+.dashboard-rgl-grid .dashboard-rgl-widget-selected { outline: 2px solid var(--accent); outline-offset: 2px; }
+.dashboard-rgl-grid .widget-edit-tools { z-index: 8; }
+.dashboard-rgl-grid .react-resizable-handle {
+  z-index: 7; width: 20px; height: 34px; opacity: .9; border: 2px solid var(--surface);
+  border-radius: 9px; background: var(--accent); box-shadow: 0 3px 10px rgb(0 0 0 / 20%);
+}
+.dashboard-rgl-grid .react-resizable-handle::after {
+  position: absolute; inset: 8px 5px; width: auto; height: auto; margin: 0;
+  border: 0; border-left: 2px solid var(--accent-on-solid); border-right: 2px solid var(--accent-on-solid);
+}
+.dashboard-rgl-grid .react-resizable-handle-e { right: -10px; }
+.dashboard-rgl-grid .react-resizable-handle-w { left: -10px; }
+.dashboard-rgl-grid .react-resizable-handle-n,
+.dashboard-rgl-grid .react-resizable-handle-s { width: 34px; height: 20px; }
+.dashboard-rgl-grid .react-resizable-handle-n::after,
+.dashboard-rgl-grid .react-resizable-handle-s::after {
+  inset: 5px 8px; border: 0; border-top: 2px solid var(--accent-on-solid); border-bottom: 2px solid var(--accent-on-solid);
+}
+.dashboard-rgl-grid .react-resizable-handle-n { top: -10px; }
+.dashboard-rgl-grid .react-resizable-handle-s { bottom: -10px; }
+.dashboard-rgl-grid .react-grid-placeholder { border-radius: 24px; background: var(--accent); opacity: .16; }
+.dashboard-rgl-grid .react-grid-item.react-draggable-dragging { z-index: 9; }
+@media (prefers-reduced-motion: no-preference) {
+  .dashboard-rgl-grid .react-grid-item { transition: transform 240ms cubic-bezier(.22,1,.36,1), width 180ms ease, height 180ms ease; }
+  .dashboard-rgl-grid .react-grid-item.react-draggable-dragging,
+  .dashboard-rgl-grid .react-grid-item.resizing { transition: none; }
+}
+
 /* Larger desktop hit areas keep edge grips easy to grab. */
 @media (pointer: fine) {
   .free-widget-grid .widget-resize-handle::after {
