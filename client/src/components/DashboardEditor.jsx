@@ -5,6 +5,7 @@ import Icon from './Icon.jsx';
 export default function DashboardEditor({ layout, onChange, onAdd }) {
   const [dragging, setDragging] = useState(null);
   const [adding, setAdding] = useState(false);
+  const [search, setSearch] = useState('');
   const list = useRef(null);
   const drag = useRef(null);
   const positions = useRef(new Map());
@@ -71,10 +72,21 @@ export default function DashboardEditor({ layout, onChange, onAdd }) {
       window.removeEventListener('blur', blur);
     };
   }, [dragging]);
-  const available = Object.keys(WIDGETS).filter((id) => !layout.some((item) => item.id === id));
+  const descriptions = {
+    notes: 'Preview the last notes saved on this device.',
+    pyqs: 'See new papers and preview a file here.',
+    questions: 'Read the newest question and reply here.',
+    courses: 'Keep your subject folders close by.',
+    syllabus: 'See recent Midterm and Endterm changes.',
+    polls: 'Vote in the latest open campus poll.',
+    summary: 'Keep today’s class and deadline totals in view.',
+  };
+  const available = Object.keys(WIDGETS).filter((id) => !layout.some((item) => item.id === id)
+    && `${WIDGETS[id].title} ${descriptions[id] || ''}`.toLocaleLowerCase().includes(search.trim().toLocaleLowerCase()));
+  const iconFor = (id) => id === 'syllabus' ? 'syllabus' : id === 'polls' ? 'polls' : id === 'courses' ? 'courses' : id === 'questions' ? 'question' : id === 'notes' || id === 'pyqs' ? 'library' : 'dashboard';
   return (
     <section className="dashboard-editor" aria-label="Customize dashboard">
-      <p className="dashboard-editor-hint">Drag a widget to move it. Use its edges to resize.</p>
+      <header className="dashboard-editor-header"><div><h3>Dashboard widgets</h3><p className="dashboard-editor-hint">Drag to reorder. Add the useful views you want to keep close.</p></div><span className="dashboard-editor-total">{layout.length} selected</span></header>
       <div className="dashboard-editor-list" ref={list}>
         {layout.map(({ id }, index) => (
           <div className={`dashboard-editor-row ${dragging === id ? 'is-dragging' : ''}`} data-widget-id={id} key={id}>
@@ -97,14 +109,16 @@ export default function DashboardEditor({ layout, onChange, onAdd }) {
       </div>
       {available.length > 0 && <div className="dashboard-editor-add">
         <button className="dashboard-add-widget-trigger" type="button" aria-expanded={adding} onClick={() => setAdding(!adding)}>
-          <span aria-hidden="true">＋</span> Add widgets <span className="muted small">{available.length} available</span>
+          <span className="dashboard-add-trigger-symbol" aria-hidden="true">＋</span><span className="dashboard-add-trigger-copy"><strong>Add widgets</strong><small>Pick a widget that gives you something to do or check.</small></span><span className="dashboard-add-trigger-count">{available.length} available</span><span className={`dashboard-add-trigger-chevron ${adding ? 'is-open' : ''}`} aria-hidden="true">⌄</span>
         </button>
-        {adding && <div className="dashboard-add-widget-grid">{available.map((id) => <button className="dashboard-add-widget-card" type="button" key={id}
-          onClick={() => onAdd(id)}>
-          <span className={`dashboard-editor-icon tone-${id}`}><Icon name={id === 'syllabus' ? 'syllabus' : id === 'polls' ? 'polls' : id === 'courses' ? 'courses' : id === 'questions' ? 'question' : id === 'notes' || id === 'pyqs' ? 'library' : 'dashboard'} size={18} /></span>
-          <span><strong>{WIDGETS[id].title}</strong><small>{({ notes: 'Your saved notes', pyqs: 'Past papers and files', questions: 'Course discussions', courses: 'Find subject resources', syllabus: 'Subject syllabi', polls: 'Campus polls', summary: 'A quick look at today' })[id] || 'Add to your dashboard'}</small></span>
-          <span className="dashboard-add-widget-plus" aria-hidden="true">+</span>
-        </button>)}</div>}
+        {adding && <div className="dashboard-add-widget-panel">
+          <label className="dashboard-add-search"><Icon name="search" size={17} /><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Find a widget" aria-label="Find a dashboard widget" /><span>{available.length}</span></label>
+          {available.length ? <div className="dashboard-add-widget-grid">{available.map((id) => <article className="dashboard-add-widget-card" key={id}>
+            <span className="dashboard-editor-icon"><Icon name={iconFor(id)} size={18} /></span>
+            <span className="dashboard-add-widget-copy"><strong>{WIDGETS[id].title}</strong><small>{descriptions[id] || 'Keep a useful overview in your dashboard.'}</small></span>
+            <button className="dashboard-add-widget-button" type="button" onClick={() => onAdd(id)}><span aria-hidden="true">+</span> Add</button>
+          </article>)}</div> : <p className="dashboard-editor-no-results">No widgets match that search.</p>}
+        </div>}
       </div>}
     </section>
   );

@@ -19,7 +19,10 @@ export const SIZES = ['small', 'medium', 'large', 'full'];
 export const GRID_COLUMNS = 12;
 export const GRID_ROW = 24;
 const widths = { small: 4, medium: 6, large: 8, full: 12 };
-const heights = { next: 10, deadlines: 10, actions: 3, tools: 7, schedule: 12, campus: 10 };
+const heights = {
+  next: 10, deadlines: 10, actions: 3, tools: 7, schedule: 12, campus: 10,
+  notes: 8, pyqs: 8, questions: 9, courses: 8, syllabus: 8, polls: 9, summary: 5,
+};
 const clamp = (n, min, max) => Math.max(min, Math.min(max, n));
 
 export function dimensions(id, size = WIDGETS[id]?.size) {
