@@ -7,9 +7,11 @@ const AuthContext = createContext(null);
 export const useAuth = () => useContext(AuthContext);
 
 export function AuthProvider({ children }) {
-  const [user, setUser] = useState(null);
+  const [user, setUser] = useState(() => getToken() ? getOfflineUser() : null);
   const [offlineMode, setOfflineMode] = useState(() => !navigator.onLine);
-  const [loading, setLoading] = useState(Boolean(getToken())); // true while restoring a saved session
+  // If this device already knows the signed-in user, render the app shell while
+  // /auth/me revalidates in the background (Render may be waking from idle).
+  const [loading, setLoading] = useState(() => Boolean(getToken()) && !getOfflineUser());
 
   const logout = useCallback(() => {
     disablePush().catch(() => {});

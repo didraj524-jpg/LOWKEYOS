@@ -79,18 +79,24 @@ self.addEventListener('fetch', (event) => {
   if (request.method !== 'GET' || url.origin !== self.location.origin || url.pathname.startsWith('/api/')) return;
 
   if (request.mode === 'navigate') {
+    const cachePromise = caches.open(SHELL_CACHE);
+    const refreshShell = fetch(request).then(async (response) => {
+      if (response.ok && (response.headers.get('content-type') || '').includes('text/html')) {
+        const cache = await cachePromise;
+        await cache.put('/', response.clone());
+        await cache.put('/index.html', response.clone());
+      }
+      return response;
+    });
+    event.waitUntil(refreshShell.catch(() => {}));
     event.respondWith((async () => {
+      const cache = await cachePromise;
+      const cached = await cache.match(request) || await cache.match('/') || await cache.match('/index.html');
+      if (cached) return cached;
       try {
-        const response = await fetch(request);
-        if (response.ok && (response.headers.get('content-type') || '').includes('text/html')) {
-          const cache = await caches.open(SHELL_CACHE);
-          await cache.put('/', response.clone());
-          await cache.put('/index.html', response.clone());
-        }
-        return response;
+        return await refreshShell;
       } catch {
-        const cache = await caches.open(SHELL_CACHE);
-        return await cache.match(request) || await cache.match('/') || new Response(
+        return await cache.match(request) || await cache.match('/') || await cache.match('/index.html') || new Response(
           'Open CampusOS once while connected to prepare it for offline use.',
           { status: 503, headers: { 'Content-Type': 'text/plain; charset=utf-8' } },
         );

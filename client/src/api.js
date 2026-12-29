@@ -64,12 +64,12 @@ function emitApiOnline() {
   window.dispatchEvent(new Event('campusos:api-online'));
 }
 
-async function readCachedResponse(url) {
+async function readCachedResponse(url, { notifyOffline = true } = {}) {
   const cachedUser = getOfflineUser();
   if (!cachedUser?.id) return null;
   const record = await getOfflineApiResponse(cachedUser.id, url);
   if (record) {
-    window.dispatchEvent(new CustomEvent('campusos:offline-data', { detail: { savedAt: record.savedAt } }));
+    if (notifyOffline) window.dispatchEvent(new CustomEvent('campusos:offline-data', { detail: { savedAt: record.savedAt } }));
     return record.data;
   }
   return null;
@@ -217,6 +217,7 @@ async function subscribeLiveUpdates(onUpdate) {
 
 export const api = {
   get: cachedGet,
+  getCached: (url) => readCachedResponse(url, { notifyOffline: false }),
   post: (url, json, headers) => mutate('POST', url, { json, headers }),
   put: (url, json) => mutate('PUT', url, { json }),
   patch: (url, json) => mutate('PATCH', url, { json }),

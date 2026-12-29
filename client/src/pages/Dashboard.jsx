@@ -159,18 +159,33 @@ export default function Dashboard() {
   const cacheKey = `${user.id}:${day}`;
   const [data, setData] = useState(() => dashboardCache.get(cacheKey) || null);
   const [error, setError] = useState('');
+  const [refreshing, setRefreshing] = useState(false);
 
   const refresh = () => {
-    api.get(`/dashboard?day=${day}`)
+    setRefreshing(true);
+    return api.get(`/dashboard?day=${day}`)
       .then((freshData) => {
         dashboardCache.set(cacheKey, freshData);
         setData(freshData);
         setError('');
+        return freshData;
       })
-      .catch((e) => setError(e.message));
+      .catch((e) => { setError(e.message); throw e; })
+      .finally(() => setRefreshing(false));
   };
 
-  useEffect(() => { refresh(); }, [cacheKey, day]);
+  useEffect(() => {
+    let active = true;
+    let receivedFreshData = false;
+    const url = `/dashboard?day=${day}`;
+    api.getCached(url).then((cachedData) => {
+      if (!active || receivedFreshData || !cachedData || dashboardCache.has(cacheKey)) return;
+      dashboardCache.set(cacheKey, cachedData);
+      setData(cachedData);
+    }).catch(() => {});
+    refresh().then(() => { receivedFreshData = true; }).catch(() => {});
+    return () => { active = false; };
+  }, [cacheKey, day]);
   usePageActivation('/', () => {
     setClockMs(Date.now());
     refresh();
@@ -353,6 +368,8 @@ export default function Dashboard() {
       if (target.closest('[data-dashboard-widget], button, a, input, select, summary, details, .dashboard-edit-popover')) return;
       saveEditing();
     }}>
+      {refreshing && <p className="offline-notice" role="status">Showing saved dashboard while the server reconnects…</p>}
+      {error && <p className="offline-notice" role="status">Couldn’t refresh. Showing the saved dashboard.</p>}
       <header className="dashboard-heading">
         <div>
           <h1>{greeting}, {user.name.split(' ')[0]}</h1>
