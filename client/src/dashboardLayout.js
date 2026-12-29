@@ -15,9 +15,11 @@ export const WIDGETS = {
 // Legacy editor labels remain available to the list controls.
 export const SIZES = ['small', 'medium', 'large', 'full'];
 export const GRID_COLUMNS = 12;
-export const GRID_ROW = 24;
+// Half-height rows give the edge grips a genuinely intermediate resize step.
+export const GRID_ROW = 12;
+export const MAX_GRID_ROWS = 160;
 const widths = { small: 4, medium: 6, large: 8, full: 12 };
-const heights = { next: 10, deadlines: 10, actions: 3, tools: 7, schedule: 12, campus: 10 };
+const heights = { next: 20, deadlines: 20, actions: 6, tools: 14, schedule: 24, campus: 20 };
 const clamp = (n, min, max) => Math.max(min, Math.min(max, n));
 
 export function dimensions(id, size = WIDGETS[id]?.size) {
@@ -43,7 +45,7 @@ export function cleanLayout(value) {
     const size = SIZES.includes(item.size) ? item.size : WIDGETS[item.id].size;
     const defaults = dimensions(item.id, size);
     const w = Number.isInteger(item.w) ? clamp(item.w, 2, GRID_COLUMNS) : defaults.w;
-    const h = Number.isInteger(item.h) ? clamp(item.h, 3, 80) : defaults.h;
+    const h = Number.isInteger(item.h) ? clamp(item.h, 3, MAX_GRID_ROWS) : defaults.h;
     let widget = { id: item.id, size, w, h };
     if (Number.isInteger(item.x) && Number.isInteger(item.y)) {
       widget = { ...widget, x: clamp(item.x, 0, GRID_COLUMNS - w), y: clamp(item.y, 0, 2000) };
@@ -54,12 +56,17 @@ export function cleanLayout(value) {
   return result;
 }
 export const DEFAULT_LAYOUT = cleanLayout(null);
+const layoutKey = (userId) => `campusos:dashboard:v2:${userId}`;
+const legacyLayoutKey = (userId) => `campusos:dashboard:v1:${userId}`;
 export function hasSavedLayout(userId) {
-  try { return Array.isArray(JSON.parse(localStorage.getItem('campusos:dashboard:v1:' + userId))); }
+  try {
+    return Array.isArray(JSON.parse(localStorage.getItem(layoutKey(userId))))
+      || Array.isArray(JSON.parse(localStorage.getItem(legacyLayoutKey(userId))));
+  }
   catch { return false; }
 }
 export function clearLayout(userId) {
-  try { localStorage.removeItem('campusos:dashboard:v1:' + userId); }
+  try { localStorage.removeItem(layoutKey(userId)); localStorage.removeItem(legacyLayoutKey(userId)); }
   catch { /* Storage can be unavailable. */ }
 }
 export function phoneDefaultLayout() {
@@ -72,11 +79,23 @@ export function phoneDefaultLayout() {
   });
 }
 export function loadLayout(userId) {
-  try { return cleanLayout(JSON.parse(localStorage.getItem('campusos:dashboard:v1:' + userId))); }
+  try {
+    const current = JSON.parse(localStorage.getItem(layoutKey(userId)) || 'null');
+    if (Array.isArray(current)) return cleanLayout(current);
+    const legacy = JSON.parse(localStorage.getItem(legacyLayoutKey(userId)) || 'null');
+    if (!Array.isArray(legacy)) return cleanLayout(null);
+    const migrated = cleanLayout(legacy.map((item) => ({
+      ...item,
+      ...(Number.isInteger(item?.y) ? { y: item.y * 2 } : {}),
+      ...(Number.isInteger(item?.h) ? { h: item.h * 2 } : {}),
+    })));
+    try { localStorage.setItem(layoutKey(userId), JSON.stringify(migrated)); } catch { /* Keep the usable migrated layout in memory. */ }
+    return migrated;
+  }
   catch { return cleanLayout(null); }
 }
 export function saveLayout(userId, layout) {
-  try { localStorage.setItem('campusos:dashboard:v1:' + userId, JSON.stringify(cleanLayout(layout))); }
+  try { localStorage.setItem(layoutKey(userId), JSON.stringify(cleanLayout(layout))); }
   catch { /* Storage can be unavailable in private browsing. */ }
 }
 

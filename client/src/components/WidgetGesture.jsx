@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { GRID_COLUMNS, GRID_ROW, WIDGETS } from '../dashboardLayout.js';
+import { GRID_COLUMNS, GRID_ROW, MAX_GRID_ROWS, WIDGETS } from '../dashboardLayout.js';
 
-const densityFor = (item) => item.h <= 5 || item.w <= 4 ? 'compact' : item.h >= 13 && item.w >= 7 ? 'expanded' : 'regular';
+const densityFor = (item) => item.h <= 10 || item.w <= 4 ? 'compact' : item.h >= 26 && item.w >= 7 ? 'expanded' : 'regular';
 
 // Measure at the proposed width so a resize cannot slice through wrapped text.
 function minimumHeight(root, width, item) {
@@ -18,7 +18,7 @@ function minimumHeight(root, width, item) {
   grid.appendChild(measure);
   const height = Math.ceil(measure.getBoundingClientRect().height / GRID_ROW);
   measure.remove();
-  return Math.max(3, Math.min(80, height));
+  return Math.max(3, Math.min(MAX_GRID_ROWS, height));
 }
 
 export default function WidgetGesture({ item, editing, onEdit, onChange, onRemove, selected, onSelect, onGestureStart, onGestureEnd, children }) {
@@ -161,7 +161,7 @@ export default function WidgetGesture({ item, editing, onEdit, onChange, onRemov
     } else {
       next = {
         w: g.mode === 'bottom' ? o.w : Math.max(2, Math.min(GRID_COLUMNS - o.x, o.w + col)),
-        h: g.mode === 'right' ? o.h : Math.max(3, Math.min(80, o.h + row)),
+        h: g.mode === 'right' ? o.h : Math.max(3, Math.min(MAX_GRID_ROWS, o.h + row)),
       };
     }
     if (g.mode !== 'move') {
@@ -234,7 +234,7 @@ export default function WidgetGesture({ item, editing, onEdit, onChange, onRemov
           onPointerDown={(event) => { event.stopPropagation(); start(event, mode); }}
           onClick={(event) => {
             event.stopPropagation();
-            if (event.detail === 0) onChange(item.id, mode === 'top' || mode === 'bottom' ? { h: Math.min(80, item.h + 1) } : { w: Math.min(GRID_COLUMNS - item.x, item.w + 1) });
+            if (event.detail === 0) onChange(item.id, mode === 'top' || mode === 'bottom' ? { h: Math.min(MAX_GRID_ROWS, item.h + 1) } : { w: Math.min(GRID_COLUMNS - item.x, item.w + 1) });
           }}>
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d={mode === 'left' || mode === 'right' ? 'M12 6v12' : mode === 'top' || mode === 'bottom' ? 'M6 12h12' : 'M5 19 19 5M12 19l7-7'} fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" /></svg>
         </button>)}

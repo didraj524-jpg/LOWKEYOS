@@ -1,6 +1,6 @@
 import WidgetGesture from '../components/WidgetGesture.jsx';
 import DashboardEditor from '../components/DashboardEditor.jsx';
-import { loadLayout, saveLayout, hasSavedLayout, clearLayout, phoneDefaultLayout, dimensions, WIDGETS, DEFAULT_LAYOUT, cleanLayout, intersects, GRID_COLUMNS, fitLayout } from '../dashboardLayout.js';
+import { loadLayout, saveLayout, hasSavedLayout, clearLayout, phoneDefaultLayout, dimensions, WIDGETS, DEFAULT_LAYOUT, cleanLayout, intersects, GRID_COLUMNS, MAX_GRID_ROWS, fitLayout } from '../dashboardLayout.js';
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../api.js';
@@ -69,7 +69,7 @@ export default function Dashboard() {
     if (!original) return false;
     const candidate = { ...original, ...patch };
     candidate.w = Math.max(2, Math.min(GRID_COLUMNS, candidate.w));
-    candidate.h = Math.max(3, Math.min(80, candidate.h));
+    candidate.h = Math.max(3, Math.min(MAX_GRID_ROWS, candidate.h));
     candidate.x = Math.max(0, Math.min(GRID_COLUMNS - candidate.w, candidate.x));
     candidate.y = Math.max(0, Math.min(2000, candidate.y));
     // Keep displaced widgets' preferred positions across gestures. Return them
