@@ -37,11 +37,8 @@ export const config = {
   uploadPin: process.env.UPLOAD_PIN || '',
   adminEmails: (process.env.ADMIN_EMAILS || '').split(',').map((email) => email.trim().toLowerCase()).filter(Boolean),
   email: {
-    smtpHost: process.env.EMAIL_SMTP_HOST || 'smtp.gmail.com',
-    smtpPort: Number(process.env.EMAIL_SMTP_PORT || 465),
-    smtpUser: process.env.EMAIL_SMTP_USER || '',
-    smtpPassword: process.env.EMAIL_SMTP_PASSWORD || '',
-    from: process.env.EMAIL_FROM || process.env.EMAIL_SMTP_USER || '',
+    webhookUrl: process.env.EMAIL_WEBHOOK_URL || '',
+    webhookSecret: process.env.EMAIL_WEBHOOK_SECRET || '',
   },
   maxUploadBytes: 50 * 1024 * 1024, // 50 MB
 };

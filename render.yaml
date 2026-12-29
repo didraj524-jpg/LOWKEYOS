@@ -17,16 +17,10 @@ services:
         sync: false
       - key: ADMIN_EMAILS
         sync: false
-      - key: EMAIL_SMTP_HOST
-        value: smtp.gmail.com
-      - key: EMAIL_SMTP_PORT
-        value: "465"
-      - key: EMAIL_SMTP_USER
-        value: campusos560@gmail.com
-      - key: EMAIL_SMTP_PASSWORD
+      - key: EMAIL_WEBHOOK_URL
         sync: false
-      - key: EMAIL_FROM
-        value: campusos560@gmail.com
+      - key: EMAIL_WEBHOOK_SECRET
+        sync: false
       - key: UPLOAD_STORAGE
         value: b2
       - key: UPLOAD_DIR

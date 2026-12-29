@@ -152,7 +152,7 @@ Push changes to the connected GitHub branch and Render redeploys. The container 
 These are deliberately left out of the MVP. Each is a good project to learn from:
 
 - **Moderation.** Anyone with an account can share files. Add a "report" button and an admin role before opening it to the whole college. Also think about the copyright of what is uploaded (papers are usually fine; published textbooks are not).
-- **Email verification.** New accounts verify that they can receive mail before registration completes. Configure the SMTP sender using `EMAIL_SMTP_USER` and `EMAIL_SMTP_PASSWORD` in the deployment environment.
+- **Email verification.** New accounts verify that they can receive mail before registration completes. On Render Free, configure the HTTPS Google Apps Script mail bridge with `EMAIL_WEBHOOK_URL` and `EMAIL_WEBHOOK_SECRET`; see [docs/email-verification.md](docs/email-verification.md).
 - **Sessions.** The login token is kept in `localStorage` and lasts 30 days. Fine for an MVP; move to httpOnly cookies later.
 - **Search.** `ILIKE` search is simple and fast enough for thousands of files. Postgres full-text search is the upgrade.
 - **Timetable.** Let students share a section's timetable so a class can be copied instead of typed in by everyone.
