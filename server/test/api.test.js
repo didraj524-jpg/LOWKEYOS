@@ -132,18 +132,13 @@ const register = async (name, email) => {
     },
   });
 
-  assert.equal(
-    response.status,
-    201,
-    `Registration failed for ${email}`,
-  );
-
-  assert.ok(
-    response.body?.token,
-    'Registration response should contain an auth token',
-  );
-
-  return response.body.token;
+  assert.equal(response.status, 202, `Registration failed for ${email}`);
+  const verified = await call('POST', '/auth/verify-email', {
+    json: { email, code: '123456' },
+  });
+  assert.equal(verified.status, 201, `Email verification failed for ${email}`);
+  assert.ok(verified.body?.token, 'Verified registration should contain an auth token');
+  return verified.body.token;
 };
 
 let asha;

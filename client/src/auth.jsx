@@ -74,10 +74,12 @@ export function AuthProvider({ children }) {
   };
 
   const login = async (email, password) => finishAuth(await api.post('/auth/login', { email, password }));
-  const register = async (name, email, password) => finishAuth(await api.post('/auth/register', { name, email, password }));
+  const register = async (name, email, password) => api.post('/auth/register', { name, email, password });
+  const verifyEmail = async (email, code) => finishAuth(await api.post('/auth/verify-email', { email, code }));
+  const resendEmailVerification = async (email) => api.post('/auth/verify-email/resend', { email });
 
   return (
-    <AuthContext.Provider value={{ user, loading, offlineMode, login, register, logout }}>
+    <AuthContext.Provider value={{ user, loading, offlineMode, login, register, verifyEmail, resendEmailVerification, logout }}>
       {children}
     </AuthContext.Provider>
   );

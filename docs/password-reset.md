@@ -1,6 +1,6 @@
 # Manual account recovery
 
-CampusOS can recover accounts without an email sender or paid email service. An admin must verify the student's identity through a trusted campus channel before issuing a code.
+CampusOS account recovery does not send email. An admin must verify the student's identity through a trusted campus channel before issuing a code.
 
 ## Student steps
 

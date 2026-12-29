@@ -17,6 +17,19 @@ ALTER TABLE users ADD COLUMN IF NOT EXISTS auth_version INTEGER NOT NULL DEFAULT
 -- Last authenticated app activity, used for the admin roster's last-active indicator.
 ALTER TABLE users ADD COLUMN IF NOT EXISTS last_seen_at TIMESTAMPTZ;
 
+-- Pending sign-ups are not added to users until their email code is verified.
+CREATE TABLE IF NOT EXISTS pending_email_verifications (
+  email         TEXT PRIMARY KEY,
+  name          TEXT NOT NULL,
+  password_hash TEXT NOT NULL,
+  code_hash     TEXT NOT NULL,
+  attempts      SMALLINT NOT NULL DEFAULT 0 CHECK (attempts BETWEEN 0 AND 5),
+  expires_at    TIMESTAMPTZ NOT NULL,
+  last_sent_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
+  created_at    TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS pending_email_verifications_expiry_idx ON pending_email_verifications (expires_at);
+
 -- Manual account recovery requests are verified by an admin out of band.
 CREATE TABLE IF NOT EXISTS account_recovery_requests (
   id                       BIGSERIAL PRIMARY KEY,
