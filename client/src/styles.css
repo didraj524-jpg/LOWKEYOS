@@ -1779,6 +1779,24 @@ h2 { line-height: 1.25; font-weight: 650; }
 .dashboard-page :is(.dashboard-tool, .dashboard-quick-action) { border-radius: 18px; }
 .dashboard-page .widget-selected { border-radius: 24px; }
 
+/* Keep opening the desktop editor from shifting the pointer's page position. */
+@media (min-width: 761px) and (pointer: fine) {
+  .dashboard-page .widget-edit-banner {
+    position: fixed; z-index: 60; top: 82px; right: 24px;
+    width: min(560px, calc(100vw - 48px));
+    box-shadow: 0 12px 36px rgb(0 0 0 / 25%);
+  }
+  .dashboard-page .widget-edit-options {
+    position: fixed; z-index: 59; top: 154px; right: 24px;
+    width: min(560px, calc(100vw - 48px)); max-height: calc(100vh - 180px);
+    overflow: auto; border: 1px solid var(--border); border-radius: 16px;
+    background: var(--surface); box-shadow: 0 16px 44px rgb(0 0 0 / 30%);
+  }
+  .dashboard-page .widget-edit-options > summary { padding: 12px 16px; }
+  .dashboard-page .widget-edit-options[open] > summary { border-bottom: 1px solid var(--border-subtle); }
+  .dashboard-page .widget-edit-options .dashboard-editor { margin: 0; border: 0; box-shadow: none; }
+}
+
 /* Larger desktop hit areas keep edge grips easy to grab. */
 @media (pointer: fine) {
   .free-widget-grid .widget-resize-handle::after {
