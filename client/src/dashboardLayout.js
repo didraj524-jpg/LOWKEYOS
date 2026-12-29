@@ -19,7 +19,16 @@ export const GRID_COLUMNS = 12;
 export const GRID_ROW = 12;
 export const MAX_GRID_ROWS = 160;
 const widths = { small: 4, medium: 6, large: 8, full: 12 };
-const heights = { next: 20, deadlines: 20, actions: 6, tools: 14, schedule: 24, campus: 20 };
+const heights = {
+  next: 20,
+  deadlines: 20,
+  actions: 6,
+  tools: 14,
+  schedule: 44,
+  campus: 20,
+  questions: 10,
+  pyqs: 10,
+};
 const clamp = (n, min, max) => Math.max(min, Math.min(max, n));
 
 export function dimensions(id, size = WIDGETS[id]?.size) {
@@ -38,7 +47,7 @@ export function placeWidget(item, occupied) {
   }
 }
 export function cleanLayout(value) {
-  if (!Array.isArray(value)) return cleanLayout(['next', 'deadlines', 'actions', 'tools', 'schedule', 'campus'].map((id) => ({ id, size: WIDGETS[id].size })));
+  if (!Array.isArray(value)) return cleanLayout(['next', 'deadlines', 'actions', 'tools', 'schedule', 'campus', 'questions', 'pyqs'].map((id) => ({ id, size: WIDGETS[id].size })));
   const result = [];
   for (const item of value) {
     if (!item || !Object.hasOwn(WIDGETS, item.id) || result.some((other) => other.id === item.id)) continue;
@@ -56,17 +65,17 @@ export function cleanLayout(value) {
   return result;
 }
 export const DEFAULT_LAYOUT = cleanLayout(null);
-const layoutKey = (userId) => `campusos:dashboard:v2:${userId}`;
-const legacyLayoutKey = (userId) => `campusos:dashboard:v1:${userId}`;
+const layoutKey = (userId) => `campusos:dashboard:v3:${userId}`;
 export function hasSavedLayout(userId) {
-  try {
-    return Array.isArray(JSON.parse(localStorage.getItem(layoutKey(userId))))
-      || Array.isArray(JSON.parse(localStorage.getItem(legacyLayoutKey(userId))));
-  }
+  try { return Array.isArray(JSON.parse(localStorage.getItem(layoutKey(userId)))); }
   catch { return false; }
 }
 export function clearLayout(userId) {
-  try { localStorage.removeItem(layoutKey(userId)); localStorage.removeItem(legacyLayoutKey(userId)); }
+  try {
+    localStorage.removeItem(layoutKey(userId));
+    localStorage.removeItem(`campusos:dashboard:v2:${userId}`);
+    localStorage.removeItem(`campusos:dashboard:v1:${userId}`);
+  }
   catch { /* Storage can be unavailable. */ }
 }
 export function phoneDefaultLayout() {
@@ -79,19 +88,7 @@ export function phoneDefaultLayout() {
   });
 }
 export function loadLayout(userId) {
-  try {
-    const current = JSON.parse(localStorage.getItem(layoutKey(userId)) || 'null');
-    if (Array.isArray(current)) return cleanLayout(current);
-    const legacy = JSON.parse(localStorage.getItem(legacyLayoutKey(userId)) || 'null');
-    if (!Array.isArray(legacy)) return cleanLayout(null);
-    const migrated = cleanLayout(legacy.map((item) => ({
-      ...item,
-      ...(Number.isInteger(item?.y) ? { y: item.y * 2 } : {}),
-      ...(Number.isInteger(item?.h) ? { h: item.h * 2 } : {}),
-    })));
-    try { localStorage.setItem(layoutKey(userId), JSON.stringify(migrated)); } catch { /* Keep the usable migrated layout in memory. */ }
-    return migrated;
-  }
+  try { return cleanLayout(JSON.parse(localStorage.getItem(layoutKey(userId)) || 'null')); }
   catch { return cleanLayout(null); }
 }
 export function saveLayout(userId, layout) {
