@@ -10,6 +10,7 @@ function minimumHeight(root, width, item) {
   if (!grid || !content) return 3;
   const measure = document.createElement('div');
   measure.className = 'dashboard-widget widget-measure';
+  measure.dataset.dashboardWidget = item.id;
   measure.dataset.density = densityFor(item);
   measure.style.width = `${width}px`;
   measure.setAttribute('aria-hidden', 'true');
@@ -29,6 +30,8 @@ export default function WidgetGesture({ item, editing, onEdit, onChange, onRemov
   const pending = useRef(null);
   const previousRect = useRef(null);
   const lastPatch = useRef('');
+  const heightCache = useRef(new Map());
+  const [resizing, setResizing] = useState(false);
   const [dragOffset, setDragOffset] = useState(null);
   const [active, setActive] = useState(false);
   const [invalid, setInvalid] = useState(false);
@@ -45,17 +48,21 @@ export default function WidgetGesture({ item, editing, onEdit, onChange, onRemov
     if (!node) return;
     const rect = node.getBoundingClientRect();
     const previous = previousRect.current;
-    if (editing && !active && previous && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    if (editing && (!active || resizing) && previous && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
       const dx = previous.left - rect.left, dy = previous.top - rect.top;
-      if ((dx || dy) && node.animate) {
+      const sx = rect.width ? previous.width / rect.width : 1;
+      const sy = rect.height ? previous.height / rect.height : 1;
+      if ((dx || dy || sx !== 1 || sy !== 1) && node.animate) {
         node.getAnimations().forEach((animation) => animation.cancel());
-        node.animate([{ transform: `translate(${dx}px, ${dy}px)` }, { transform: 'translate(0, 0)' }],
-          { duration: 180, easing: 'cubic-bezier(.2,.8,.2,1)' });
+        node.animate([{ transformOrigin: 'top left', transform: `translate(${dx}px, ${dy}px) scale(${sx}, ${sy})` },
+          { transformOrigin: 'top left', transform: 'translate(0, 0) scale(1)' }],
+          { duration: resizing ? 110 : 220, easing: 'cubic-bezier(.2,.8,.2,1)' });
       }
     }
     previousRect.current = rect;
-  }, [item.x, item.y, item.w, item.h, editing, active]);
-  const finish = () => {
+  }, [item.x, item.y, item.w, item.h, editing, active, resizing]);
+  const finish = (event) => {
+    if (event?.pointerId !== undefined && gesture.current && event.pointerId !== gesture.current.pointer) return;
     if (pending.current) { processMove(pending.current); pending.current = null; }
     cancelAnimationFrame(frame.current);
     frame.current = 0;
@@ -64,6 +71,8 @@ export default function WidgetGesture({ item, editing, onEdit, onChange, onRemov
     clearTimeout(timer.current);
     gesture.current = null;
     setActive(false);
+    setResizing(false);
+    heightCache.current.clear();
     setDragOffset(null);
     setInvalid(false);
   };
@@ -75,7 +84,7 @@ export default function WidgetGesture({ item, editing, onEdit, onChange, onRemov
     const gapX = parseFloat(style.columnGap) || 0;
     const gapY = parseFloat(style.rowGap) || 0;
     suppressClick.current = false;
-    const element = mode === 'move' ? root.current : event.currentTarget;
+    const element = root.current;
     const g = {
       x: event.clientX, y: event.clientY, pointer: event.pointerId, mode,
       original: { ...item }, live: editing,
@@ -91,6 +100,7 @@ export default function WidgetGesture({ item, editing, onEdit, onChange, onRemov
       onGestureStart();
       suppressClick.current = true;
       setActive(true);
+      setResizing(mode !== 'move');
       onSelect();
       if (!editing) onEdit();
     };
@@ -130,7 +140,9 @@ export default function WidgetGesture({ item, editing, onEdit, onChange, onRemov
     if (g.mode !== 'move') {
       const proposed = { ...o, ...next };
       const width = proposed.w * g.unitX - g.gapX;
-      const minHeight = minimumHeight(root.current, width, proposed);
+      const key = `${proposed.w}:${densityFor(proposed)}`;
+      if (!heightCache.current.has(key)) heightCache.current.set(key, minimumHeight(root.current, width, proposed));
+      const minHeight = heightCache.current.get(key);
       if (proposed.h < minHeight) {
         next.h = minHeight;
         if (g.mode === 'top') next.y = Math.max(0, o.y + o.h - minHeight);
@@ -163,7 +175,7 @@ export default function WidgetGesture({ item, editing, onEdit, onChange, onRemov
       data-density={densityFor(item)}
       style={{ gridColumn: `${item.x + 1} / span ${item.w}`, gridRow: `${item.y + 1} / span ${item.h}`,
         ...(active && dragOffset ? { translate: `${dragOffset.x}px ${dragOffset.y}px` } : {}) }}
-      className={`dashboard-widget ${editing ? 'widget-editing' : ''} ${editing && selected ? 'widget-selected' : ''} ${active ? 'widget-active' : ''} ${invalid ? 'widget-invalid' : ''}`}
+      className={`dashboard-widget ${editing ? 'widget-editing' : ''} ${editing && selected ? 'widget-selected' : ''} ${active ? 'widget-active' : ''} ${resizing ? 'widget-resizing' : ''} ${invalid ? 'widget-invalid' : ''}`}
       {...handlers('move')}
       onDragStart={(event) => event.preventDefault()}
       onContextMenu={(event) => { if (editing || gesture.current) event.preventDefault(); }}
@@ -183,7 +195,7 @@ export default function WidgetGesture({ item, editing, onEdit, onChange, onRemov
         </div>
         {['left', 'right', 'top', 'bottom'].map((mode) => <button key={mode} type="button"
           className={`widget-resize-handle widget-resize-${mode}`} aria-label={`Resize ${WIDGETS[item.id].title} ${mode}`}
-          {...handlers(mode)} onPointerDown={(event) => { event.stopPropagation(); start(event, mode); }}
+          onPointerDown={(event) => { event.stopPropagation(); start(event, mode); }}
           onClick={(event) => {
             event.stopPropagation();
             if (event.detail === 0) onChange(item.id, mode === 'top' || mode === 'bottom' ? { h: Math.min(80, item.h + 1) } : { w: Math.min(GRID_COLUMNS - item.x, item.w + 1) });

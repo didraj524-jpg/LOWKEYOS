@@ -1778,3 +1778,14 @@ h2 { line-height: 1.25; font-weight: 650; }
 }
 .dashboard-page :is(.dashboard-tool, .dashboard-quick-action) { border-radius: 18px; }
 .dashboard-page .widget-selected { border-radius: 24px; }
+
+/* Larger desktop hit areas keep edge grips easy to grab. */
+@media (pointer: fine) {
+  .free-widget-grid .widget-resize-handle::after {
+    content: ''; position: absolute; inset: -7px;
+  }
+  .free-widget-grid .widget-resizing { z-index: 5; }
+  .free-widget-grid .widget-resizing .widget-resize-handle {
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent);
+  }
+}

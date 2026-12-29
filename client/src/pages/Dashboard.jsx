@@ -28,6 +28,7 @@ export default function Dashboard() {
   const [draft, setDraft] = useState(null);
   const [selectedWidget, setSelectedWidget] = useState(null);
   const gestureLayout = useRef(null);
+  const preferredPositions = useRef(new Map());
   const [mobileGrid, setMobileGrid] = useState(() => window.matchMedia(phoneLayoutQuery).matches);
   useEffect(() => {
     if (mobileGrid) {
@@ -49,6 +50,7 @@ export default function Dashboard() {
     if (!customizing) {
       setDraft(displayedLayout.map((item) => ({ ...item })));
       setDraftIsDefault(usesDefault);
+      preferredPositions.current = new Map(displayedLayout.map(({ id, x, y }) => [id, { x, y }]));
     }
     setSelectedWidget(id);
     setCustomizing(true);
@@ -65,12 +67,13 @@ export default function Dashboard() {
     candidate.h = Math.max(3, Math.min(80, candidate.h));
     candidate.x = Math.max(0, Math.min(GRID_COLUMNS - candidate.w, candidate.x));
     candidate.y = Math.max(0, Math.min(2000, candidate.y));
-    // Preserve the active widget's requested position. Move collisions down
-    // from the gesture's starting layout so shrinking reverses the displacement.
+    // Keep displaced widgets' preferred positions across gestures. Return them
+    // there as soon as the active widget frees the space.
     const placed = [candidate];
     const neighbors = baseline.filter((item) => item.id !== id).sort((a, b) => a.y - b.y || a.x - b.x);
     for (const item of neighbors) {
-      const next = { ...item };
+      const preferred = preferredPositions.current.get(item.id);
+      const next = { ...item, ...(preferred || {}) };
       while (true) {
         const collisions = placed.filter((other) => intersects(next, other));
         if (!collisions.length) break;
@@ -79,6 +82,7 @@ export default function Dashboard() {
       if (next.y > 2000) return false;
       placed.push(next);
     }
+    preferredPositions.current.set(id, { x: candidate.x, y: candidate.y });
     setDraft(placed);
     setDraftIsDefault(false);
     return true;
@@ -87,21 +91,26 @@ export default function Dashboard() {
     setDraftIsDefault(false);
     // Preserve free positions for unchanged items, and repack list reorders.
     const reordered = next.some((item, index) => displayedLayout[index]?.id !== item.id);
-    setDraft(cleanLayout(next.map((item) => reordered
+    const updated = cleanLayout(next.map((item) => reordered
       ? { id: item.id, size: item.size }
-      : { ...item, ...(item.size !== displayedLayout.find((w) => w.id === item.id)?.size ? { w: undefined } : {}) })));
+      : { ...item, ...(item.size !== displayedLayout.find((w) => w.id === item.id)?.size ? { w: undefined } : {}) }));
+    preferredPositions.current = new Map(updated.map(({ id, x, y }) => [id, { x, y }]));
+    setDraft(updated);
   };
   const addWidget = (id) => {
     if (!draft || draft.some((item) => item.id === id) || !WIDGETS[id]) return;
     const size = WIDGETS[id].size;
     const { w, h } = dimensions(id, size);
     const bottom = Math.max(0, ...draft.map((item) => item.y + item.h));
+    preferredPositions.current.set(id, { x: 0, y: bottom });
     setDraft([...draft, { id, size, w: mobileGrid ? GRID_COLUMNS : w, h, x: 0, y: bottom }]);
     setDraftIsDefault(false);
     setSelectedWidget(id);
   };
   const restoreDefault = () => {
-    setDraft((mobileGrid ? phoneDefaultLayout() : DEFAULT_LAYOUT).map((item) => ({ ...item })));
+    const defaults = (mobileGrid ? phoneDefaultLayout() : DEFAULT_LAYOUT).map((item) => ({ ...item }));
+    preferredPositions.current = new Map(defaults.map(({ id, x, y }) => [id, { x, y }]));
+    setDraft(defaults);
     setDraftIsDefault(true);
     setSelectedWidget(null);
   };
