@@ -1,5 +1,4 @@
 import WidgetGesture from '../components/WidgetGesture.jsx';
-import DashboardWidgetGrid from '../components/DashboardWidgetGrid.jsx';
 import DashboardEditor from '../components/DashboardEditor.jsx';
 import { loadLayout, saveLayout, hasSavedLayout, clearLayout, phoneDefaultLayout, dimensions, WIDGETS, DEFAULT_LAYOUT, cleanLayout, intersects, GRID_COLUMNS, fitLayout } from '../dashboardLayout.js';
 import { useEffect, useRef, useState } from 'react';
@@ -143,17 +142,6 @@ export default function Dashboard() {
     setDraft(defaults);
     setDraftIsDefault(true);
     setSelectedWidget(null);
-  };
-  const acceptGridLayout = (next) => {
-    setDraft((current) => {
-      if (!current) return current;
-      const byId = new Map(next.map((item) => [item.i, item]));
-      return current.map((item) => {
-        const position = byId.get(item.id);
-        return position ? { ...item, x: position.x, y: position.y, w: position.w, h: position.h } : item;
-      });
-    });
-    setDraftIsDefault(false);
   };
   const cancelEditing = () => { setDraft(null); setCustomizing(false); setSelectedWidget(null); };
   const saveEditing = () => {
@@ -398,12 +386,11 @@ export default function Dashboard() {
         <div className="dashboard-overview-grid">{widgets.next}{widgets.deadlines}</div>
         {widgets.actions}{widgets.tools}
         <div className="dashboard-lower-grid">{widgets.schedule}{widgets.campus}</div>
-      </> : customizing ? <DashboardWidgetGrid layout={displayedLayout} widgets={widgets} selectedWidget={selectedWidget}
-        onLayoutChange={acceptGridLayout} onSelect={setSelectedWidget}
-        onRemove={(id) => { setDraftIsDefault(false); setDraft((current) => current?.filter((item) => item.id !== id)); }} />
-      : <div className="dashboard-widget-grid free-widget-grid">
-        {displayedLayout.map((item) => <WidgetGesture key={item.id} item={item} editing={false}
-          selected={false}
+      </> : <div className="dashboard-widget-grid free-widget-grid" onClick={(event) => {
+        if (customizing && event.target === event.currentTarget) { event.stopPropagation(); saveEditing(); }
+      }}>
+        {displayedLayout.map((item) => <WidgetGesture key={item.id} item={item} editing={customizing}
+          selected={selectedWidget === item.id}
           onSelect={() => setSelectedWidget(item.id)}
           onEdit={() => beginEditing(item.id)}
           onGestureStart={beginGesture} onGestureEnd={endGesture}
