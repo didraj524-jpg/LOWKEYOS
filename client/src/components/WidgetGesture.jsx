@@ -97,6 +97,7 @@ export default function WidgetGesture({ item, editing, onEdit, onChange, onRemov
   };
   const start = (event, mode) => {
     if (event.button !== 0 || (!editing && mode !== 'move')) return;
+    event.preventDefault();
     const grid = root.current?.parentElement;
     if (!grid) return;
     const style = getComputedStyle(grid);
@@ -143,7 +144,7 @@ export default function WidgetGesture({ item, editing, onEdit, onChange, onRemov
     // Require a little extra travel before reversing a snap at a boundary.
     const snap = (value, unit, current) => {
       const position = value / unit;
-      if (position > current + .62 || position < current - .62) return Math.round(position);
+      if (position > current + .4 || position < current - .4) return Math.round(position);
       return current;
     };
     const col = g.col = snap(dx, g.unitX, g.col);

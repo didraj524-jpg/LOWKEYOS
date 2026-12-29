@@ -1,8 +1,8 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { SIZES, WIDGETS } from '../dashboardLayout.js';
+import { WIDGETS } from '../dashboardLayout.js';
 import Icon from './Icon.jsx';
 
-export default function DashboardEditor({ layout, onChange, onAdd, onReset, onSave, onCancel }) {
+export default function DashboardEditor({ layout, onChange, onAdd }) {
   const [dragging, setDragging] = useState(null);
   const [adding, setAdding] = useState(false);
   const list = useRef(null);
@@ -32,7 +32,6 @@ export default function DashboardEditor({ layout, onChange, onAdd, onReset, onSa
     next.splice(target, 0, next.splice(index, 1)[0]);
     onChange(next);
   };
-  const resize = (id, size) => onChange(layout.map((item) => item.id === id ? { ...item, size } : item));
   const startDrag = (event, id) => {
     if (event.button !== 0) return;
     event.preventDefault();
@@ -74,12 +73,10 @@ export default function DashboardEditor({ layout, onChange, onAdd, onReset, onSa
   }, [dragging]);
   const available = Object.keys(WIDGETS).filter((id) => !layout.some((item) => item.id === id));
   return (
-    <section className="dashboard-editor card" aria-label="Customize dashboard">
-      <div className="dashboard-editor-heading">
-        <div><h2>Customize dashboard</h2><p className="muted small">Drag the handles to arrange widgets. Changes are previewed below.</p></div>
-      </div>
+    <section className="dashboard-editor" aria-label="Customize dashboard">
+      <p className="dashboard-editor-hint">Drag a widget to move it. Use its edges to resize.</p>
       <div className="dashboard-editor-list" ref={list}>
-        {layout.map(({ id, size }, index) => (
+        {layout.map(({ id }, index) => (
           <div className={`dashboard-editor-row ${dragging === id ? 'is-dragging' : ''}`} data-widget-id={id} key={id}>
             <button type="button" className="dashboard-drag-handle" aria-label={`Reorder ${WIDGETS[id].title}. Use up and down arrow keys.`}
               onPointerDown={(event) => startDrag(event, id)}
@@ -88,12 +85,8 @@ export default function DashboardEditor({ layout, onChange, onAdd, onReset, onSa
                   event.preventDefault(); moveTo(id, index + (event.key === 'ArrowUp' ? -1 : 1));
                 }
               }}>⠿</button>
-            <span className="dashboard-editor-name"><Icon name={id === 'next' || id === 'schedule' ? 'timetable' : id === 'deadlines' ? 'deadlines' : id === 'questions' ? 'question' : 'dashboard'} size={19} /><strong>{WIDGETS[id].title}</strong></span>
-            <label className="dashboard-editor-size"><span className="visually-hidden">Size of {WIDGETS[id].title}</span>
-              <select className="in" value={size} onChange={(event) => resize(id, event.target.value)}>
-                {SIZES.map((s) => <option key={s} value={s}>{s[0].toUpperCase() + s.slice(1)}</option>)}
-              </select>
-            </label>
+            <span className={`dashboard-editor-icon tone-${id}`}><Icon name={['next', 'schedule'].includes(id) ? 'timetable' : id === 'deadlines' ? 'deadlines' : id === 'questions' ? 'question' : ['pyqs', 'notes'].includes(id) ? 'library' : id === 'syllabus' ? 'syllabus' : id === 'polls' ? 'polls' : id === 'campus' ? 'board' : id === 'courses' ? 'courses' : 'dashboard'} size={18} /></span>
+            <strong className="dashboard-editor-name">{WIDGETS[id].title}</strong>
             <div className="dashboard-editor-controls">
               <button className="ghost" type="button" disabled={index === 0} aria-label={'Move ' + WIDGETS[id].title + ' up'} onClick={() => moveTo(id, index - 1)}>↑</button>
               <button className="ghost" type="button" disabled={index === layout.length - 1} aria-label={'Move ' + WIDGETS[id].title + ' down'} onClick={() => moveTo(id, index + 1)}>↓</button>
@@ -103,16 +96,16 @@ export default function DashboardEditor({ layout, onChange, onAdd, onReset, onSa
         ))}
       </div>
       {available.length > 0 && <div className="dashboard-editor-add">
-        <button className="ghost" type="button" aria-expanded={adding} onClick={() => setAdding(!adding)}>+ Add a widget</button>
-        {adding && <div className="dashboard-quick-action-list">{available.map((id) => <button className="ghost" type="button" key={id}
-          onClick={() => onAdd(id)}>+ {WIDGETS[id].title}</button>)}</div>}
+        <button className="dashboard-add-widget-trigger" type="button" aria-expanded={adding} onClick={() => setAdding(!adding)}>
+          <span aria-hidden="true">＋</span> Add widgets <span className="muted small">{available.length} available</span>
+        </button>
+        {adding && <div className="dashboard-add-widget-grid">{available.map((id) => <button className="dashboard-add-widget-card" type="button" key={id}
+          onClick={() => onAdd(id)}>
+          <span className={`dashboard-editor-icon tone-${id}`}><Icon name={id === 'syllabus' ? 'syllabus' : id === 'polls' ? 'polls' : id === 'courses' ? 'courses' : id === 'questions' ? 'question' : id === 'notes' || id === 'pyqs' ? 'library' : 'dashboard'} size={18} /></span>
+          <span><strong>{WIDGETS[id].title}</strong><small>{({ notes: 'Your saved notes', pyqs: 'Past papers and files', questions: 'Course discussions', courses: 'Find subject resources', syllabus: 'Subject syllabi', polls: 'Campus polls', summary: 'A quick look at today' })[id] || 'Add to your dashboard'}</small></span>
+          <span className="dashboard-add-widget-plus" aria-hidden="true">+</span>
+        </button>)}</div>}
       </div>}
-      <div className="dashboard-editor-footer">
-        <button className="ghost" type="button" onClick={onReset}>Reset</button>
-        <span className="dashboard-editor-spacer" />
-        <button className="ghost" type="button" onClick={onCancel}>Cancel</button>
-        <button className="btn" type="button" onClick={onSave}>Save layout</button>
-      </div>
     </section>
   );
 }
