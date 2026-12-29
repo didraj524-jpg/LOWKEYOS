@@ -9,8 +9,6 @@ export const WIDGETS = {
   pyqs: { title: 'PYQs', size: 'small' },
   questions: { title: 'Course Q&A', size: 'small' },
   courses: { title: 'My courses', size: 'small' },
-  syllabus: { title: 'Syllabus', size: 'small' },
-  polls: { title: 'Polls', size: 'small' },
   summary: { title: 'Today’s totals', size: 'small' },
 };
 

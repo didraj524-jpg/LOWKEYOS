@@ -227,8 +227,6 @@ export default function Dashboard() {
     pyqs: ['/library', 'library', 'Browse past papers'],
     questions: ['/questions', 'question', 'Ask or explain a problem'],
     courses: ['/courses', 'courses', 'Find subject resources'],
-    syllabus: ['/syllabus', 'syllabus', 'Browse subject syllabi'],
-    polls: ['/polls', 'polls', 'Vote in campus polls'],
   };
   const widgets = {
     next: (
@@ -373,13 +371,13 @@ export default function Dashboard() {
       {!mobileGrid && customizing && <div className="widget-edit-banner" role="status">
         <div><strong>Editing dashboard</strong><p className="muted small">Drag any part of a widget to move it. Select it to resize.</p></div>
         <div className="dashboard-edit-actions">
-        <button type="button" className="ghost" onClick={restoreDefault}>Reset</button>
+          <button type="button" className="ghost" onClick={restoreDefault}>Restore default</button>
           <button type="button" className="ghost" onClick={cancelEditing}>Cancel</button>
-        <button type="button" className="btn" onClick={saveEditing}>Save changes</button>
+          <button type="button" className="btn" onClick={saveEditing}>Save</button>
         </div>
       </div>}
-      {!mobileGrid && customizing && <details className="widget-edit-options"><summary>Add or arrange widgets</summary>
-        <DashboardEditor layout={displayedLayout} onChange={changeList} onAdd={addWidget} />
+      {!mobileGrid && customizing && <details className="widget-edit-options"><summary>Add widgets or use list controls</summary>
+        <DashboardEditor layout={displayedLayout} onChange={changeList} onAdd={addWidget} onReset={restoreDefault} onSave={saveEditing} onCancel={cancelEditing} />
       </details>}
 
       {error && <p className="muted small" role="status">Couldn’t refresh the dashboard. Showing the last loaded data.</p>}
