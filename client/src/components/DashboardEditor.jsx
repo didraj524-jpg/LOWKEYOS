@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { SIZES, WIDGETS } from '../dashboardLayout.js';
 import Icon from './Icon.jsx';
 
@@ -35,23 +35,43 @@ export default function DashboardEditor({ layout, onChange, onAdd, onReset, onSa
   const resize = (id, size) => onChange(layout.map((item) => item.id === id ? { ...item, size } : item));
   const startDrag = (event, id) => {
     if (event.button !== 0) return;
-    event.currentTarget.setPointerCapture(event.pointerId);
-    drag.current = id;
+    event.preventDefault();
+    drag.current = { id, pointer: event.pointerId };
     setDragging(id);
   };
   const moveDrag = (event) => {
-    if (!drag.current || !list.current) return;
+    if (!drag.current || event.pointerId !== drag.current.pointer || !list.current) return;
     const rows = [...list.current.querySelectorAll('[data-widget-id]')];
     const target = rows.findIndex((row) => {
       const rect = row.getBoundingClientRect();
       return event.clientY >= rect.top && event.clientY <= rect.bottom;
     });
-    if (target >= 0) moveTo(drag.current, target);
+    if (target >= 0) moveTo(drag.current.id, target);
     const height = window.innerHeight;
     if (event.clientY < 70) window.scrollBy(0, -12);
     else if (event.clientY > height - 70) window.scrollBy(0, 12);
   };
   const stopDrag = () => { drag.current = null; setDragging(null); };
+  const handlers = useRef({ moveDrag, stopDrag });
+  handlers.current = { moveDrag, stopDrag };
+  useEffect(() => {
+    if (!dragging) return;
+    const move = (event) => handlers.current.moveDrag(event);
+    const stop = (event) => {
+      if (event.pointerId === drag.current?.pointer) handlers.current.stopDrag();
+    };
+    const blur = () => handlers.current.stopDrag();
+    window.addEventListener('pointermove', move);
+    window.addEventListener('pointerup', stop);
+    window.addEventListener('pointercancel', stop);
+    window.addEventListener('blur', blur);
+    return () => {
+      window.removeEventListener('pointermove', move);
+      window.removeEventListener('pointerup', stop);
+      window.removeEventListener('pointercancel', stop);
+      window.removeEventListener('blur', blur);
+    };
+  }, [dragging]);
   const available = Object.keys(WIDGETS).filter((id) => !layout.some((item) => item.id === id));
   return (
     <section className="dashboard-editor card" aria-label="Customize dashboard">
@@ -62,8 +82,7 @@ export default function DashboardEditor({ layout, onChange, onAdd, onReset, onSa
         {layout.map(({ id, size }, index) => (
           <div className={`dashboard-editor-row ${dragging === id ? 'is-dragging' : ''}`} data-widget-id={id} key={id}>
             <button type="button" className="dashboard-drag-handle" aria-label={`Reorder ${WIDGETS[id].title}. Use up and down arrow keys.`}
-              onPointerDown={(event) => startDrag(event, id)} onPointerMove={moveDrag} onPointerUp={stopDrag}
-              onPointerCancel={stopDrag} onLostPointerCapture={stopDrag}
+              onPointerDown={(event) => startDrag(event, id)}
               onKeyDown={(event) => {
                 if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {
                   event.preventDefault(); moveTo(id, index + (event.key === 'ArrowUp' ? -1 : 1));

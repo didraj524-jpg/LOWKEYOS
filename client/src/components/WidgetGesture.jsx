@@ -30,6 +30,7 @@ export default function WidgetGesture({ item, editing, onEdit, onChange, onRemov
   const pending = useRef(null);
   const previousRect = useRef(null);
   const positionAnimation = useRef(null);
+  const dropRect = useRef(null);
   const lastPatch = useRef('');
   const heightCache = useRef(new Map());
   const [resizing, setResizing] = useState(false);
@@ -51,7 +52,17 @@ export default function WidgetGesture({ item, editing, onEdit, onChange, onRemov
     const rect = { left: node.offsetLeft, top: node.offsetTop, width: node.offsetWidth, height: node.offsetHeight };
     const previous = previousRect.current;
     const moved = previous && (previous.left !== rect.left || previous.top !== rect.top);
-    if (moved && editing && !active && node.animate && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    const drop = !active ? dropRect.current : null;
+    if (drop) dropRect.current = null;
+    const animate = editing && !active && node.animate && !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (drop && animate) {
+      positionAnimation.current?.cancel();
+      const target = node.getBoundingClientRect();
+      const dx = drop.left - target.left, dy = drop.top - target.top;
+      if (dx || dy) positionAnimation.current = node.animate(
+        [{ transform: `translate(${dx}px, ${dy}px)` }, { transform: 'translate(0, 0)' }],
+        { duration: 220, easing: 'cubic-bezier(.22,1,.36,1)' });
+    } else if (moved && animate) {
       // Start from the current visual position when an earlier animation is
       // interrupted. Animate translation only so text never stretches.
       const visual = node.getBoundingClientRect();
@@ -72,6 +83,9 @@ export default function WidgetGesture({ item, editing, onEdit, onChange, onRemov
     cancelAnimationFrame(frame.current);
     frame.current = 0;
     lastPatch.current = '';
+    if (gesture.current?.live && gesture.current.mode === 'move' && root.current) {
+      dropRect.current = root.current.getBoundingClientRect();
+    }
     if (gesture.current?.live) onGestureEnd();
     clearTimeout(timer.current);
     gesture.current = null;
@@ -90,6 +104,8 @@ export default function WidgetGesture({ item, editing, onEdit, onChange, onRemov
     const gapY = parseFloat(style.rowGap) || 0;
     suppressClick.current = false;
     const element = root.current;
+    positionAnimation.current?.cancel();
+    dropRect.current = null;
     const g = {
       x: event.clientX, y: event.clientY, pointer: event.pointerId, mode,
       original: { ...item }, live: editing,
