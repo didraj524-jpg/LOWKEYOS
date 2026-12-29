@@ -28,6 +28,7 @@ export default function Dashboard() {
   const [selectedWidget, setSelectedWidget] = useState(null);
   const gestureLayout = useRef(null);
   const gesturePositions = useRef(null);
+  const swapTarget = useRef(null);
   const preferredPositions = useRef(new Map());
   const [mobileGrid, setMobileGrid] = useState(() => window.matchMedia(phoneLayoutQuery).matches);
   useEffect(() => {
@@ -56,11 +57,12 @@ export default function Dashboard() {
     setCustomizing(true);
   };
   const beginGesture = () => {
+    swapTarget.current = null;
     gestureLayout.current = draft?.map((item) => ({ ...item })) || null;
     gesturePositions.current = new Map(preferredPositions.current);
   };
-  const endGesture = () => { gestureLayout.current = null; gesturePositions.current = null; };
-  const changeWidget = (id, patch, mode) => {
+  const endGesture = () => { gestureLayout.current = null; gesturePositions.current = null; swapTarget.current = null; };
+  const changeWidget = (id, patch, mode, pointer) => {
     if (!draft) return false;
     const baseline = gestureLayout.current || draft;
     const original = baseline.find((item) => item.id === id);
@@ -75,13 +77,20 @@ export default function Dashboard() {
     const positions = new Map(gesturePositions.current || preferredPositions.current);
     // When the dragged center enters another widget, reserve the old slot
     // for that widget. Sizes stay unchanged, including for unequal cards.
-    if (mode === 'move') {
-      const cx = candidate.x + candidate.w / 2, cy = candidate.y + candidate.h / 2;
-      const target = baseline.find((item) => item.id !== id && cx >= item.x && cx < item.x + item.w
-        && cy >= item.y && cy < item.y + item.h);
-      if (target) positions.set(target.id, { x: Math.min(original.x, GRID_COLUMNS - target.w), y: original.y });
+    let settled = candidate;
+    if (mode === 'move' && pointer) {
+      const target = baseline.find((item) => item.id !== id && pointer.x >= item.x && pointer.x < item.x + item.w
+        && pointer.y >= item.y && pointer.y < item.y + item.h);
+      if (target) swapTarget.current = target.id;
+      else if (pointer.x >= original.x && pointer.x < original.x + original.w
+        && pointer.y >= original.y && pointer.y < original.y + original.h) swapTarget.current = null;
+      const destination = baseline.find((item) => item.id === swapTarget.current);
+      if (destination) {
+        settled = { ...candidate, x: Math.min(destination.x, GRID_COLUMNS - candidate.w), y: destination.y };
+        positions.set(destination.id, { x: Math.min(original.x, GRID_COLUMNS - destination.w), y: original.y });
+      }
     }
-    const placed = [candidate];
+    const placed = [settled];
     const neighbors = baseline.filter((item) => item.id !== id).sort((a, b) => {
       const first = positions.get(a.id) || a;
       const second = positions.get(b.id) || b;
@@ -98,14 +107,14 @@ export default function Dashboard() {
       if (next.y > 2000) return false;
       placed.push(next);
     }
-    positions.set(id, { x: candidate.x, y: candidate.y });
+    positions.set(id, { x: settled.x, y: settled.y });
     preferredPositions.current = positions;
     // Keep keyed DOM nodes in their original order while dragging. Moving a
     // captured node in the DOM can release the pointer and interrupt the drag.
     const byId = new Map(placed.map((item) => [item.id, item]));
     setDraft(baseline.map((item) => byId.get(item.id)));
     setDraftIsDefault(false);
-    return true;
+    return { x: settled.x, y: settled.y };
   };
   const changeList = (next) => {
     setDraftIsDefault(false);

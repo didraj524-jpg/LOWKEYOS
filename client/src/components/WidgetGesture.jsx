@@ -96,6 +96,7 @@ export default function WidgetGesture({ item, editing, onEdit, onChange, onRemov
       unitX: (grid.getBoundingClientRect().width + gapX) / GRID_COLUMNS,
       unitY: GRID_ROW + gapY,
       gapX,
+      gridRect: grid.getBoundingClientRect(),
       col: 0, row: 0,
     };
     gesture.current = g;
@@ -135,8 +136,6 @@ export default function WidgetGesture({ item, editing, onEdit, onChange, onRemov
     let next;
     if (g.mode === 'move') {
       next = { x: Math.max(0, Math.min(GRID_COLUMNS - o.w, o.x + col)), y: Math.max(0, o.y + row) };
-      // Follow the pointer between grid positions while the layout snaps underneath.
-      setDragOffset({ x: dx - (next.x - o.x) * g.unitX, y: dy - (next.y - o.y) * g.unitY });
     } else if (g.mode === 'left') {
       const x = Math.max(0, Math.min(o.x + o.w - 2, o.x + col));
       next = { x, w: o.x + o.w - x };
@@ -161,9 +160,18 @@ export default function WidgetGesture({ item, editing, onEdit, onChange, onRemov
       }
     }
     const signature = JSON.stringify(next);
-    if (signature === lastPatch.current) return;
+    if (signature === lastPatch.current && g.mode !== 'move') return;
     lastPatch.current = signature;
-    const accepted = onChange(item.id, next, g.mode);
+    const gridRect = g.mode === 'move' ? root.current?.parentElement?.getBoundingClientRect() || g.gridRect : null;
+    const pointer = gridRect ? {
+      x: (event.clientX - gridRect.left) / g.unitX,
+      y: (event.clientY - gridRect.top) / g.unitY,
+    } : null;
+    const accepted = onChange(item.id, next, g.mode, pointer);
+    if (g.mode === 'move') {
+      const position = accepted && typeof accepted === 'object' ? accepted : next;
+      setDragOffset({ x: dx - (position.x - o.x) * g.unitX, y: dy - (position.y - o.y) * g.unitY });
+    }
     setInvalid(accepted === false);
   };
   const move = (event) => {
