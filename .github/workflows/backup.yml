@@ -1,8 +1,6 @@
 name: LOWKEYOS backup
 
 on:
-  schedule:
-    - cron: '30 9,21 * * *'
   workflow_dispatch:
 
 permissions:
