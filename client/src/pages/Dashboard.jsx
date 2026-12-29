@@ -70,7 +70,11 @@ export default function Dashboard() {
     // Keep displaced widgets' preferred positions across gestures. Return them
     // there as soon as the active widget frees the space.
     const placed = [candidate];
-    const neighbors = baseline.filter((item) => item.id !== id).sort((a, b) => a.y - b.y || a.x - b.x);
+    const neighbors = baseline.filter((item) => item.id !== id).sort((a, b) => {
+      const first = preferredPositions.current.get(a.id) || a;
+      const second = preferredPositions.current.get(b.id) || b;
+      return first.y - second.y || first.x - second.x || a.id.localeCompare(b.id);
+    });
     for (const item of neighbors) {
       const preferred = preferredPositions.current.get(item.id);
       const next = { ...item, ...(preferred || {}) };
@@ -83,7 +87,10 @@ export default function Dashboard() {
       placed.push(next);
     }
     preferredPositions.current.set(id, { x: candidate.x, y: candidate.y });
-    setDraft(placed);
+    // Keep keyed DOM nodes in their original order while dragging. Moving a
+    // captured node in the DOM can release the pointer and interrupt the drag.
+    const byId = new Map(placed.map((item) => [item.id, item]));
+    setDraft(baseline.map((item) => byId.get(item.id)));
     setDraftIsDefault(false);
     return true;
   };

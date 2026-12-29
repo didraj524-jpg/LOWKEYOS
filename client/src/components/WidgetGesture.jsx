@@ -29,6 +29,7 @@ export default function WidgetGesture({ item, editing, onEdit, onChange, onRemov
   const frame = useRef(0);
   const pending = useRef(null);
   const previousRect = useRef(null);
+  const positionAnimation = useRef(null);
   const lastPatch = useRef('');
   const heightCache = useRef(new Map());
   const [resizing, setResizing] = useState(false);
@@ -41,23 +42,27 @@ export default function WidgetGesture({ item, editing, onEdit, onChange, onRemov
       if (gesture.current?.live && event.cancelable) event.preventDefault();
     };
     node?.addEventListener('touchmove', preventDragScroll, { passive: false });
-    return () => { clearTimeout(timer.current); cancelAnimationFrame(frame.current); node?.removeEventListener('touchmove', preventDragScroll); };
+    return () => { clearTimeout(timer.current); cancelAnimationFrame(frame.current); positionAnimation.current?.cancel(); node?.removeEventListener('touchmove', preventDragScroll); };
   }, []);
   useLayoutEffect(() => {
     const node = root.current;
     if (!node) return;
-    const rect = node.getBoundingClientRect();
+    // Layout offsets exclude in-flight animation transforms.
+    const rect = { left: node.offsetLeft, top: node.offsetTop, width: node.offsetWidth, height: node.offsetHeight };
     const previous = previousRect.current;
-    if (editing && (!active || resizing) && previous && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      const dx = previous.left - rect.left, dy = previous.top - rect.top;
-      const sx = rect.width ? previous.width / rect.width : 1;
-      const sy = rect.height ? previous.height / rect.height : 1;
-      if ((dx || dy || sx !== 1 || sy !== 1) && node.animate) {
-        node.getAnimations().forEach((animation) => animation.cancel());
-        node.animate([{ transformOrigin: 'top left', transform: `translate(${dx}px, ${dy}px) scale(${sx}, ${sy})` },
-          { transformOrigin: 'top left', transform: 'translate(0, 0) scale(1)' }],
-          { duration: resizing ? 110 : 220, easing: 'cubic-bezier(.2,.8,.2,1)' });
-      }
+    const moved = previous && (previous.left !== rect.left || previous.top !== rect.top);
+    if (moved && editing && !active && node.animate && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      // Start from the current visual position when an earlier animation is
+      // interrupted. Animate translation only so text never stretches.
+      const visual = node.getBoundingClientRect();
+      positionAnimation.current?.cancel();
+      const target = node.getBoundingClientRect();
+      const dx = visual.left - target.left, dy = visual.top - target.top;
+      if (dx || dy) positionAnimation.current = node.animate(
+        [{ transform: `translate(${dx}px, ${dy}px)` }, { transform: 'translate(0, 0)' }],
+        { duration: 260, easing: 'cubic-bezier(.22,1,.36,1)' });
+    } else if (active || !editing) {
+      positionAnimation.current?.cancel();
     }
     previousRect.current = rect;
   }, [item.x, item.y, item.w, item.h, editing, active, resizing]);
@@ -91,6 +96,7 @@ export default function WidgetGesture({ item, editing, onEdit, onChange, onRemov
       unitX: (grid.getBoundingClientRect().width + gapX) / GRID_COLUMNS,
       unitY: GRID_ROW + gapY,
       gapX,
+      col: 0, row: 0,
     };
     gesture.current = g;
     const activate = () => {
@@ -117,8 +123,14 @@ export default function WidgetGesture({ item, editing, onEdit, onChange, onRemov
       if (Math.hypot(dx, dy) > 10) finish();
       return;
     }
-    const col = Math.round(dx / g.unitX);
-    const row = Math.round(dy / g.unitY);
+    // Require a little extra travel before reversing a snap at a boundary.
+    const snap = (value, unit, current) => {
+      const position = value / unit;
+      if (position > current + .62 || position < current - .62) return Math.round(position);
+      return current;
+    };
+    const col = g.col = snap(dx, g.unitX, g.col);
+    const row = g.row = snap(dy, g.unitY, g.row);
     const o = g.original;
     let next;
     if (g.mode === 'move') {
