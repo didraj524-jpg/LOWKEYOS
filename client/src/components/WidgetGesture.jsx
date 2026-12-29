@@ -163,7 +163,7 @@ export default function WidgetGesture({ item, editing, onEdit, onChange, onRemov
     const signature = JSON.stringify(next);
     if (signature === lastPatch.current) return;
     lastPatch.current = signature;
-    const accepted = onChange(item.id, next);
+    const accepted = onChange(item.id, next, g.mode);
     setInvalid(accepted === false);
   };
   const move = (event) => {
